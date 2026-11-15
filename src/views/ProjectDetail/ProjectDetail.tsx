@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import {
+  CButton,
   CCard,
   CCardBody,
   CSpinner,
@@ -133,7 +134,21 @@ const ProjectDetailInner: React.FC<{
   // =========================================================
 
   if (error || !project) {
-    return <ToastAlert message={error || 'Không tìm thấy dự án.'} />
+    const message =
+      error ||
+      'Dự án không tồn tại hoặc bạn chưa phải thành viên của dự án này.'
+    return (
+      <CCard className="border-0 shadow-sm">
+        <CCardBody className="text-center py-5">
+          <ToastAlert message={message} />
+          <h5 className="fw-bold mb-2">Không thể mở dự án</h5>
+          <div className="text-body-secondary mb-4">{message}</div>
+          <CButton color="primary" onClick={() => navigate('/projects')}>
+            Quay lại danh sách dự án
+          </CButton>
+        </CCardBody>
+      </CCard>
+    )
   }
 
   // =========================================================
