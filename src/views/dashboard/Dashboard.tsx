@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { CAlert, CCol, CRow } from '@coreui/react'
-import { cilChartLine } from '@coreui/icons'
+import CIcon from '@coreui/icons-react'
+import { cilChartLine, cilInfo } from '@coreui/icons'
 import { getHttpErrorMessage } from 'src/api/authApi'
+import { authStorage } from 'src/services/authStorage'
 import { dashboardService } from 'src/services/dashboardService'
 import { activityLogQueryService } from 'src/services/activityLogQueryService'
 import { notificationService } from 'src/services/notificationService'
@@ -222,6 +224,20 @@ const Dashboard: React.FC = () => {
           </div>
           <div className="small">
             Bạn đã đăng ký tài khoản thành công. Để có thể tham gia vào các Phòng ban, Dự án và nhận Công việc trên bảng Kanban, vui lòng liên hệ Quản trị viên hoặc Bộ phận Nhân sự vào mục <strong>Quản lý Nhân viên</strong> để duyệt và gán hồ sơ nhân sự cho email của bạn.
+          </div>
+        </CAlert>
+      )}
+
+      {!isPendingOnboarding && summary && summary.totalProjects === 0 && !authStorage.isAdmin() && (
+        <CAlert color="info" className="mb-4 shadow-sm border-info d-flex align-items-center gap-3">
+          <CIcon icon={cilInfo} className="text-info flex-shrink-0" size="xl" />
+          <div>
+            <div className="fw-bold mb-1">
+              Bạn chưa tham gia vào dự án nào
+            </div>
+            <div className="small">
+              Hệ thống bảo mật phân quyền theo phạm vi dữ liệu (Data Scoping). Biểu đồ tiến độ và thống kê công việc sẽ tự động xuất hiện tại đây ngay khi Quản lý dự án hoặc Quản trị viên thêm bạn vào một Dự án (trong tab Thành viên của Dự án) hoặc giao công việc cho bạn.
+            </div>
           </div>
         </CAlert>
       )}
