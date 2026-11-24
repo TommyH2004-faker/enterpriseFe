@@ -54,6 +54,8 @@ import {
 } from 'src/services/projectService'
 
 import { employeeService } from 'src/services/employeeService'
+import { authStorage } from 'src/services/authStorage'
+import taskService from 'src/services/taskService'
 
 import { EmployeeResponse } from 'src/types/Employee'
 
@@ -125,7 +127,25 @@ const ProjectMembers: React.FC = () => {
   const [selectedMember, setSelectedMember] =
     useState<ProjectMemberResponse | null>(null)
 
+  const [selectedMemberTaskCount, setSelectedMemberTaskCount] = useState<number | null>(null)
+  const [loadingMemberTaskCount, setLoadingMemberTaskCount] = useState(false)
+
   const [removing, setRemoving] = useState(false)
+
+  const currentUserId = authStorage.getCurrentUserId()?.toLowerCase() ?? ''
+  const projectStatusLower = String(project?.status ?? '').toLowerCase()
+  const isProjectClosed = projectStatusLower === 'completed' || projectStatusLower === 'cancelled'
+  const isCurrentUserManager =
+    Boolean(currentUserId) &&
+    ((Boolean(project?.managerId) && project!.managerId!.toLowerCase() === currentUserId) ||
+      (Boolean(project?.manager?.id) && project!.manager!.id.toLowerCase() === currentUserId))
+  const canManageMembers = !isProjectClosed && (authStorage.isAdmin() || isCurrentUserManager)
+
+  const isMemberProjectManager = (member: ProjectMemberResponse): boolean => {
+    const mId = (member.userId || member.id || '').toLowerCase()
+    const pmId = (project?.managerId || project?.manager?.id || '').toLowerCase()
+    return Boolean(mId && pmId && mId === pmId) || String(member.role ?? '').toLowerCase().includes('projectmanager')
+  }
 
   // ============================================================
   // Load Members
@@ -619,8 +639,34 @@ const ProjectMembers: React.FC = () => {
   const openRemoveModal = (
     member: ProjectMemberResponse,
   ) => {
+    if (isMemberProjectManager(member)) {
+      toast.error('Không thể gỡ Quản lý dự án khỏi dự án. Vui lòng chuyển giao vai trò Quản lý dự án trước.')
+      return
+    }
     setSelectedMember(member)
+    setSelectedMemberTaskCount(null)
     setShowRemoveModal(true)
+
+    if (project?.id) {
+      setLoadingMemberTaskCount(true)
+      void taskService
+        .getAllTasks({
+          projectId: project.id,
+          assigneeId: member.userId || member.id,
+          page: 1,
+          pageSize: 1,
+        })
+        .then((res: any) => {
+          const total = Number(res?.totalCount ?? res?.data?.totalCount ?? res?.items?.length ?? 0)
+          setSelectedMemberTaskCount(Number.isFinite(total) ? total : 0)
+        })
+        .catch(() => {
+          setSelectedMemberTaskCount(null)
+        })
+        .finally(() => {
+          setLoadingMemberTaskCount(false)
+        })
+    }
   }
 
   // ============================================================
@@ -726,22 +772,24 @@ const ProjectMembers: React.FC = () => {
                 {members.length} thành viên
               </CBadge>
 
-              <CButton
-                color="primary"
-                size="sm"
-                onClick={() => {
-                  void openAddModal()
-                }}
-                disabled={!project?.id}
-              >
-                <CIcon
-                  icon={cilPlus}
+              {canManageMembers && (
+                <CButton
+                  color="primary"
                   size="sm"
-                  className="me-1"
-                />
+                  onClick={() => {
+                    void openAddModal()
+                  }}
+                  disabled={!project?.id}
+                >
+                  <CIcon
+                    icon={cilPlus}
+                    size="sm"
+                    className="me-1"
+                  />
 
-                Thêm thành viên
-              </CButton>
+                  Thêm thành viên
+                </CButton>
+              )}
             </div>
           </div>
 
@@ -1023,35 +1071,43 @@ const ProjectMembers: React.FC = () => {
                         {/* Actions */}
 
                         <CTableDataCell className="py-3 text-end">
-                          <CButton
-                            color="danger"
-                            variant="ghost"
-                            size="sm"
-                            disabled={
-                              removing &&
+                          {isMemberProjectManager(member) ? (
+                            <CBadge color="primary" className="px-2 py-1">
+                              Quản lý dự án
+                            </CBadge>
+                          ) : canManageMembers ? (
+                            <CButton
+                              color="danger"
+                              variant="ghost"
+                              size="sm"
+                              disabled={
+                                removing &&
+                                selectedMember?.id ===
+                                  member.id
+                              }
+                              onClick={() => {
+                                openRemoveModal(
+                                  member,
+                                )
+                              }}
+                              title="Xóa thành viên"
+                            >
+                              {removing &&
                               selectedMember?.id ===
-                                member.id
-                            }
-                            onClick={() => {
-                              openRemoveModal(
-                                member,
-                              )
-                            }}
-                            title="Xóa thành viên"
-                          >
-                            {removing &&
-                            selectedMember?.id ===
-                              member.id ? (
-                              <CSpinner size="sm" />
-                            ) : (
-                              <CIcon
-                                icon={
-                                  cilTrash
-                                }
-                                size="sm"
-                              />
-                            )}
-                          </CButton>
+                                member.id ? (
+                                <CSpinner size="sm" />
+                              ) : (
+                                <CIcon
+                                  icon={
+                                    cilTrash
+                                  }
+                                  size="sm"
+                                />
+                              )}
+                            </CButton>
+                          ) : (
+                            <span className="text-muted small">—</span>
+                          )}
                         </CTableDataCell>
                       </CTableRow>
                     ),
@@ -1401,6 +1457,18 @@ const ProjectMembers: React.FC = () => {
             <div className="small text-body-secondary mt-2">
               Thành viên sẽ không còn xuất hiện trong danh sách thành viên của dự án.
             </div>
+
+            {loadingMemberTaskCount ? (
+              <div className="small text-muted mt-3">
+                <CSpinner size="sm" className="me-1" /> Đang kiểm tra số công việc đang giao...
+              </div>
+            ) : selectedMemberTaskCount !== null && selectedMemberTaskCount > 0 ? (
+              <div className="alert alert-warning small text-start mt-3 mb-0">
+                <strong>Cảnh báo:</strong> Thành viên này đang được phân công{' '}
+                <strong>{selectedMemberTaskCount} công việc</strong> trong dự án. Khi gỡ khỏi dự án, toàn bộ{' '}
+                <strong>{selectedMemberTaskCount} công việc</strong> này sẽ bị tự động hủy phân công và thông báo đến Quản lý dự án / Người giao việc.
+              </div>
+            ) : null}
           </div>
         </CModalBody>
 

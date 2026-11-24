@@ -7,6 +7,7 @@ import {
   CButton,
   CCard,
   CCardBody,
+  CFormInput,
   CModal,
   CModalBody,
   CModalFooter,
@@ -15,13 +16,16 @@ import {
   CSpinner,
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
-import { cilPlus } from '@coreui/icons'
+import { cilCalendar, cilPlus, cilWarning } from '@coreui/icons'
 import toast from 'react-hot-toast'
+import { authStorage } from 'src/services/authStorage'
 import { useKanban, matchesTaskFilter } from './hooks/useKanban'
 import { KanbanHeader } from './components/KanbanHeader'
 
 import { CreateTaskModal, TaskLabelOption } from './components/CreateTaskModal'
 import { CreateBoardModal } from './components/CreateBoardModal'
+import { ImportTaskModal } from './components/ImportTaskModal'
+import { ProjectRiskForecastModal } from './components/ProjectRiskForecastModal'
 
 import { KanbanColumnView } from './components/KanbanColumnView'
 
@@ -65,6 +69,87 @@ const KanbanBoard: React.FC = () => {
 
   const [projectMembers, setProjectMembers] = useState<ProjectMemberResponse[]>([])
   const [projectLabels, setProjectLabels] = useState<TaskLabelOption[]>([])
+  const [importTaskVisible, setImportTaskVisible] = useState(false)
+  const [riskForecastVisible, setRiskForecastVisible] = useState(false)
+
+  // --- Gia hạn dự án nhanh khi quá hạn ---
+  const [extendModalVisible, setExtendModalVisible] = useState(false)
+  const [newEndDate, setNewEndDate] = useState('')
+  const [extending, setExtending] = useState(false)
+
+  const projectStatusLower = String(project?.status ?? '').toLowerCase()
+  const isProjectReadOnly =
+    projectStatusLower === 'onhold' ||
+    projectStatusLower === 'completed' ||
+    projectStatusLower === 'cancelled'
+
+  const readOnlyStatusLabel =
+    projectStatusLower === 'onhold'
+      ? 'Tạm dừng (OnHold)'
+      : projectStatusLower === 'completed'
+        ? 'Đã hoàn thành (Completed)'
+        : projectStatusLower === 'cancelled'
+          ? 'Đã hủy (Cancelled)'
+          : ''
+
+  const isProjectExpired = Boolean(
+    !isProjectReadOnly && project?.endDate && new Date(project.endDate).getTime() < Date.now()
+  )
+
+  const daysOverdue = isProjectExpired && project?.endDate
+    ? Math.max(1, Math.ceil((Date.now() - new Date(project.endDate).getTime()) / (1000 * 60 * 60 * 24)))
+    : 0
+
+  const currentUserId = authStorage.getCurrentUserId()
+  const canExtendProject =
+    !isProjectReadOnly &&
+    (authStorage.isAdmin() ||
+      (Boolean(currentUserId) &&
+        ((Boolean(project?.managerId) && project?.managerId?.toLowerCase() === currentUserId.toLowerCase()) ||
+         (Boolean(project?.manager?.id) && project?.manager?.id?.toLowerCase() === currentUserId.toLowerCase()))) ||
+      Boolean(project?.allowedActions?.includes('edit')))
+
+  const handleExtendProject = async () => {
+    if (!canExtendProject) {
+      toast.error('Chỉ Quản lý dự án hoặc Quản trị viên mới có quyền gia hạn dự án.')
+      return
+    }
+
+    if (!newEndDate) {
+      toast.error('Vui lòng chọn ngày kết thúc mới cho dự án.')
+      return
+    }
+
+    if (new Date(newEndDate).getTime() <= Date.now()) {
+      toast.error('Ngày gia hạn mới phải lớn hơn ngày hiện tại.')
+      return
+    }
+
+    if (!projectId || !project) return
+
+    try {
+      setExtending(true)
+      await projectService.updateProject(projectId, {
+        name: project.name,
+        description: project.description,
+        startDate: project.startDate,
+        endDate: `${newEndDate}T23:59:59Z`,
+        priority: project.priority,
+      })
+
+      toast.success('Gia hạn dự án thành công!')
+      setExtendModalVisible(false)
+      if (board?.id) {
+        await loadBoard(board.id, projectId)
+      } else {
+        window.location.reload()
+      }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Không thể gia hạn dự án.')
+    } finally {
+      setExtending(false)
+    }
+  }
 
   // --- Xoá task bằng kéo thả ---
   const [isDragging, setIsDragging] = useState(false)
@@ -200,6 +285,59 @@ const KanbanBoard: React.FC = () => {
 
   return (
     <div className="pb-4">
+      {/* Banner chế độ chỉ-đọc khi dự án OnHold / Completed / Cancelled */}
+      {isProjectReadOnly && (
+        <div className="alert alert-secondary border-secondary shadow-sm d-flex align-items-center gap-3 p-3 mb-4 rounded-3">
+          <div className="bg-secondary text-white p-2 rounded-circle d-flex align-items-center justify-content-center">
+            <CIcon icon={cilWarning} size="lg" />
+          </div>
+          <div>
+            <div className="fw-bold text-dark mb-1">
+              Dự án đang ở chế độ chỉ đọc — Trạng thái: {readOnlyStatusLabel}
+            </div>
+            <div className="small text-secondary">
+              Mọi thao tác tạo, chỉnh sửa, nhập hàng loạt và kéo thả công việc đều đang bị khóa theo trạng thái dự án.
+              {projectStatusLower === 'onhold'
+                ? ' Hãy tiếp tục (Resume) dự án để mở khóa thao tác công việc.'
+                : ' Quản trị viên cần Mở lại (Reopen) dự án trước nếu cần chỉnh sửa.'}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Banner cảnh báo dự án quá hạn */}
+      {isProjectExpired && (
+        <div className="alert alert-warning border-warning shadow-sm d-flex align-items-center justify-content-between p-3 mb-4 rounded-3 flex-wrap gap-2">
+          <div className="d-flex align-items-center gap-3">
+            <div className="bg-warning text-dark p-2 rounded-circle d-flex align-items-center justify-content-center">
+              <CIcon icon={cilWarning} size="lg" />
+            </div>
+            <div>
+              <div className="fw-bold text-dark mb-1">
+                Dự án đã quá hạn kết thúc ({daysOverdue} ngày trước - Hạn chót: {project.endDate ? new Date(project.endDate).toLocaleDateString('vi-VN') : ''})
+              </div>
+              <div className="small text-secondary">
+                Hệ thống tạm khóa chức năng tạo mới và nhập công việc cho tới khi dự án được gia hạn. Các công việc hiện có vẫn có thể tiếp tục xử lý và nghiệm thu hoàn thành.
+              </div>
+            </div>
+          </div>
+          {canExtendProject && (
+            <CButton
+              color="warning"
+              className="fw-semibold text-dark shadow-sm text-nowrap ms-auto d-flex align-items-center gap-1"
+              onClick={() => {
+                const tomorrow = new Date()
+                tomorrow.setDate(tomorrow.getDate() + 7)
+                setNewEndDate(tomorrow.toISOString().slice(0, 10))
+                setExtendModalVisible(true)
+              }}
+            >
+              <CIcon icon={cilCalendar} /> Gia hạn dự án nhanh
+            </CButton>
+          )}
+        </div>
+      )}
+
       {/* Top Header and Filter Toolbar */}
       <KanbanHeader
         project={project}
@@ -208,10 +346,14 @@ const KanbanBoard: React.FC = () => {
         boardLoading={boardLoading}
         search={search}
         priority={priority}
+        isProjectExpired={isProjectExpired}
+        isProjectReadOnly={isProjectReadOnly}
         viewers={viewers}
         onSelectBoard={(boardId) => void loadBoard(boardId)}
         onOpenCreateBoard={() => setCreateBoardVisible(true)}
         onOpenCreateTask={() => openCreateTaskModal()}
+        onOpenImportTask={() => setImportTaskVisible(true)}
+        onOpenRiskForecast={() => setRiskForecastVisible(true)}
         onSearchChange={setSearch}
         onPriorityChange={setPriority}
       />
@@ -255,6 +397,8 @@ const KanbanBoard: React.FC = () => {
                       column={column}
                       tasks={tasks}
                       members={projectMembers}
+                      isProjectExpired={isProjectExpired}
+                      isProjectReadOnly={isProjectReadOnly}
                       onTaskClick={openTaskModal}
                       onAddTask={(columnId) => openCreateTaskModal(columnId)}
                     />
@@ -262,8 +406,8 @@ const KanbanBoard: React.FC = () => {
                 })}
             </div>
 
-            {/* Vùng thả xoá: phải nằm BÊN TRONG DragDropContext */}
-            <TaskDeleteZone visible={isDragging} />
+            {/* Vùng thả xoá: chỉ hiện khi dự án cho phép ghi */}
+            <TaskDeleteZone visible={isDragging && !isProjectReadOnly} />
           </DragDropContext>
         </div>
       )}
@@ -300,6 +444,8 @@ const KanbanBoard: React.FC = () => {
         defaultColumnId={targetColumnId}
         projectId={projectId}
         boardId={board?.id || ''}
+        projectStartDate={project?.startDate}
+        projectEndDate={project?.endDate}
         members={projectMembers.map((member: any) => ({
           id: member.id || member.employeeId,
           name: member.name || member.fullName,
@@ -316,6 +462,65 @@ const KanbanBoard: React.FC = () => {
         onClose={() => setCreateBoardVisible(false)}
         onSubmit={createBoard}
       />
+
+      <ImportTaskModal
+        visible={importTaskVisible}
+        projectId={projectId || ''}
+        onClose={() => setImportTaskVisible(false)}
+        onSuccess={() => {
+          if (board?.id && projectId) {
+            void loadBoard(board.id, projectId)
+          }
+        }}
+      />
+
+      <ProjectRiskForecastModal
+        visible={riskForecastVisible}
+        projectId={projectId || ''}
+        onClose={() => setRiskForecastVisible(false)}
+      />
+
+      {/* Modal Gia hạn dự án nhanh */}
+      <CModal
+        visible={extendModalVisible}
+        onClose={() => !extending && setExtendModalVisible(false)}
+        alignment="center"
+      >
+        <CModalHeader>
+          <CModalTitle className="fw-bold text-dark">Gia hạn dự án nhanh</CModalTitle>
+        </CModalHeader>
+        <CModalBody>
+          <p className="text-secondary small mb-3">
+            Chọn ngày kết thúc mới cho dự án <strong>{project?.name}</strong> để mở khóa chức năng tạo mới và nhập công việc trên bảng Kanban.
+          </p>
+          <div className="mb-2">
+            <label className="form-label small fw-semibold text-dark">Ngày kết thúc mới</label>
+            <CFormInput
+              type="date"
+              value={newEndDate}
+              min={new Date().toISOString().slice(0, 10)}
+              onChange={(e) => setNewEndDate(e.target.value)}
+            />
+          </div>
+        </CModalBody>
+        <CModalFooter>
+          <CButton
+            color="secondary"
+            variant="outline"
+            disabled={extending}
+            onClick={() => setExtendModalVisible(false)}
+          >
+            Hủy
+          </CButton>
+          <CButton
+            color="primary"
+            disabled={extending}
+            onClick={() => void handleExtendProject()}
+          >
+            {extending ? <CSpinner size="sm" /> : 'Xác nhận gia hạn'}
+          </CButton>
+        </CModalFooter>
+      </CModal>
 
       {/* Xác nhận xoá task */}
       <CModal

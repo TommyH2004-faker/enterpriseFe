@@ -406,6 +406,25 @@ export const useKanban = () => {
       return
     }
 
+    // Đồng bộ khóa trạng thái dự án (OnHold/Completed/Cancelled)
+    const projStatus = String(project?.status ?? '').toLowerCase()
+    if (projStatus === 'onhold' || projStatus === 'completed' || projStatus === 'cancelled') {
+      toast.error('Dự án đang ở chế độ chỉ đọc (Tạm dừng / Hoàn thành / Đã hủy). Không thể di chuyển công việc.')
+      return
+    }
+
+    // Đồng bộ Cổng Done từ BE: chỉ cho phép thả vào cột Done từ cột Review với mọi vai trò
+    const destType = String((destinationColumn as any).columnType ?? '').toLowerCase()
+    const srcType = String((sourceColumn as any).columnType ?? '').toLowerCase()
+    const isDestDone = destType === 'done' || destinationColumn.name.toLowerCase().includes('hoàn thành') || destinationColumn.name.toLowerCase() === 'done'
+    const isSrcReview = srcType === 'review' || sourceColumn.name.toLowerCase().includes('review') || sourceColumn.name.toLowerCase().includes('duyệt')
+    const isSrcDone = srcType === 'done' || sourceColumn.name.toLowerCase().includes('hoàn thành') || sourceColumn.name.toLowerCase() === 'done'
+
+    if (isDestDone && !isSrcDone && !isSrcReview) {
+      toast.error('Công việc phải đi qua bước Kiểm duyệt (Review) trước khi chuyển sang Hoàn thành (Done).')
+      return
+    }
+
     try {
       await projectService.moveTask(
         task.id,
@@ -431,10 +450,14 @@ export const useKanban = () => {
         err,
       )
 
-      toast.error(
+      const backendMsg =
         err?.response?.data?.message ||
-          'Không thể cập nhật vị trí công việc.',
-      )
+        err?.response?.data?.error?.description ||
+        err?.response?.data?.errors?.[0]?.message ||
+        'Không thể cập nhật vị trí công việc.'
+
+      toast.error(backendMsg)
+      await loadBoard(board.id, projectId)
     }
   }
 
@@ -709,11 +732,14 @@ export const useKanban = () => {
         err,
       )
 
-      throw new Error(
+      const errorMsg =
         err?.response?.data?.message ||
-          err?.message ||
-          'Không thể tạo công việc.',
-      )
+        err?.message ||
+        'Không thể tạo công việc.'
+
+      toast.error(errorMsg)
+
+      throw new Error(errorMsg)
     }
   }
 

@@ -8,6 +8,7 @@ import { TaskDetailResponse, UpdateTaskRequest } from 'src/types/task'
 interface TaskDetailOverviewProps {
   task: TaskDetailResponse
   draft: UpdateTaskRequest
+  canEdit?: boolean
   onDraftChange: (patch: Partial<UpdateTaskRequest>) => void
   onSave: () => void
 }
@@ -36,7 +37,7 @@ const getTaskTypeDisplay = (typeCode: string | number) => {
   return namedTypes[typeName] || types[Number(typeCode)] || { label: 'Unknown', color: 'light' }
 }
 
-export const TaskDetailOverview: React.FC<TaskDetailOverviewProps> = ({ task, draft, onDraftChange, onSave }) => {
+export const TaskDetailOverview: React.FC<TaskDetailOverviewProps> = ({ task, draft, canEdit = true, onDraftChange, onSave }) => {
   const [isEditingDesc, setIsEditingDesc] = useState(false)
 
   const taskTypeDisplay = getTaskTypeDisplay(task.taskType)
@@ -47,14 +48,14 @@ export const TaskDetailOverview: React.FC<TaskDetailOverviewProps> = ({ task, dr
         <h6 className="fw-bold mb-0 text-dark d-flex align-items-center">
           <CIcon icon={cilAlignLeft} className="me-2 text-primary" /> Mô tả công việc
         </h6>
-        {!isEditingDesc && (
+        {canEdit && !isEditingDesc && (
           <CButton color="light" size="sm" className="border text-secondary py-0 px-2 small" onClick={() => setIsEditingDesc(true)}>
             Chỉnh sửa
           </CButton>
         )}
       </div>
 
-      {isEditingDesc ? (
+      {canEdit && isEditingDesc ? (
         <div>
           <CFormTextarea
             rows={4}
@@ -75,13 +76,14 @@ export const TaskDetailOverview: React.FC<TaskDetailOverviewProps> = ({ task, dr
         </div>
       ) : (
         <div
-          className="p-3 rounded-3 bg-light bg-opacity-50 text-dark small cursor-pointer hover-bg-light transition-all border border-light mb-3"
+          className={`p-3 rounded-3 bg-light bg-opacity-50 text-dark small transition-all border border-light mb-3 ${canEdit ? 'cursor-pointer hover-bg-light' : ''}`}
           style={{ minHeight: 70, whiteSpace: 'pre-wrap', lineHeight: 1.6 }}
-          onClick={() => setIsEditingDesc(true)}
+          onClick={() => canEdit && setIsEditingDesc(true)}
+          title={!canEdit ? 'Chỉ Quản lý dự án, Người giao việc hoặc Quản trị viên mới được sửa mô tả' : undefined}
         >
           {draft.description ? draft.description : (
             <span className="text-muted fst-italic">
-              Chưa có mô tả chi tiết. Bấm vào đây để thêm mô tả...
+              {canEdit ? 'Chưa có mô tả chi tiết. Bấm vào đây để thêm mô tả...' : 'Chưa có mô tả chi tiết.'}
             </span>
           )}
         </div>

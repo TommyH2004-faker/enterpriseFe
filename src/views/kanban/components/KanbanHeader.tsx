@@ -9,7 +9,7 @@ import {
   CSpinner,
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
-import { cilArrowLeft, cilPlus, cilSearch } from '@coreui/icons'
+import { cilArrowLeft, cilCloudUpload, cilPlus, cilSearch } from '@coreui/icons'
 import { ProjectDetail } from 'src/types/ProjectType/project'
 import { KanbanBoardSummary } from 'src/types/KanbanType/kanban'
 import { ProjectViewerDto } from 'src/hooks/useNotificationConnection'
@@ -21,10 +21,14 @@ interface KanbanHeaderProps {
   boardLoading: boolean
   search: string
   priority: string
+  isProjectExpired?: boolean
+  isProjectReadOnly?: boolean
   viewers?: ProjectViewerDto[]
   onSelectBoard: (boardId: string) => void
   onOpenCreateBoard: () => void
   onOpenCreateTask: () => void
+  onOpenImportTask?: () => void
+  onOpenRiskForecast?: () => void
   onSearchChange: (value: string) => void
   onPriorityChange: (value: string) => void
 }
@@ -43,10 +47,14 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
   boardLoading,
   search,
   priority,
+  isProjectExpired = false,
+  isProjectReadOnly = false,
   viewers = [],
   onSelectBoard,
   onOpenCreateBoard,
   onOpenCreateTask,
+  onOpenImportTask,
+  onOpenRiskForecast,
   onSearchChange,
   onPriorityChange,
 }) => {
@@ -144,10 +152,48 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
             </div>
           )}
 
+          {onOpenRiskForecast && (
+            <CButton
+              color="warning"
+              variant="outline"
+              className="d-flex align-items-center shadow-sm px-3 py-2 fw-semibold text-dark"
+              onClick={onOpenRiskForecast}
+            >
+              <span className="me-2">✨</span> Dự báo rủi ro AI
+            </CButton>
+          )}
+
+          {onOpenImportTask && (
+            <CButton
+              color="success"
+              variant="outline"
+              className="d-flex align-items-center shadow-sm px-3 py-2 fw-semibold"
+              disabled={isProjectExpired || isProjectReadOnly}
+              title={
+                isProjectReadOnly
+                  ? 'Dự án đang ở chế độ chỉ đọc — Khóa nhập công việc'
+                  : isProjectExpired
+                    ? 'Dự án đã quá hạn kết thúc — Tạm khóa chức năng nhập công việc'
+                    : undefined
+              }
+              onClick={!isProjectExpired && !isProjectReadOnly ? onOpenImportTask : undefined}
+            >
+              <CIcon icon={cilCloudUpload} className="me-2" /> Nhập Excel / CSV
+            </CButton>
+          )}
+
           <CButton
             color="primary"
             className="d-flex align-items-center shadow-sm px-3 py-2 fw-semibold"
-            onClick={onOpenCreateTask}
+            disabled={isProjectExpired || isProjectReadOnly}
+            title={
+              isProjectReadOnly
+                ? 'Dự án đang ở chế độ chỉ đọc — Khóa tạo công việc'
+                : isProjectExpired
+                  ? 'Dự án đã quá hạn kết thúc — Tạm khóa chức năng tạo mới'
+                  : undefined
+            }
+            onClick={!isProjectExpired && !isProjectReadOnly ? onOpenCreateTask : undefined}
           >
             <CIcon icon={cilPlus} className="me-2" /> Thêm công việc
           </CButton>
@@ -179,7 +225,8 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
               color="light"
               variant="outline"
               className="border text-secondary small d-flex align-items-center"
-              onClick={onOpenCreateBoard}
+              disabled={isProjectReadOnly}
+              onClick={!isProjectReadOnly ? onOpenCreateBoard : undefined}
             >
               <CIcon icon={cilPlus} className="me-1" /> Tạo board mới
             </CButton>
