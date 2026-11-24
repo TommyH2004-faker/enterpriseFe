@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
+  CAlert,
   CCard,
   CCardBody,
   CCardHeader,
@@ -10,6 +11,7 @@ import {
   CFormLabel,
   CFormInput,
   CFormCheck,
+  CSpinner,
   CTable,
   CTableHead,
   CTableRow,
@@ -23,8 +25,12 @@ import {
 import CIcon from '@coreui/icons-react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons'
-import { cilLockLocked, cilUser, cilBell, cilMonitor, cilHistory, cilShieldAlt, cilSun, cilMoon } from '@coreui/icons'
+import { cilLockLocked, cilUser, cilBell, cilMonitor, cilHistory, cilSun, cilMoon } from '@coreui/icons'
 import toast from 'react-hot-toast'
+import webPushService, {
+  NotificationSettingsResponse,
+  PushEnvironmentState,
+} from '../../services/webPushService'
 
 interface LoginEntry {
   id: number
@@ -47,6 +53,86 @@ const Settings: React.FC = () => {
   const [showCurrentPw, setShowCurrentPw] = useState(false)
   const [showNewPw, setShowNewPw] = useState(false)
   const [showConfirmPw, setShowConfirmPw] = useState(false)
+
+  const [notiSettings, setNotiSettings] = useState<NotificationSettingsResponse>({
+    pushNotificationEnabled: false,
+    hasActivePushSubscription: false,
+    activePushSubscriptions: 0,
+    webPushConfigured: false,
+    taskReminderEnabled: true,
+    projectNotificationEnabled: true,
+    mentionNotificationEnabled: true,
+  })
+  const [loadingSettings, setLoadingSettings] = useState(true)
+  const [savingSettings, setSavingSettings] = useState(false)
+  const [togglingPush, setTogglingPush] = useState(false)
+  const [pushEnv, setPushEnv] = useState<PushEnvironmentState>('ready')
+
+  useEffect(() => {
+    setPushEnv(webPushService.getEnvironmentState())
+    let mounted = true
+    const load = async () => {
+      try {
+        const data = await webPushService.getNotificationSettings()
+        if (mounted) {
+          setNotiSettings(data)
+        }
+      } catch {
+        // Không làm crash trang cài đặt nếu chưa lấy được cài đặt
+      } finally {
+        if (mounted) setLoadingSettings(false)
+      }
+    }
+    void load()
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const handleTogglePush = async (checked: boolean) => {
+    setTogglingPush(true)
+    try {
+      if (checked) {
+        await webPushService.registerAndSubscribe()
+        const refreshed = await webPushService.getNotificationSettings()
+        setNotiSettings(refreshed)
+        setPushEnv(webPushService.getEnvironmentState())
+        if (refreshed.hasActivePushSubscription && refreshed.pushNotificationEnabled) {
+          toast.success('Đã bật thông báo đẩy trên thiết bị này!')
+        } else {
+          toast.error('Chưa thể xác nhận đăng ký thiết bị Web Push.')
+        }
+      } else {
+        await webPushService.unsubscribe()
+        const refreshed = await webPushService.getNotificationSettings()
+        setNotiSettings(refreshed)
+        toast.success('Đã tắt thông báo đẩy trên thiết bị này.')
+      }
+    } catch (err: any) {
+      setPushEnv(webPushService.getEnvironmentState())
+      toast.error(err?.response?.data?.message || err?.message || 'Không thể thay đổi trạng thái thông báo đẩy.')
+    } finally {
+      setTogglingPush(false)
+    }
+  }
+
+  const handleSaveNotificationSettings = async () => {
+    setSavingSettings(true)
+    try {
+      const updated = await webPushService.updateNotificationSettings({
+        pushNotificationEnabled: notiSettings.pushNotificationEnabled && notiSettings.hasActivePushSubscription,
+        taskReminderEnabled: notiSettings.taskReminderEnabled,
+        projectNotificationEnabled: notiSettings.projectNotificationEnabled,
+        mentionNotificationEnabled: notiSettings.mentionNotificationEnabled,
+      })
+      setNotiSettings(updated)
+      toast.success(updated.message || 'Đã lưu tùy chọn thông báo thành công!')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Không thể lưu tùy chọn thông báo.')
+    } finally {
+      setSavingSettings(false)
+    }
+  }
 
   const handleSavePassword = () => {
     toast.success('Mật khẩu đã được cập nhật thành công!')
@@ -177,11 +263,6 @@ const Settings: React.FC = () => {
                   <CButton color="primary" className="fw-semibold px-4" onClick={handleSavePassword}>Cập nhật</CButton>
                   <CButton color="light" className="px-4">Hủy</CButton>
                 </div>
-                <div className="mt-4 pt-3 border-top">
-                  <div className="fw-semibold text-dark mb-2" style={{ fontSize: '13px' }}>Lịch sử đăng nhập gần đây</div>
-                  <div className="text-muted small">17/07/2026 10:45 • Chrome • Windows 11 • Hà Nội</div>
-                  <div className="text-muted small">16/07/2026 08:30 • Safari • iPhone • TP.HCM</div>
-                </div>
               </CForm>
             </CCardBody>
           </CCard>
@@ -197,22 +278,134 @@ const Settings: React.FC = () => {
               </h5>
             </CCardHeader>
             <CCardBody className="p-4">
-              <CForm>
-                {[
-                  { id: 'emailNoti', label: 'Nhận thông báo qua Email', desc: 'Gửi email khi có công việc mới.', defaultChecked: true },
-                  { id: 'pushNoti', label: 'Thông báo trình duyệt (Push)', desc: 'Hiển thị thông báo ngay cả khi thu nhỏ.', defaultChecked: true },
-                  { id: 'soundNoti', label: 'Âm thanh thông báo', desc: 'Phát âm thanh khi có tin nhắn mới.', defaultChecked: false },
-                ].map(item => (
-                  <div key={item.id} className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
+              {loadingSettings ? (
+                <div className="py-3 text-center text-muted">
+                  <CSpinner size="sm" className="me-2" /> Đang tải cài đặt thông báo...
+                </div>
+              ) : (
+                <CForm>
+                  {pushEnv === 'unsupported' && (
+                    <CAlert color="secondary" className="py-2 small mb-3">
+                      Trình duyệt hiện tại không hỗ trợ Web Push Notification.
+                    </CAlert>
+                  )}
+                  {pushEnv === 'denied' && (
+                    <CAlert color="warning" className="py-2 small mb-3">
+                      Bạn đã chặn quyền thông báo trên trình duyệt. Hãy mở biểu tượng ổ khóa trên thanh địa chỉ để cho phép lại.
+                    </CAlert>
+                  )}
+                  {pushEnv === 'ios_needs_homescreen' && (
+                    <CAlert color="info" className="py-2 small mb-3">
+                      Trên iOS Safari, hãy nhấn <strong>Chia sẻ → Thêm vào Màn hình chính</strong> rồi mở ứng dụng từ màn hình chính để nhận thông báo đẩy.
+                    </CAlert>
+                  )}
+
+                  {/* Công tắc Thông báo đẩy (Web Push) đồng bộ với subscription thật */}
+                  <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
                     <div className="flex-grow-1 me-3">
-                      <div className="fw-medium text-dark" style={{ fontSize: '14px' }}>{item.label}</div>
-                      <div className="text-muted" style={{ fontSize: '12px' }}>{item.desc}</div>
+                      <div className="fw-medium text-dark" style={{ fontSize: '14px' }}>
+                        Thông báo đẩy (Web Push)
+                      </div>
+                      <div className="text-muted" style={{ fontSize: '12px' }}>
+                        Hiển thị thông báo ngay cả khi đóng hoặc thu nhỏ tab trình duyệt.
+                        {notiSettings.hasActivePushSubscription
+                          ? ` (Đã bật trên ${notiSettings.activePushSubscriptions} thiết bị)`
+                          : ' (Chưa đăng ký thiết bị)'}
+                      </div>
                     </div>
-                    <CFormCheck type="checkbox" className="form-switch" id={item.id} defaultChecked={item.defaultChecked} />
+                    <CFormCheck
+                      type="checkbox"
+                      className="form-switch"
+                      id="pushNoti"
+                      checked={notiSettings.pushNotificationEnabled && notiSettings.hasActivePushSubscription}
+                      disabled={togglingPush || pushEnv === 'unsupported' || pushEnv === 'ios_needs_homescreen'}
+                      onChange={(e) => void handleTogglePush(e.target.checked)}
+                    />
                   </div>
-                ))}
-                <CButton color="primary" variant="outline" size="sm" className="fw-medium mt-1">Lưu tùy chọn</CButton>
-              </CForm>
+
+                  {/* Thông báo dự án */}
+                  <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
+                    <div className="flex-grow-1 me-3">
+                      <div className="fw-medium text-dark" style={{ fontSize: '14px' }}>Thông báo sự kiện dự án</div>
+                      <div className="text-muted" style={{ fontSize: '12px' }}>
+                        Nhận thông báo khi dự án đổi trạng thái, cập nhật hạn chót hoặc thêm/gỡ thành viên.
+                      </div>
+                    </div>
+                    <CFormCheck
+                      type="checkbox"
+                      className="form-switch"
+                      id="projectNoti"
+                      checked={notiSettings.projectNotificationEnabled}
+                      onChange={(e) =>
+                        setNotiSettings((prev) => ({
+                          ...prev,
+                          projectNotificationEnabled: e.target.checked,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  {/* Nhắc hạn công việc */}
+                  <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
+                    <div className="flex-grow-1 me-3">
+                      <div className="fw-medium text-dark" style={{ fontSize: '14px' }}>Nhắc hạn công việc</div>
+                      <div className="text-muted" style={{ fontSize: '12px' }}>
+                        Cảnh báo khi công việc sắp đến hạn hoặc đã quá hạn.
+                      </div>
+                    </div>
+                    <CFormCheck
+                      type="checkbox"
+                      className="form-switch"
+                      id="reminderNoti"
+                      checked={notiSettings.taskReminderEnabled}
+                      onChange={(e) =>
+                        setNotiSettings((prev) => ({
+                          ...prev,
+                          taskReminderEnabled: e.target.checked,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  {/* Nhắc tên @mention */}
+                  <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
+                    <div className="flex-grow-1 me-3">
+                      <div className="fw-medium text-dark" style={{ fontSize: '14px' }}>Thông báo khi được nhắc tên (@mention)</div>
+                      <div className="text-muted" style={{ fontSize: '12px' }}>
+                        Nhận thông báo khi đồng nghiệp nhắc tên bạn trong bình luận công việc.
+                      </div>
+                    </div>
+                    <CFormCheck
+                      type="checkbox"
+                      className="form-switch"
+                      id="mentionNoti"
+                      checked={notiSettings.mentionNotificationEnabled}
+                      onChange={(e) =>
+                        setNotiSettings((prev) => ({
+                          ...prev,
+                          mentionNotificationEnabled: e.target.checked,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  {/* Lưu ý: Công tắc Email thông báo đã được ẩn theo quyết định nghiệp vụ (chưa triển khai gửi email thông báo) */}
+                  <div className="text-muted small mb-3">
+                    Các thông báo quan trọng (giao việc, gỡ việc, phê duyệt, từ chối kiểm duyệt) luôn được gửi trong ứng dụng.
+                  </div>
+
+                  <CButton
+                    color="primary"
+                    variant="outline"
+                    size="sm"
+                    className="fw-medium mt-1"
+                    disabled={savingSettings}
+                    onClick={() => void handleSaveNotificationSettings()}
+                  >
+                    {savingSettings ? 'Đang lưu...' : 'Lưu tùy chọn'}
+                  </CButton>
+                </CForm>
+              )}
             </CCardBody>
           </CCard>
 
@@ -220,7 +413,7 @@ const Settings: React.FC = () => {
             <CCardHeader className="bg-white border-bottom-0 px-4 pt-4 pb-0">
               <h5 className="mb-0 fw-bold d-flex align-items-center gap-2 text-dark">
                 <div className="bg-info bg-opacity-10 text-info rounded p-1"><CIcon icon={cilMonitor} /></div>
-                Giao diện & Ngôn ngữ
+                Giao diện &amp; Ngôn ngữ
               </h5>
             </CCardHeader>
             <CCardBody className="p-4">
