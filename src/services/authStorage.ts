@@ -216,11 +216,61 @@ export const authStorage = {
 
   isAdmin: (): boolean => {
     const roles = authStorage.getRoles()
-    return roles.includes('SUPER_ADMIN') || roles.includes('ADMINS')
+    return roles.some((r) => {
+      const normalized = r.replace(/[_\-\s]/g, '').toLowerCase()
+      return (
+        normalized === 'admin' ||
+        normalized === 'admins' ||
+        normalized === 'superadmin' ||
+        normalized === 'super_admin' ||
+        normalized === 'administrator' ||
+        normalized === 'system'
+      )
+    })
+  },
+
+  getCurrentUserId: (): string => {
+    const token = authStorage.getAccessToken()
+    if (!token) return ''
+    try {
+      const payload = JSON.parse(
+        atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')),
+      )
+      return (
+        payload.sub ||
+        payload.nameid ||
+        payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ||
+        ''
+      )
+    } catch {
+      return ''
+    }
   },
 
   hasRole: (role: string): boolean => {
-    return authStorage.getRoles().includes(role)
+    const target = role.replace(/[_\-\s]/g, '').toLowerCase()
+    return authStorage.getRoles().some(
+      (r) => r.replace(/[_\-\s]/g, '').toLowerCase() === target
+    )
+  },
+
+  hasAnyRole: (roles: string[]): boolean => {
+    return roles.some((r) => authStorage.hasRole(r))
+  },
+
+  isHigherRole: (): boolean => {
+    if (authStorage.isSuperAdmin() || authStorage.isAdmin()) return true
+    const higherRoles = [
+      'SUPER_ADMIN',
+      'ADMINS',
+      'ADMIN',
+      'ADMINISTRATOR',
+      'DIRECTOR',
+      'DEPARTMENT_MANAGER',
+      'TEAM_LEADER',
+      'MANAGER',
+    ]
+    return authStorage.hasAnyRole(higherRoles)
   },
 
   hasPermission: (permission: string): boolean => {
@@ -289,21 +339,31 @@ export const authStorage = {
       throw error
     }
   } , 
-  // logout 
+  // logout
   logout: async (reason?: string): Promise<void> => {
-  try {
-    await axios.post(
-      `${API_BASE_URL}/auth/logout`,
-      { reason },
-      {
-        withCredentials: true,
-        timeout: 10000,
-      },
-    )
-  } catch (error) {
-    console.error('Logout failed:', error)
-  } finally {
-    authStorage.clearAuth()
-  }
-},
+    try {
+      // Hủy kích hoạt Web Push trên BE trước khi xóa token (không chặn logout nếu lỗi mạng)
+      if (authStorage.getAccessToken()) {
+        const { webPushService } = await import('./webPushService')
+        await webPushService.unsubscribeOnLogout()
+      }
+    } catch {
+      // Không bao giờ chặn quá trình đăng xuất
+    }
+
+    try {
+      await axios.post(
+        `${API_BASE_URL}/auth/logout`,
+        { reason },
+        {
+          withCredentials: true,
+          timeout: 10000,
+        },
+      )
+    } catch (error) {
+      console.error('Logout failed:', error)
+    } finally {
+      authStorage.clearAuth()
+    }
+  },
 }

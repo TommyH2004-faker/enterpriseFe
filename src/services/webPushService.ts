@@ -2,6 +2,7 @@ import axiosClient from '../api/axiosClient'
 
 export interface NotificationSettingsResponse {
   pushNotificationEnabled: boolean
+  pushPreferenceEnabled?: boolean
   hasActivePushSubscription: boolean
   activePushSubscriptions: number
   webPushConfigured: boolean
@@ -171,8 +172,80 @@ export const webPushService = {
       }
     }
 
-    await axiosClient.post('/api/push/unsubscribe', { endpoint })
+    await axiosClient.post('/api/push/unsubscribe', { endpoint, preserveSetting: false })
     return true
+  },
+
+  /**
+   * Gọi khi đăng xuất: hủy kích hoạt subscription hiện tại ở Backend trước khi xóa token.
+   * - KHÔNG gọi subscription.unsubscribe() phía trình duyệt để tái sử dụng endpoint khi đăng nhập lại.
+   * - KHÔNG chặn quy trình logout nếu lỗi mạng hoặc token hết hạn.
+   */
+  async unsubscribeOnLogout(): Promise<void> {
+    try {
+      if (!this.isPushSupported()) return
+
+      const registration =
+        (await navigator.serviceWorker.getRegistration('/sw.js')) ||
+        (await navigator.serviceWorker.getRegistration())
+      const subscription = await registration?.pushManager.getSubscription()
+      if (!subscription?.endpoint) return
+
+      await axiosClient.post(
+        '/api/push/unsubscribe',
+        { endpoint: subscription.endpoint, preserveSetting: true },
+        { timeout: 3000 },
+      )
+    } catch {
+      // Không chặn logout nếu lỗi mạng / token hết hạn
+    }
+  },
+
+  /**
+   * Gọi khi đăng nhập thành công hoặc mở lại app khi đã có phiên đăng nhập:
+   * Chỉ tự đồng bộ lại subscription nếu trình duyệt đã cấp quyền (permission === 'granted')
+   * VÀ tài khoản đang bật tùy chọn Push (pushPreferenceEnabled === true). Không bật popup xin quyền.
+   */
+  async resubscribeIfEligible(): Promise<boolean> {
+    try {
+      if (!this.isPushSupported()) return false
+      if (Notification.permission !== 'granted') return false
+
+      const settings = await this.getNotificationSettings()
+      const pushEnabledPref =
+        settings.pushPreferenceEnabled ?? settings.pushNotificationEnabled
+      if (!pushEnabledPref || !settings.webPushConfigured) {
+        return false
+      }
+
+      const { publicKey, configured } = await this.getPublicKey()
+      if (!configured || !publicKey) return false
+
+      await navigator.serviceWorker.register('/sw.js')
+      const registration = await navigator.serviceWorker.ready
+      let subscription = await registration.pushManager.getSubscription()
+      if (!subscription) {
+        const convertedVapidKey = urlB64ToUint8Array(publicKey)
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: convertedVapidKey,
+        })
+      }
+
+      const subJson = subscription.toJSON()
+      if (!subJson.endpoint || !subJson.keys?.p256dh || !subJson.keys?.auth) {
+        return false
+      }
+
+      await axiosClient.post('/api/push/subscribe', {
+        endpoint: subJson.endpoint,
+        p256dh: subJson.keys.p256dh,
+        auth: subJson.keys.auth,
+      })
+      return true
+    } catch {
+      return false
+    }
   },
 
   async sendTestPush(title?: string, message?: string): Promise<boolean> {
