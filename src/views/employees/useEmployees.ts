@@ -85,10 +85,15 @@ export const useEmployees = () => {
   const loadDepartments = useCallback(async () => {
     try {
       setDepartmentsLoading(true)
-      const response = await departmentService.getAllDepartments(1, 100, {
-        sortBy: 'Name',
-        sortDescending: false,
-      })
+      const response = await departmentService.getAllDepartments(
+        1,
+        100,
+        {
+          sortBy: 'Name',
+          sortDescending: false,
+        },
+        { skipAuthRedirect403: true },
+      )
       setDepartments(response.items.filter((department) => department.isActive))
     } catch (error) {
       toast.error(getErrorMessage(error))
@@ -101,7 +106,7 @@ export const useEmployees = () => {
     try {
       setPositionsLoading(true)
       setPositionsError('')
-      setPositions(await employeeService.getPositions())
+      setPositions(await employeeService.getPositions({ skipAuthRedirect403: true }))
     } catch (error) {
       const message = getErrorMessage(error)
       setPositionsError(message)
@@ -114,7 +119,7 @@ export const useEmployees = () => {
   const loadPendingAccounts = useCallback(async () => {
     try {
       setPendingAccountsLoading(true)
-      const data = await employeeService.getPendingAccounts()
+      const data = await employeeService.getPendingAccounts({ skipAuthRedirect403: true })
       setPendingAccounts(data)
     } catch {
       // Không chặn giao diện nếu không tải được danh sách chờ duyệt

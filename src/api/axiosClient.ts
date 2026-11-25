@@ -17,7 +17,10 @@ const axiosClient = axios.create({
   timeout: 10000,
 })
 
-type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean }
+type RetryableConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean
+  skipAuthRedirect403?: boolean
+}
 
 // Các endpoint này tự xử lý 401 của chính chúng:
 // - login 401 = sai tài khoản/mật khẩu (không được redirect)
@@ -122,6 +125,9 @@ axiosClient.interceptors.response.use(
     // - Với GET (tải trang không đủ quyền): lưu lý do chính xác rồi chuyển sang /403 để hiển thị rõ nguyên nhân + nút về Dashboard.
     // - Với POST/PUT/PATCH/DELETE (thao tác không đủ quyền): giữ người dùng tại trang hiện tại và báo rõ lý do từ Backend.
     if (status === 403) {
+      if (originalRequest.skipAuthRedirect403) {
+        return Promise.reject(error)
+      }
       saveLastErrorContext(apiErrorInfo)
       if (method === 'GET') {
         if (window.location.pathname !== '/403') {

@@ -61,6 +61,7 @@ import { EmployeeResponse } from 'src/types/Employee'
 
 interface ProjectDetailContext {
   project: ProjectDetail | null
+  refetch?: () => Promise<void> | void
 }
 
 const ProjectMembers: React.FC = () => {
@@ -132,14 +133,26 @@ const ProjectMembers: React.FC = () => {
 
   const [removing, setRemoving] = useState(false)
 
+  // ============================================================
+  // Change Project Manager (Admin only - S14)
+  // ============================================================
+
+  const [showChangePmModal, setShowChangePmModal] = useState(false)
+  const [pmCandidates, setPmCandidates] = useState<EmployeeResponse[]>([])
+  const [loadingPmCandidates, setLoadingPmCandidates] = useState(false)
+  const [selectedNewPmUserId, setSelectedNewPmUserId] = useState('')
+  const [changingPm, setChangingPm] = useState(false)
+
   const currentUserId = authStorage.getCurrentUserId()?.toLowerCase() ?? ''
+  const isCurrentUserAdmin = authStorage.isAdmin()
   const projectStatusLower = String(project?.status ?? '').toLowerCase()
   const isProjectClosed = projectStatusLower === 'completed' || projectStatusLower === 'cancelled'
   const isCurrentUserManager =
     Boolean(currentUserId) &&
     ((Boolean(project?.managerId) && project!.managerId!.toLowerCase() === currentUserId) ||
       (Boolean(project?.manager?.id) && project!.manager!.id.toLowerCase() === currentUserId))
-  const canManageMembers = !isProjectClosed && (authStorage.isAdmin() || isCurrentUserManager)
+  const canManageMembers = !isProjectClosed && (isCurrentUserAdmin || isCurrentUserManager)
+  const canChangeProjectManager = !isProjectClosed && isCurrentUserAdmin
 
   const isMemberProjectManager = (member: ProjectMemberResponse): boolean => {
     const mId = (member.userId || member.id || '').toLowerCase()
@@ -344,9 +357,12 @@ const ProjectMembers: React.FC = () => {
        */
 
       const employees =
-        await employeeService.getEmployees({
-          includeInactive: false,
-        })
+        await employeeService.getEmployees(
+          {
+            includeInactive: false,
+          },
+          { skipAuthRedirect403: true },
+        )
 
       const activeEmployees =
         employees.filter(
@@ -735,6 +751,54 @@ const ProjectMembers: React.FC = () => {
   }
 
   // ============================================================
+  // Change Project Manager Handlers (Admin only - S14)
+  // ============================================================
+
+  const openChangePmModal = async () => {
+    if (!project?.id) return
+    setShowChangePmModal(true)
+    setSelectedNewPmUserId('')
+    try {
+      setLoadingPmCandidates(true)
+      const list = await employeeService.getEmployees(
+        { includeInactive: false },
+        { skipAuthRedirect403: true },
+      )
+      const currentPmId = (project.managerId || project.manager?.id || '').toLowerCase()
+      setPmCandidates(
+        (list || []).filter(
+          (emp) => emp.isActive && emp.userId && emp.userId.toLowerCase() !== currentPmId,
+        ),
+      )
+    } catch (err: any) {
+      setPmCandidates([])
+      toast.error(getErrorMessage(err, 'Không thể tải danh sách nhân viên.'))
+    } finally {
+      setLoadingPmCandidates(false)
+    }
+  }
+
+  const handleChangeProjectManager = async () => {
+    if (!project?.id || !selectedNewPmUserId) {
+      toast.error('Vui lòng chọn Quản lý dự án mới.')
+      return
+    }
+    try {
+      setChangingPm(true)
+      await projectService.changeProjectManager(project.id, selectedNewPmUserId)
+      toast.success('Đã chuyển giao Quản lý dự án thành công.')
+      setShowChangePmModal(false)
+      setSelectedNewPmUserId('')
+      await loadProjectMembers()
+      await context?.refetch?.()
+    } catch (err: any) {
+      toast.error(getErrorMessage(err, 'Không thể chuyển giao Quản lý dự án.'))
+    } finally {
+      setChangingPm(false)
+    }
+  }
+
+  // ============================================================
   // Render
   // ============================================================
 
@@ -833,18 +897,33 @@ const ProjectMembers: React.FC = () => {
                   </div>
                 </div>
 
-                <CBadge
-                  color="primary"
-                  className="px-3 py-2"
-                >
-                  <CIcon
-                    icon={cilBriefcase}
-                    size="sm"
-                    className="me-1"
-                  />
+                <div className="d-flex align-items-center gap-2">
+                  <CBadge
+                    color="primary"
+                    className="px-3 py-2"
+                  >
+                    <CIcon
+                      icon={cilBriefcase}
+                      size="sm"
+                      className="me-1"
+                    />
 
-                  Project Manager
-                </CBadge>
+                    Project Manager
+                  </CBadge>
+
+                  {canChangeProjectManager && (
+                    <CButton
+                      color="warning"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        void openChangePmModal()
+                      }}
+                    >
+                      Đổi Quản lý dự án
+                    </CButton>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -1510,6 +1589,77 @@ const ProjectMembers: React.FC = () => {
 
                 Xóa thành viên
               </>
+            )}
+          </CButton>
+        </CModalFooter>
+      </CModal>
+
+      {/* ========================================================
+          Change Project Manager Modal (Admin only - S14)
+      ======================================================== */}
+      <CModal
+        visible={showChangePmModal}
+        onClose={() => !changingPm && setShowChangePmModal(false)}
+        alignment="center"
+      >
+        <CModalHeader>
+          <CModalTitle className="fw-bold">Chuyển giao Quản lý dự án</CModalTitle>
+        </CModalHeader>
+
+        <CModalBody>
+          <div className="small text-body-secondary mb-3">
+            Quản lý dự án mới sẽ tự động được thêm vào danh sách thành viên (vai trò Quản lý dự án), còn Quản lý hiện tại sẽ được giữ lại làm thành viên thường của dự án.
+          </div>
+
+          {loadingPmCandidates ? (
+            <div className="text-center py-4">
+              <CSpinner color="primary" size="sm" className="me-2" />
+              Đang tải danh sách nhân viên...
+            </div>
+          ) : pmCandidates.length === 0 ? (
+            <div className="alert alert-light border text-muted small mb-0">
+              Không có nhân viên khả dụng để chuyển giao.
+            </div>
+          ) : (
+            <select
+              className="form-select"
+              value={selectedNewPmUserId}
+              onChange={(e) => setSelectedNewPmUserId(e.target.value)}
+              disabled={changingPm}
+            >
+              <option value="">-- Chọn Quản lý dự án mới --</option>
+              {pmCandidates.map((emp) => (
+                <option key={emp.userId} value={emp.userId}>
+                  {emp.fullName} ({emp.email}){emp.departmentName ? ` - ${emp.departmentName}` : ''}
+                </option>
+              ))}
+            </select>
+          )}
+        </CModalBody>
+
+        <CModalFooter>
+          <CButton
+            color="secondary"
+            variant="outline"
+            onClick={() => setShowChangePmModal(false)}
+            disabled={changingPm}
+          >
+            Hủy
+          </CButton>
+          <CButton
+            color="primary"
+            onClick={() => {
+              void handleChangeProjectManager()
+            }}
+            disabled={changingPm || !selectedNewPmUserId}
+          >
+            {changingPm ? (
+              <>
+                <CSpinner size="sm" className="me-2" />
+                Đang lưu...
+              </>
+            ) : (
+              'Xác nhận chuyển giao'
             )}
           </CButton>
         </CModalFooter>

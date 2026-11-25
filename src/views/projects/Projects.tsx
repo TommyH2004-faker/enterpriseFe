@@ -146,10 +146,13 @@ const Projects: React.FC = () => {
           departmentResult,
           employeeResult,
         ] = await Promise.all([
-          departmentService.getAllDepartments(1,100,),
-          // Lấy toàn bộ employee.
-          // Không truyền departmentId.
-          employeeService.getEmployees(),
+          departmentService
+            .getAllDepartments(1, 100, undefined, { skipAuthRedirect403: true })
+            .catch(() => ({ items: [] as any[] })),
+          // Lấy danh sách nhân viên cho bộ lọc / tạo dự án; không redirect /403 nếu tài khoản chỉ đọc dự án
+          employeeService
+            .getEmployees(undefined, { skipAuthRedirect403: true })
+            .catch(() => [] as EmployeeResponse[]),
         ])
 
         setDepartments(

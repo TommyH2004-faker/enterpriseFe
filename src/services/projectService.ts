@@ -243,6 +243,11 @@ export const projectService = {
     await axiosClient.delete(`${BASE_URL}/${projectId}/members/${userId}`)
   },
 
+  /** POST /api/v1/projects/{projectId}/change-manager (Admin only) */
+  async changeProjectManager(projectId: string, newManagerId: string): Promise<void> {
+    await axiosClient.post(`${BASE_URL}/${projectId}/change-manager`, { newManagerId })
+  },
+
   /* ---------------------- Kanban boards ---------------------- */
 
   /** GET /api/v1/projects/{projectId}/boards */

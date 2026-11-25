@@ -20,8 +20,6 @@ import { CommentSection } from './CommentSection'
 import { LabelSection } from './LabelSection'
 import { TaskAssigneesSection, type TaskAssigneeOption } from './TaskAssigneesSection'
 import { TaskDetailOverview } from './TaskDetailOverview'
-import { WorkLogSection } from './WorkLogSection'
-import { DependencySection } from './DependencySection'
 import { TaskWatcherSection } from './TaskWatcherSection'
 import ToastAlert from 'src/components/ToastAlert'
 import { TaskMoveSection, type TaskMoveColumn } from './TaskMoveSection'
@@ -463,9 +461,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                   onSave={() => canEditTaskFields && void saveTask(draft)}
                 />
 
-                <DependencySection taskId={task.id} projectId={task.projectId} canEdit={canEditSchedule} />
-
-                <WorkLogSection taskId={task.id} estimateHour={task.estimateHour} />
+                {/* S-Open: Ẩn DependencySection và WorkLogSection trên TaskDetailModal ở mức B (giữ nguyên BE/DB) */}
 
                 <ChecklistSection
                   checklists={checklists}
@@ -574,7 +570,11 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         size="sm"
                         value={toDateOnly(draft.startDate)}
                         min={toDateOnly(task.projectStartDate)}
-                        max={toDateOnly(task.projectEndDate)}
+                        max={
+                          task.projectEndDate && toDateOnly(task.projectEndDate) >= new Date().toISOString().slice(0, 10)
+                            ? toDateOnly(task.projectEndDate)
+                            : undefined
+                        }
                         disabled={!canEditSchedule}
                         onChange={(e) =>
                           void patchAndSave({
@@ -604,7 +604,11 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                         size="sm"
                         value={toDateOnly(draft.dueDate)}
                         min={toDateOnly(task.projectStartDate) || toDateOnly(draft.startDate)}
-                        max={toDateOnly(task.projectEndDate)}
+                        max={
+                          task.projectEndDate && toDateOnly(task.projectEndDate) >= new Date().toISOString().slice(0, 10)
+                            ? toDateOnly(task.projectEndDate)
+                            : undefined
+                        }
                         disabled={!canEditSchedule}
                         onChange={(e) =>
                           void patchAndSave({

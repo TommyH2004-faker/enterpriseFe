@@ -138,7 +138,9 @@ const TaskListPage: React.FC<TaskListPageProps> = ({ projectId: projectIdProp })
       try {
         const [projectResult, employeeResult] = await Promise.all([
           isProjectPage ? Promise.resolve(null) : projectService.getProjects({ page: 1, pageSize: 100 }),
-          employeeService.getEmployees(),
+          employeeService
+            .getEmployees(undefined, { skipAuthRedirect403: true })
+            .catch(() => []),
         ])
         if (projectResult) setProjects(projectResult.items)
         setMembers(employeeResult.filter((employee) => employee.isActive).map((employee) => ({
@@ -352,7 +354,22 @@ const TaskListPage: React.FC<TaskListPageProps> = ({ projectId: projectIdProp })
                   <CTableDataCell>{task.status}</CTableDataCell>
                   <CTableDataCell>{task.priority}</CTableDataCell>
                   <CTableDataCell>{task.progress}%</CTableDataCell>
-                  <CTableDataCell>{dateOnly(task.dueDate) || '-'}</CTableDataCell>
+                  <CTableDataCell>
+                    {task.dueDate ? (
+                      <div className="d-flex align-items-center gap-1">
+                        <span className={task.isOverdue || (new Date(task.dueDate) < new Date() && String(task.status).toLowerCase() !== 'done') ? 'text-danger fw-bold' : ''}>
+                          {dateOnly(task.dueDate)}
+                        </span>
+                        {(task.isOverdue || (new Date(task.dueDate) < new Date() && String(task.status).toLowerCase() !== 'done')) && (
+                          <CBadge color="danger" className="ms-1 px-1 py-0" style={{ fontSize: '10px' }}>
+                            Quá hạn {task.daysOverdue ? `${task.daysOverdue}d` : ''}
+                          </CBadge>
+                        )}
+                      </div>
+                    ) : (
+                      '-'
+                    )}
+                  </CTableDataCell>
                   <CTableDataCell className="text-end text-nowrap"><CButton size="sm" color="info" variant="outline" className="me-2" onClick={() => navigate(`/tasks/${task.id}`)}>Chi tiết</CButton><CButton size="sm" color="danger" variant="outline" onClick={() => void handleDelete(task)} disabled={saving}>Xóa</CButton></CTableDataCell>
                 </CTableRow>
               ))}</CTableBody>
@@ -395,6 +412,8 @@ const TaskListPage: React.FC<TaskListPageProps> = ({ projectId: projectIdProp })
           projectId={activeProjectId}
           boardId={selectedBoardId}
           defaultColumnId={selectedColumnId}
+          projectStartDate={projects.find((p) => p.id === activeProjectId)?.startDate}
+          projectEndDate={projects.find((p) => p.id === activeProjectId)?.endDate}
           members={members}
           labels={labels}
           onCreateLabel={createLabel}

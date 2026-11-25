@@ -9,27 +9,39 @@ import {
   PendingAccountResponse,
   PositionResponse,
   UpdateEmployeeRequest,
+  BulkImportResultDto,
 } from '../types/Employee'
 
 class EmployeeService {
-  async getEmployees(filters?: EmployeeFilters): Promise<EmployeeResponse[]> {
+  async getEmployees(
+    filters?: EmployeeFilters,
+    options?: { skipAuthRedirect403?: boolean },
+  ): Promise<EmployeeResponse[]> {
     const response = await axiosClient.get<
       EmployeeApiResponse<EmployeeResponse[]>
-    >('/api/v1/employees', { params: filters })
+    >('/api/v1/employees', {
+      params: filters,
+      ...(options?.skipAuthRedirect403 ? { skipAuthRedirect403: true } : {}),
+    } as any)
     return response.data.data
   }
 
-  async getPendingAccounts(): Promise<PendingAccountResponse[]> {
+  async getPendingAccounts(options?: { skipAuthRedirect403?: boolean }): Promise<PendingAccountResponse[]> {
     const response = await axiosClient.get<
       EmployeeApiResponse<PendingAccountResponse[]>
-    >('/api/v1/employees/pending-accounts')
+    >('/api/v1/employees/pending-accounts', {
+      ...(options?.skipAuthRedirect403 ? { skipAuthRedirect403: true } : {}),
+    } as any)
     return response.data.data ?? []
   }
 
-  async getPositions(): Promise<PositionResponse[]> {
+  async getPositions(options?: { skipAuthRedirect403?: boolean }): Promise<PositionResponse[]> {
     const response = await axiosClient.get<
       EmployeeApiResponse<PositionResponse[]>
-    >('/api/v1/positions', { params: { includeInactive: false } })
+    >('/api/v1/positions', {
+      params: { includeInactive: false },
+      ...(options?.skipAuthRedirect403 ? { skipAuthRedirect403: true } : {}),
+    } as any)
     return response.data.data
   }
 
@@ -74,6 +86,23 @@ class EmployeeService {
     const response = await axiosClient.delete<EmployeeActionResponse>(
       `/api/v1/employees/${id}`,
     )
+    return response.data
+  }
+
+  async bulkImport(file: File): Promise<BulkImportResultDto> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await axiosClient.post<EmployeeApiResponse<BulkImportResultDto>>(
+      '/api/v1/employees/import',
+      formData,
+    )
+    return response.data.data
+  }
+
+  async downloadImportTemplate(): Promise<Blob> {
+    const response = await axiosClient.get('/api/v1/employees/import/template', {
+      responseType: 'blob',
+    })
     return response.data
   }
 }

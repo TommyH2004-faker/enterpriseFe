@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 
 import {
+  CAlert,
   CButton,
   CFormCheck,
   CFormInput,
@@ -13,6 +14,7 @@ import {
   CModalHeader,
   CModalTitle,
 } from '@coreui/react'
+import toast from 'react-hot-toast'
 
 import { KanbanColumn } from 'src/types/KanbanType/kanban'
 import { ProjectMemberResponse, projectService } from 'src/services/projectService'
@@ -38,6 +40,8 @@ interface CreateTaskModalProps {
 
   projectId: string
   boardId: string
+  projectStartDate?: string | null
+  projectEndDate?: string | null
 
   members?: TaskMemberOption[]
   labels?: TaskLabelOption[]
@@ -66,7 +70,7 @@ interface CreateTaskModalProps {
 
     assigneeIds: string[]
     labelIds: string[]
-  }) => void
+  }) => Promise<void> | void
 }
 
 export const CreateTaskModal: React.FC<
@@ -77,6 +81,8 @@ export const CreateTaskModal: React.FC<
   defaultColumnId,
   projectId,
   boardId,
+  projectStartDate,
+  projectEndDate,
   members = [],
   labels = [],
   onClose,
@@ -104,6 +110,7 @@ export const CreateTaskModal: React.FC<
     useState<string[]>([])
 
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   // --- Label creation inline state ---
   const [isCreatingLabel, setIsCreatingLabel] = useState(false)
@@ -200,7 +207,7 @@ export const CreateTaskModal: React.FC<
     }
   }
 
-  const handleSubmit = (
+  const handleSubmit = async (
     e: React.FormEvent,
   ) => {
     e.preventDefault()
@@ -208,44 +215,44 @@ export const CreateTaskModal: React.FC<
     setError('')
 
     if (!projectId) {
-      setError(
-        'Không xác định được dự án.',
-      )
+      const msg = 'Không xác định được dự án.'
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (!boardId) {
-      setError(
-        'Không xác định được Kanban Board.',
-      )
+      const msg = 'Không xác định được Kanban Board.'
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (!columnId) {
-      setError(
-        'Vui lòng chọn cột Kanban.',
-      )
+      const msg = 'Vui lòng chọn cột Kanban.'
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (!title.trim()) {
-      setError(
-        'Vui lòng nhập tiêu đề công việc.',
-      )
+      const msg = 'Vui lòng nhập tiêu đề công việc.'
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (storyPoint < 0) {
-      setError(
-        'Story Point không được nhỏ hơn 0.',
-      )
+      const msg = 'Story Point không được nhỏ hơn 0.'
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (estimateHour < 0) {
-      setError(
-        'Giờ ước lượng không được nhỏ hơn 0.',
-      )
+      const msg = 'Giờ ước lượng không được nhỏ hơn 0.'
+      setError(msg)
+      toast.error(msg)
       return
     }
 
@@ -254,16 +261,30 @@ export const CreateTaskModal: React.FC<
       dueDate &&
       dueDate < startDate
     ) {
-      setError(
-        'Hạn hoàn thành không được trước ngày bắt đầu.',
-      )
+      const msg = 'Hạn hoàn thành không được trước ngày bắt đầu.'
+      setError(msg)
+      toast.error(msg)
+      return
+    }
+
+    if (projectEndDate && dueDate && dueDate > projectEndDate.slice(0, 10)) {
+      const msg = `Hạn hoàn thành (${dueDate}) không được vượt quá ngày kết thúc của dự án (${projectEndDate.slice(0, 10)}). Công việc không thể kéo dài hơn dự án.`
+      setError(msg)
+      toast.error(msg)
+      return
+    }
+
+    if (projectStartDate && startDate && startDate < projectStartDate.slice(0, 10)) {
+      const msg = `Ngày bắt đầu (${startDate}) không thể sớm hơn ngày bắt đầu của dự án (${projectStartDate.slice(0, 10)}).`
+      setError(msg)
+      toast.error(msg)
       return
     }
 
     if (dueDate && dueDate < today) {
-      setError(
-        'Hạn hoàn thành không được ở trong quá khứ.',
-      )
+      const msg = 'Hạn hoàn thành không được ở trong quá khứ.'
+      setError(msg)
+      toast.error(msg)
       return
     }
 
@@ -271,34 +292,46 @@ export const CreateTaskModal: React.FC<
       startDate &&
       startDate < today
     ) {
-      setError(
-        'Ngày bắt đầu không được ở trong quá khứ.',
-      )
+      const msg = 'Ngày bắt đầu không được ở trong quá khứ.'
+      setError(msg)
+      toast.error(msg)
       return
     }
     
-    onSubmit({
-      projectId,
-      boardId,
-      columnId,
+    try {
+      setSubmitting(true)
+      await onSubmit({
+        projectId,
+        boardId,
+        columnId,
 
-      title: title.trim(),
+        title: title.trim(),
 
-      description:
-        description.trim(),
+        description:
+          description.trim(),
 
-      taskType,
-      priority,
+        taskType,
+        priority,
 
-      startDate: startDate || null,
-      dueDate: dueDate || null,
+        startDate: startDate || null,
+        dueDate: dueDate || null,
 
-      storyPoint,
-      estimateHour,
+        storyPoint,
+        estimateHour,
 
-      assigneeIds,
-      labelIds,
-    })
+        assigneeIds,
+        labelIds,
+      })
+    } catch (err: any) {
+      const errorMsg =
+        err?.response?.data?.message ||
+        err?.message ||
+        'Không thể tạo công việc. Vui lòng kiểm tra lại thời gian hoặc thông tin đã nhập.'
+      setError(errorMsg)
+      toast.error(errorMsg)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -316,6 +349,11 @@ export const CreateTaskModal: React.FC<
 
       <form onSubmit={handleSubmit}>
         <CModalBody className="p-4">
+          {error && (
+            <CAlert color="danger" className="d-flex align-items-center mb-3 py-2 px-3">
+              <div className="fw-semibold small">{error}</div>
+            </CAlert>
+          )}
           <ToastAlert message={error} />
 
           {/* ========================= */}
@@ -486,7 +524,12 @@ export const CreateTaskModal: React.FC<
               <CFormInput
                 type="date"
                 value={startDate}
-                min={today}
+                min={projectStartDate ? projectStartDate.slice(0, 10) : today}
+                max={
+                  projectEndDate && projectEndDate.slice(0, 10) >= today
+                    ? projectEndDate.slice(0, 10)
+                    : undefined
+                }
                 onChange={(e) =>
                   setStartDate(
                     e.target.value,
@@ -494,6 +537,11 @@ export const CreateTaskModal: React.FC<
                 }
                 className="bg-light"
               />
+              {projectStartDate && (
+                <div className="text-muted small mt-1">
+                  Bắt đầu dự án: <strong>{projectStartDate.slice(0, 10)}</strong>
+                </div>
+              )}
             </div>
 
             <div className="col-md-6">
@@ -505,7 +553,12 @@ export const CreateTaskModal: React.FC<
                 type="date"
                 value={dueDate}
                 min={
-                  startDate || today
+                  startDate || (projectStartDate ? projectStartDate.slice(0, 10) : today)
+                }
+                max={
+                  projectEndDate && projectEndDate.slice(0, 10) >= today
+                    ? projectEndDate.slice(0, 10)
+                    : undefined
                 }
                 onChange={(e) =>
                   setDueDate(
@@ -514,6 +567,11 @@ export const CreateTaskModal: React.FC<
                 }
                 className="bg-light"
               />
+              {projectEndDate && (
+                <div className="text-muted small mt-1">
+                  Hạn chót dự án: <strong>{projectEndDate.slice(0, 10)}</strong>
+                </div>
+              )}
             </div>
           </div>
 
@@ -842,10 +900,10 @@ export const CreateTaskModal: React.FC<
             className="px-4 fw-semibold"
             type="submit"
             disabled={
-              safeColumns.length === 0
+              safeColumns.length === 0 || submitting
             }
           >
-            Tạo công việc
+            {submitting ? 'Đang tạo...' : 'Tạo công việc'}
           </CButton>
         </CModalFooter>
       </form>

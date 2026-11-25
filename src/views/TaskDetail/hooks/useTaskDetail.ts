@@ -3,7 +3,6 @@ import { activityService } from 'src/services/activityService'
 import { attachmentService } from 'src/services/attachmentService'
 import { checklistService } from 'src/services/checklistService'
 import { commentService } from 'src/services/commentService'
-import { employeeService } from 'src/services/employeeService'
 import { labelService } from 'src/services/labelService'
 import { projectService, ProjectMemberResponse } from 'src/services/projectService'
 import { taskService } from 'src/services/taskService'
@@ -101,7 +100,7 @@ export function useTaskDetail({
     setError(null)
 
     try {
-      const [task, checklists, comments, attachments, rawTaskLabels, activities, projectLabels, projectMembers, allEmployees] =
+      const [task, checklists, comments, attachments, rawTaskLabels, activities, projectLabels, projectMembers] =
         await Promise.all([
           taskService.getTaskDetail(taskId),
           checklistService.getTaskChecklists(taskId).catch(() => []),
@@ -111,7 +110,6 @@ export function useTaskDetail({
           activityService.getTaskActivities(taskId).catch(() => []),
           projectId ? labelService.getProjectLabels(projectId).catch(() => []) : Promise.resolve([]),
           projectId ? projectService.getProjectMembers(projectId).catch(() => []) : Promise.resolve([]),
-          employeeService.getEmployees().catch(() => []),
         ])
 
       const taskLabels = resolveTaskLabels(rawTaskLabels, task, projectLabels)
@@ -127,23 +125,8 @@ export function useTaskDetail({
               .filter((id: any): id is string => typeof id === 'string' && id.length > 0)
           : []
 
-      // Merge all member info
+      // Chỉ dùng thành viên hợp lệ của dự án (tránh gọi toàn công ty /employees gây lỗi 403 hoặc gán nhầm người ngoài dự án)
       const combinedMembersList: ProjectMemberResponse[] = [...(projectMembers || [])]
-      const existingIds = new Set(combinedMembersList.map((m) => m.id.toLowerCase()))
-
-      ;(allEmployees || []).forEach((emp: any) => {
-        const empId = emp.id || emp.userId
-        if (empId && !existingIds.has(empId.toLowerCase())) {
-          existingIds.add(empId.toLowerCase())
-          combinedMembersList.push({
-            id: empId,
-            name: emp.fullName || emp.name,
-            email: emp.email || '',
-            role: emp.positionName || '',
-            department: emp.departmentName || '',
-          })
-        }
-      })
 
       setState((current) => ({
         ...current,

@@ -29,6 +29,7 @@ class DepartmentService {
     pageNumber: number = 1,
     pageSize: number = 10,
     filters?: DepartmentFilters,
+    options?: { skipAuthRedirect403?: boolean },
   ): Promise<PaginatedResponse> {
     const response = await axiosClient.get<ApiResponse<PaginatedResponse>>(
       '/department/get-all',
@@ -38,7 +39,8 @@ class DepartmentService {
           pageSize,
           ...filters,
         },
-      },
+        ...(options?.skipAuthRedirect403 ? { skipAuthRedirect403: true } : {}),
+      } as any,
     )
     return response.data.data
   }
