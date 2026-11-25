@@ -27,7 +27,7 @@ import type {
 } from 'src/types/ProjectType/project'
 import toast from 'react-hot-toast'
 import { useProjectPermissions } from '../projects/hooks/useProjectPermissions'
-import ToastAlert from 'src/components/ToastAlert'
+import ErrorStatusPage from 'src/components/ErrorStatusPage'
 
 /**
  * Project priority:
@@ -76,6 +76,7 @@ const ProjectDetailInner: React.FC<{
     statistics,
     loading,
     error,
+    errorInfo,
     refetch,
   } = useProjectDetail(projectId)
 
@@ -134,20 +135,28 @@ const ProjectDetailInner: React.FC<{
   // =========================================================
 
   if (error || !project) {
-    const message =
-      error ||
-      'Dự án không tồn tại hoặc bạn chưa phải thành viên của dự án này.'
+    const resolvedError = errorInfo ?? {
+      status: 404,
+      code: 'Project.NotFound',
+      title: 'Không thể mở dự án',
+      message:
+        error ||
+        'Dự án không tồn tại hoặc bạn chưa phải thành viên của dự án này.',
+    }
+
     return (
-      <CCard className="border-0 shadow-sm">
-        <CCardBody className="text-center py-5">
-          <ToastAlert message={message} />
-          <h5 className="fw-bold mb-2">Không thể mở dự án</h5>
-          <div className="text-body-secondary mb-4">{message}</div>
-          <CButton color="primary" onClick={() => navigate('/projects')}>
-            Quay lại danh sách dự án
-          </CButton>
-        </CCardBody>
-      </CCard>
+      <ErrorStatusPage
+        statusCode={resolvedError.status ?? 404}
+        defaultTitle="Không thể mở dự án"
+        errorInfo={resolvedError}
+        embedded
+        showReload
+        onRetry={() => void refetch()}
+        secondaryAction={{
+          label: 'Quay lại danh sách dự án',
+          onClick: () => navigate('/projects'),
+        }}
+      />
     )
   }
 

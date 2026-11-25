@@ -6,6 +6,10 @@ import axios, {
 import { authStorage } from '../services/authStorage'
 import { API_BASE_URL } from '../config/env'
 import toast from 'react-hot-toast'
+import {
+  extractApiErrorInfo,
+  saveLastErrorContext,
+} from '../utils/errorContext'
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
@@ -79,34 +83,70 @@ axiosClient.interceptors.response.use(
 
     if (!originalRequest) return Promise.reject(error)
 
+    // Bỏ qua request đã chủ động hủy (AbortController / unmount)
+    if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+      return Promise.reject(error)
+    }
+
+    // Chuẩn hóa thông tin lỗi chính xác từ Backend / HTTP cho mọi caller
+    const apiErrorInfo = extractApiErrorInfo(error)
+    ;(error as any).apiError = apiErrorInfo
+    if (apiErrorInfo.message) {
+      error.message = apiErrorInfo.message
+      if (
+        error.response?.data &&
+        typeof error.response.data === 'object' &&
+        !(error.response.data as any).message
+      ) {
+        ;(error.response.data as any).message = apiErrorInfo.message
+      }
+    }
+
+    const status = error.response?.status
+    const method = (originalRequest.method || 'GET').toUpperCase()
+
     // 409 Conflict: Xung đột cập nhật đồng thời (Optimistic Concurrency xmin)
-    if (error.response?.status === 409) {
-      const msg =
-        (error.response.data as any)?.message ||
-        'Dữ liệu này vừa được một thành viên khác cập nhật. Hệ thống đang đồng bộ lại phiên bản mới nhất.'
-      toast.error(msg, { id: 'concurrency-conflict' })
+    if (status === 409) {
+      toast.error(apiErrorInfo.message, { id: 'concurrency-conflict' })
       window.dispatchEvent(new CustomEvent('app:concurrency-conflict'))
       return Promise.reject(error)
     }
 
     // 429 Too Many Requests: Vượt giới hạn Rate Limiting
-    if (error.response?.status === 429) {
-      const msg =
-        (error.response.data as any)?.message ||
-        'Bạn thao tác quá nhanh. Vui lòng đợi ít phút rồi thử lại.'
-      toast.error(msg, { id: 'rate-limit-exceeded' })
+    if (status === 429) {
+      toast.error(apiErrorInfo.message, { id: 'rate-limit-exceeded' })
       return Promise.reject(error)
     }
 
-    // 403: đã đăng nhập nhưng không đủ quyền.
-    if (error.response?.status === 403) {
-      if (window.location.pathname !== '/403') {
-        window.location.href = '/403'
+    // 403 Forbidden: đã đăng nhập nhưng không đủ quyền.
+    // - Với GET (tải trang không đủ quyền): lưu lý do chính xác rồi chuyển sang /403 để hiển thị rõ nguyên nhân + nút về Dashboard.
+    // - Với POST/PUT/PATCH/DELETE (thao tác không đủ quyền): giữ người dùng tại trang hiện tại và báo rõ lý do từ Backend.
+    if (status === 403) {
+      saveLastErrorContext(apiErrorInfo)
+      if (method === 'GET') {
+        if (window.location.pathname !== '/403') {
+          window.location.href = '/403'
+        }
+      } else {
+        toast.error(apiErrorInfo.message, { id: `http-403-${apiErrorInfo.code || 'forbidden'}` })
       }
       return Promise.reject(error)
     }
 
-    if (error.response?.status !== 401) return Promise.reject(error)
+    // 404 Not Found: lưu ngữ cảnh lỗi để trang chi tiết hoặc trang /404 hiển thị nguyên nhân chính xác
+    if (status === 404) {
+      saveLastErrorContext(apiErrorInfo)
+      return Promise.reject(error)
+    }
+
+    // 500+ hoặc lỗi mạng / timeout: lưu ngữ cảnh và thông báo rõ ràng
+    if (!error.response || (status && status >= 500)) {
+      saveLastErrorContext(apiErrorInfo)
+      toast.error(apiErrorInfo.message, { id: 'http-server-error' })
+      return Promise.reject(error)
+    }
+
+    if (status !== 401) return Promise.reject(error)
 
     // 401 từ login/refresh: để nơi gọi tự xử lý.
     // Riêng refresh thất bại nghĩa là phiên đã chết hẳn -> đăng xuất.

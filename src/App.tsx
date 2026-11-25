@@ -17,6 +17,7 @@ import './scss/style.scss'
 
 import DefaultLayout from './layout/DefaultLayout'
 import ProtectedRoute from './routes/ProtectedRoute'
+import AppErrorBoundary from './components/AppErrorBoundary'
 
 
 
@@ -122,98 +123,100 @@ const App = () => {
       }}
     />
 
-      <Suspense
-        fallback={
-          <div className="pt-3 text-center">
-            <CSpinner
-              color="primary"
-              variant="grow"
-            />
-          </div>
-        }
-      >
-        <Routes>
-          {/* ========================================
-              AUTHENTICATION
-              ======================================== */}
-
-          <Route
-            path="/"
-            element={
-              <Navigate
-                to="/login"
-                replace
+      <AppErrorBoundary>
+        <Suspense
+          fallback={
+            <div className="pt-3 text-center">
+              <CSpinner
+                color="primary"
+                variant="grow"
               />
-            }
-          />
+            </div>
+          }
+        >
+          <Routes>
+            {/* ========================================
+                AUTHENTICATION
+                ======================================== */}
 
-          <Route
-            path="/login"
-            element={<Login />}
-          />
+            <Route
+              path="/"
+              element={
+                <Navigate
+                  to="/login"
+                  replace
+                />
+              }
+            />
 
-          <Route
-            path="/register"
-            element={<Register />}
-          />
+            <Route
+              path="/login"
+              element={<Login />}
+            />
 
-          <Route
-            path="/forgot-password"
-            element={<ForgotPassword />}
-          />
-        
-          <Route
-            path="/verify-email"
-            element={<VerifyEmail />}
-          />
-          <Route
-            path="/auth/verify-email"
-            element={<VerifyEmail />}
-          />
+            <Route
+              path="/register"
+              element={<Register />}
+            />
 
-          <Route
-            path="/change-password"
-            element={
-              <ProtectedRoute>
-                <ChangePassword />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/forgot-password"
+              element={<ForgotPassword />}
+            />
+          
+            <Route
+              path="/verify-email"
+              element={<VerifyEmail />}
+            />
+            <Route
+              path="/auth/verify-email"
+              element={<VerifyEmail />}
+            />
 
-          {/* ========================================
-              ERROR PAGES
-              ======================================== */}
+            <Route
+              path="/change-password"
+              element={
+                <ProtectedRoute>
+                  <ChangePassword />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/404"
-            element={<Page404 />}
-          />
+            {/* ========================================
+                ERROR PAGES
+                ======================================== */}
 
-          <Route
-            path="/403"
-            element={<Page403 />}
-          />
+            <Route
+              path="/404"
+              element={<Page404 />}
+            />
 
-          <Route
-            path="/500"
-            element={<Page500 />}
-          />
+            <Route
+              path="/403"
+              element={<Page403 />}
+            />
 
-          {/* ========================================
-              APPLICATION
-              DefaultLayout xử lý tất cả route app
-              ======================================== */}
+            <Route
+              path="/500"
+              element={<Page500 />}
+            />
 
-          <Route
-            path="/*"
-            element={
-              <ProtectedRoute>
-                <DefaultLayout />
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
-      </Suspense>
+            {/* ========================================
+                APPLICATION
+                DefaultLayout xử lý tất cả route app
+                ======================================== */}
+
+            <Route
+              path="/*"
+              element={
+                <ProtectedRoute>
+                  <DefaultLayout />
+                </ProtectedRoute>
+              }
+            />
+          </Routes>
+        </Suspense>
+      </AppErrorBoundary>
     </BrowserRouter>
   )
 }

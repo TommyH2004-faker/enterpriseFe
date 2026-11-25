@@ -3,6 +3,10 @@ import { projectService } from 'src/services/projectService'
 import { ProjectDetail } from 'src/types/ProjectType/project'
 import { ProjectProgress } from 'src/types/ProjectType/project-progress'
 import { ProjectStatistics } from 'src/types/ProjectType/project-statistics'
+import {
+  extractApiErrorInfo,
+  type ErrorContextPayload,
+} from 'src/utils/errorContext'
 
 export const useProjectDetail = (projectId: string) => {
   const [project, setProject] = useState<ProjectDetail | null>(null)
@@ -10,12 +14,14 @@ export const useProjectDetail = (projectId: string) => {
   const [statistics, setStatistics] = useState<ProjectStatistics | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [errorInfo, setErrorInfo] = useState<ErrorContextPayload | null>(null)
 
   const load = useCallback(async () => {
     if (!projectId) return
     try {
       setLoading(true)
       setError(null)
+      setErrorInfo(null)
 
       // Fetch project detail. Progress and statistics fall back gracefully to null if API fails
       const [projectData, progressData, statisticsData] = await Promise.all([
@@ -28,11 +34,9 @@ export const useProjectDetail = (projectId: string) => {
       setProgress(progressData)
       setStatistics(statisticsData)
     } catch (err: any) {
-      setError(
-        err?.response?.data?.message ||
-          err?.message ||
-          'Không tìm thấy dự án hoặc hệ thống gặp sự cố.',
-      )
+      const info = extractApiErrorInfo(err)
+      setErrorInfo(info)
+      setError(info.message)
     } finally {
       setLoading(false)
     }
@@ -48,6 +52,7 @@ export const useProjectDetail = (projectId: string) => {
     statistics,
     loading,
     error,
+    errorInfo,
     refetch: load,
   }
 }
