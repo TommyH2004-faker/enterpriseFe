@@ -36,7 +36,6 @@ const PositionRoleUser = React.lazy(() => import('./views/PositionPage/PositonRo
 const RoleUser = React.lazy(() => import('./views/RolePage/RolePage.tsx'))
 const UserPage = React.lazy(() => import('./views/UserDetailPage/UserPage.tsx'))
 const PermissionPage = React.lazy(() => import('./views/PermissionPage/PermissionPage.tsx'))
-const ProfilePage = React.lazy(() => import('./views/pages/ProfilePage/ProfilePage.tsx'))
 const SessionManagementPage = React.lazy(() => import('./views/pages/SessionManagement/SessionManagementPage.tsx'))
 const CalendarPage = React.lazy(() => import('./views/calendar/CalendarPage'))
 const RecycleBinPage = React.lazy(() => import('./views/recycleBin/RecycleBinPage'))
@@ -73,7 +72,6 @@ export const routes = [
   { path: '/calendar', name: 'Lịch công việc', element: CalendarPage },
   { path: '/recycle-bin', name: 'Thùng rác', element: RecycleBinPage },
   { path: '/sessions', name: 'Quản lý phiên', element: SessionManagementPage, roles: ['SUPER_ADMIN', 'ADMINS'] },
-  { path: '/profile', name: 'Hồ sơ', element: ProfilePage },
   {
     path: '/positionuser',
     name: 'Chức vụ',

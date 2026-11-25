@@ -4,6 +4,8 @@ import axiosClient from 'src/api/axiosClient'
 
 import type {
   ChangePasswordRequest,
+  LoginHistoryPageResponse,
+  LoginHistoryQuery,
   MyProfile,
   UpdateMyProfileRequest,
   UserProfile,
@@ -11,6 +13,7 @@ import type {
 
 const PROFILE_ENDPOINT = 'api/v1/my-profile'
 const AVATAR_ENDPOINT = 'api/v1/my-profile/avatar'
+const LOGIN_HISTORY_ENDPOINT = 'api/v1/my-profile/login-history'
 const CHANGE_PASSWORD_ENDPOINT = 'auth/change-password'
 
 const PROFILE_CHANGED_EVENT = 'profile:changed'
@@ -201,6 +204,24 @@ const profileService = {
         response.data.message || 'Không thể đổi mật khẩu.',
       )
     }
+  },
+
+  async getMyLoginHistory(
+    params?: LoginHistoryQuery,
+  ): Promise<LoginHistoryPageResponse> {
+    const response = await axiosClient.get<LoginHistoryPageResponse>(
+      LOGIN_HISTORY_ENDPOINT,
+      {
+        params: {
+          fromDate: params?.fromDate || undefined,
+          toDate: params?.toDate || undefined,
+          page: params?.page ?? 1,
+          pageSize: params?.pageSize ?? 10,
+        },
+      },
+    )
+
+    return response.data
   },
 
   getErrorMessage,

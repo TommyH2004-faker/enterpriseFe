@@ -147,14 +147,6 @@ const AppHeaderDropdown = () => {
         </CDropdownItem>
 
         <CDropdownItem
-          onClick={() => handleNavigate('/profile', 'profile')}
-          style={{ cursor: 'pointer' }}
-        >
-          <CIcon icon={cilUser} className="me-2" />
-          Profile
-        </CDropdownItem>
-
-        <CDropdownItem
           onClick={() => handleNavigate('/projects', 'projects')}
           style={{ cursor: 'pointer' }}
         >

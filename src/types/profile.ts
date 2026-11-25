@@ -44,3 +44,28 @@ export interface ChangePasswordRequest {
   currentPassword: string
   newPassword: string
 }
+
+export interface LoginHistoryItem {
+  id: string
+  createdAt: string
+  ipAddress: string
+  userAgent: string | null
+  isSuccess: boolean
+  failureReason: string | null
+  sessionId: string | null
+}
+
+export interface LoginHistoryPageResponse {
+  items: LoginHistoryItem[]
+  totalCount: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export interface LoginHistoryQuery {
+  fromDate?: string
+  toDate?: string
+  page?: number
+  pageSize?: number
+}

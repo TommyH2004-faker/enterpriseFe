@@ -10,10 +10,8 @@ import {
   CNavLink,
   CRow,
   CSpinner,
-  CToaster,
-  CToast,
-  CToastBody,
 } from '@coreui/react'
+import toast from 'react-hot-toast'
 
 import profileService from 'src/services/profileService'
 import type { MyProfile, UpdateMyProfileRequest } from 'src/types/profile'
@@ -38,10 +36,18 @@ interface ToastMessage {
 
 const MAX_AVATAR_SIZE = 5 * 1024 * 1024
 
-export default function ProfilePage() {
+export interface ProfilePageProps {
+  embedded?: boolean
+  initialTab?: ProfileTab
+}
+
+export default function ProfilePage({
+  embedded = false,
+  initialTab = 'information',
+}: ProfilePageProps) {
   const [profile, setProfile] = useState<MyProfile | null>(null)
   const [formValues, setFormValues] = useState<ProfileFormValues | null>(null)
-  const [activeTab, setActiveTab] = useState<ProfileTab>('information')
+  const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab)
 
   const [loading, setLoading] = useState(true)
   const [savingProfile, setSavingProfile] = useState(false)
@@ -50,66 +56,24 @@ export default function ProfilePage() {
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [savingAvatar, setSavingAvatar] = useState(false)
-
-  const [toasts, setToasts] = useState<ToastMessage[]>([])
-
-  const objectUrlRef = useRef<string | null>(null)
-  const toastIdRef = useRef(0)
+  const objectUrlRef = useRef<string | null>(null) 
 
   // ---------- Toast ----------
-
   const showToast = useCallback(
     (message: string, color: ToastType = 'success') => {
-      const id = ++toastIdRef.current
-
-      setToasts((previous) => [
-        ...previous,
-        { id, message, color },
-      ])
+      if (!message || !message.trim()) return
+      if (color === 'success') {
+        toast.success(message)
+      } else if (color === 'danger') {
+        toast.error(message)
+      } else {
+        toast(message)
+      }
     },
     [],
   )
 
-  const removeToast = useCallback((id: number) => {
-    setToasts((previous) =>
-      previous.filter((toast) => toast.id !== id),
-    )
-  }, [])
-
-      const renderToasts = () => (
-        <CToaster
-          className="profile-toast-container"
-          placement="bottom-center"
-        >
-          {toasts.map((toast) => (
-            <CToast
-              key={toast.id}
-              visible
-              autohide
-              delay={4000}
-              onClose={() => removeToast(toast.id)}
-              className={`profile-toast profile-toast-${toast.color}`}
-            >
-              <CToastBody>
-                <div className="profile-toast-content">
-                  <span
-                    className={`profile-toast-icon ${
-                      toast.color === 'success' ? 'success' : 'danger'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {toast.color === 'success' ? '✓' : '!'}
-                  </span>
-
-                  <span className="profile-toast-message">
-                    {toast.message}
-                  </span>
-                </div>
-              </CToastBody>
-            </CToast>
-          ))}
-        </CToaster>
-      )
+  const renderToasts = () => null
 
 
 
@@ -311,13 +275,15 @@ export default function ProfilePage() {
     <>
       {renderToasts()}
 
-      <CContainer fluid className="profile-page">
-        <div className="profile-page-heading">
-          <h3>Hồ sơ của tôi</h3>
-          <p className="text-body-secondary mb-0">
-            Quản lý thông tin cá nhân và bảo mật tài khoản.
-          </p>
-        </div>
+      <CContainer fluid className={embedded ? 'profile-page px-0' : 'profile-page'}>
+        {!embedded && (
+          <div className="profile-page-heading">
+            <h3>Hồ sơ của tôi</h3>
+            <p className="text-body-secondary mb-0">
+              Quản lý thông tin cá nhân và bảo mật tài khoản.
+            </p>
+          </div>
+        )}
 
         <CRow className="g-4 align-items-start">
           <CCol xs={12} lg={4} xl={3}>

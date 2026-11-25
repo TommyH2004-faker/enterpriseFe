@@ -116,6 +116,8 @@ const AppContent = () => {
       <Suspense fallback={<CSpinner color="primary" />}>
         <Routes>
           {renderRoutes(routes)}
+          <Route path="/profile" element={<Navigate to="/settings" replace />} />
+          <Route path="/setting" element={<Navigate to="/settings" replace />} />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Page404 embedded />} />
         </Routes>
