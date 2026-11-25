@@ -1,7 +1,8 @@
 export interface ActivityLogListItem {
   id: string
   createdAt: string // UTC, ISO 8601 (có hậu tố Z)
-  employeeId: string
+  actorUserId?: string
+  employeeId?: string | null
   employeeName: string
   employeeCode?: string | null
   avatarUrl?: string | null
@@ -10,6 +11,11 @@ export interface ActivityLogListItem {
   description: string
   entityId: string // Guid
   correlationId: string
+}
+
+export interface ActivityLogUnreadCount {
+  count: number
+  latestCreatedAt?: string | null
 }
 
 export interface ActivityLogStats {

@@ -30,6 +30,7 @@ import { AppHeaderDropdown } from './header/index'
 import AppHeaderNotifications from './header/AppHeaderNotifications'
 import { headerService } from 'src/services/headerService'
 import { useNotificationConnection } from 'src/hooks/useNotificationConnection'
+import { useActivityUnreadCount } from 'src/hooks/useActivityUnreadCount'
 
 const AppHeader = () => {
   useNotificationConnection()
@@ -38,6 +39,7 @@ const AppHeader = () => {
   const headerRef = useRef<HTMLDivElement>(null)
   const { colorMode, setColorMode } = useColorModes('coreui-free-react-admin-template-theme')
   const [unreadMessages, setUnreadMessages] = useState(0)
+  const unreadActivities = useActivityUnreadCount()
 
   const dispatch = useDispatch()
   const sidebarShow = useSelector<{ sidebarShow: boolean }, boolean>((state) => state.sidebarShow)
@@ -96,8 +98,27 @@ const AppHeader = () => {
         <CHeaderNav className="ms-auto">
           <AppHeaderNotifications />
           <CNavItem>
-            <CNavLink href="#">
-              <CIcon icon={cilList} size="lg" />
+            <CNavLink
+              href="/activities"
+              title="Hoạt động"
+              onClick={(event) => {
+                event.preventDefault()
+                navigate('/activities')
+              }}
+            >
+              <span className="position-relative d-inline-flex">
+                <CIcon icon={cilList} size="lg" />
+                {unreadActivities > 0 && (
+                  <CBadge
+                    color="danger"
+                    shape="rounded-pill"
+                    className="position-absolute top-0 start-100 translate-middle"
+                    style={{ fontSize: '9px', minWidth: '17px', padding: '3px 5px' }}
+                  >
+                    {unreadActivities > 99 ? '99+' : unreadActivities}
+                  </CBadge>
+                )}
+              </span>
             </CNavLink>
           </CNavItem>
           <CNavItem>

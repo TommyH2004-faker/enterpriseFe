@@ -20,7 +20,12 @@ export const AppSidebarNav = ({ items }) => {
             )}
         {name && name}
         {badge && (
-          <CBadge color={badge.color} className="ms-auto" size="sm">
+          <CBadge
+            color={badge.color}
+            shape={badge.shape}
+            className="ms-auto"
+            size="sm"
+          >
             {badge.text}
           </CBadge>
         )}
