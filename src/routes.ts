@@ -38,43 +38,65 @@ const UserPage = React.lazy(() => import('./views/UserDetailPage/UserPage.tsx'))
 const PermissionPage = React.lazy(() => import('./views/PermissionPage/PermissionPage.tsx'))
 const ProfilePage = React.lazy(() => import('./views/pages/ProfilePage/ProfilePage.tsx'))
 const SessionManagementPage = React.lazy(() => import('./views/pages/SessionManagement/SessionManagementPage.tsx'))
+const CalendarPage = React.lazy(() => import('./views/calendar/CalendarPage'))
+const RecycleBinPage = React.lazy(() => import('./views/recycleBin/RecycleBinPage'))
 export const routes = [
   { path: '/', exact: true, name: 'Home' },
   { path: '/dashboard', name: 'Dashboard', element: Dashboard },
 
   { path: '/departments', name: 'Phòng ban', element: Departments },
-  { path: '/employees', name: 'Nhân viên', element: Employees },
+  {
+    path: '/employees',
+    name: 'Nhân viên',
+    element: Employees,
+    roles: [
+      'SUPER_ADMIN',
+      'ADMINS',
+      'ADMIN',
+      'ADMINISTRATOR',
+      'DIRECTOR',
+      'DEPARTMENT_MANAGER',
+      'TEAM_LEADER',
+      'MANAGER',
+    ],
+  },
   { path: '/files', name: 'Tệp', element: Files },
   { path: '/labels', name: 'Nhãn', element: Labels },
   { path: '/tags', name: 'Thẻ', element: Tags },
   { path: '/activities', name: 'Hoạt động', element: Activities },
-  { path: '/audit', name: 'Nhật ký kiểm toán', element: AuditLog },
+  { path: '/audit', name: 'Nhật ký kiểm toán', element: AuditLog, permission: 'AUDIT_LOG.VIEW' },
   { path: '/search', name: 'Tìm kiếm', element: SearchResults },
   { path: '/notifications', name: 'Thông báo', element: Notifications },
   { path: '/messages', name: 'Tin nhắn', element: Messages },
-  { path: '/reports', name: 'Báo cáo', element: Reports },
+  { path: '/reports', name: 'Báo cáo', element: Reports, permission: 'REPORT.VIEW' },
   { path: '/settings', name: 'Cài đặt', element: Settings },
-  { path: '/sessions', name: 'Quản lý phiên', element: SessionManagementPage },
+  { path: '/calendar', name: 'Lịch công việc', element: CalendarPage },
+  { path: '/recycle-bin', name: 'Thùng rác', element: RecycleBinPage },
+  { path: '/sessions', name: 'Quản lý phiên', element: SessionManagementPage, roles: ['SUPER_ADMIN', 'ADMINS'] },
   { path: '/profile', name: 'Hồ sơ', element: ProfilePage },
   {
     path: '/positionuser',
     name: 'Chức vụ',
     element: PositionRoleUser,
+    permission: 'POSITION.VIEW',
   },
   {
     path: '/roles',
     name: 'Vai trò',
     element: RoleUser,
+    permission: 'ROLE.VIEW',
   },
   {
     path: '/permissions',
     name: 'Quyền',
     element: PermissionPage,
+    permission: 'PERMISSION.VIEW',
   },
   {
     path: '/users',
     name: 'Quản lý người dùng',
     element: UserPage,
+    permission: 'USER.VIEW',
   },
   {
     path: '/projects',

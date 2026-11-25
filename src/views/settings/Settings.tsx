@@ -318,7 +318,7 @@ const Settings: React.FC = () => {
                       className="form-switch"
                       id="pushNoti"
                       checked={notiSettings.pushNotificationEnabled && notiSettings.hasActivePushSubscription}
-                      disabled={togglingPush || pushEnv === 'unsupported' || pushEnv === 'ios_needs_homescreen'}
+                      disabled={togglingPush || pushEnv === 'unsupported' || pushEnv === 'denied' || pushEnv === 'ios_needs_homescreen'}
                       onChange={(e) => void handleTogglePush(e.target.checked)}
                     />
                   </div>
