@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { DropResult } from '@hello-pangea/dnd'
 import toast from 'react-hot-toast'
+import { showWarningToasts } from 'src/utils/warningToast'
 
 import { projectService } from '../../../services/projectService'
 
@@ -661,7 +662,7 @@ export const useKanban = () => {
     // -------------------------------------------------------
 
     try {
-      await projectService.createTask({
+      const createdRes = await projectService.createTask({
         projectId: params.projectId,
 
         boardId: params.boardId,
@@ -726,6 +727,7 @@ export const useKanban = () => {
       toast.success(
         `Đã tạo công việc vào "${columnName}"`,
       )
+      showWarningToasts(createdRes?.warnings ?? createdRes?.data?.warnings)
     } catch (err: any) {
       console.error(
         'Create task error:',

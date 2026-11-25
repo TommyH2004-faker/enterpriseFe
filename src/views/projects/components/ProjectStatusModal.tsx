@@ -94,16 +94,14 @@ const ProjectStatusModal: React.FC<Props> = ({
       badgeColor: 'warning',
       handler: onHold,
     })
-    if (progress >= 100) {
-      actions.push({
-        label: 'Hoàn thành',
-        description: 'Đánh dấu dự án đã hoàn thành thành công',
-        icon: cilCheckCircle,
-        color: 'primary',
-        badgeColor: 'primary',
-        handler: onComplete,
-      })
-    }
+    actions.push({
+      label: 'Hoàn thành',
+      description: 'Đánh dấu dự án đã hoàn thành',
+      icon: cilCheckCircle,
+      color: 'primary',
+      badgeColor: 'primary',
+      handler: onComplete,
+    })
 
     actions.push({
       label: 'Hủy dự án',

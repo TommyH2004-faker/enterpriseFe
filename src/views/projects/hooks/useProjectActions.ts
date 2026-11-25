@@ -19,10 +19,16 @@ export const useProjectActions = () => {
       return {
         success: true,
         error: null,
+        errorCode: null as string | null,
       }
     } catch (err: any) {
       const responseMessage = err?.response?.data?.message
       const responseDescription = err?.response?.data?.error?.description
+      const errorCode =
+        err?.response?.data?.code ||
+        err?.response?.data?.error?.code ||
+        err?.apiError?.code ||
+        null
       return {
         success: false,
         error:
@@ -30,6 +36,7 @@ export const useProjectActions = () => {
           responseDescription ||
           err?.message ||
           'Thao tác thất bại.',
+        errorCode: errorCode as string | null,
       }
     } finally {
       setLoading(false)
@@ -48,9 +55,9 @@ export const useProjectActions = () => {
     resume: (id: string) =>
       run(() => projectService.resume(id)),
 
-    complete: (id: string) =>
+    complete: (id: string, force = false) =>
       run(() =>
-        projectService.complete(id),
+        projectService.complete(id, force),
       ),
 
     cancel: (id: string) =>

@@ -168,15 +168,15 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
               color="success"
               variant="outline"
               className="d-flex align-items-center shadow-sm px-3 py-2 fw-semibold"
-              disabled={isProjectExpired || isProjectReadOnly}
+              disabled={isProjectReadOnly}
               title={
                 isProjectReadOnly
                   ? 'Dự án đang ở chế độ chỉ đọc — Khóa nhập công việc'
                   : isProjectExpired
-                    ? 'Dự án đã quá hạn kết thúc — Tạm khóa chức năng nhập công việc'
+                    ? 'Cảnh báo: Dự án đã quá hạn kết thúc'
                     : undefined
               }
-              onClick={!isProjectExpired && !isProjectReadOnly ? onOpenImportTask : undefined}
+              onClick={!isProjectReadOnly ? onOpenImportTask : undefined}
             >
               <CIcon icon={cilCloudUpload} className="me-2" /> Nhập Excel / CSV
             </CButton>
@@ -185,15 +185,15 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
           <CButton
             color="primary"
             className="d-flex align-items-center shadow-sm px-3 py-2 fw-semibold"
-            disabled={isProjectExpired || isProjectReadOnly}
+            disabled={isProjectReadOnly}
             title={
               isProjectReadOnly
                 ? 'Dự án đang ở chế độ chỉ đọc — Khóa tạo công việc'
                 : isProjectExpired
-                  ? 'Dự án đã quá hạn kết thúc — Tạm khóa chức năng tạo mới'
+                  ? 'Cảnh báo: Dự án đã quá hạn kết thúc'
                   : undefined
             }
-            onClick={!isProjectExpired && !isProjectReadOnly ? onOpenCreateTask : undefined}
+            onClick={!isProjectReadOnly ? onOpenCreateTask : undefined}
           >
             <CIcon icon={cilPlus} className="me-2" /> Thêm công việc
           </CButton>

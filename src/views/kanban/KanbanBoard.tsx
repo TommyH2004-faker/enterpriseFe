@@ -317,7 +317,7 @@ const KanbanBoard: React.FC = () => {
                 Dự án đã quá hạn kết thúc ({daysOverdue} ngày trước - Hạn chót: {project.endDate ? new Date(project.endDate).toLocaleDateString('vi-VN') : ''})
               </div>
               <div className="small text-secondary">
-                Hệ thống tạm khóa chức năng tạo mới và nhập công việc cho tới khi dự án được gia hạn. Các công việc hiện có vẫn có thể tiếp tục xử lý và nghiệm thu hoàn thành.
+                Dự án đã quá hạn kết thúc. Bạn vẫn có thể tạo hoặc nhập công việc (hạn chót ≤ ngày kết thúc dự án); nếu cần đặt hạn muộn hơn, Quản lý dự án vui lòng gia hạn dự án.
               </div>
             </div>
           </div>

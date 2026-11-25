@@ -194,15 +194,12 @@ export const projectService = {
   },
 
   /** POST /api/v1/projects/{projectId}/complete */
-  async complete(projectId: string): Promise<void> {
-    const progress = await this.getProgress(projectId)
-    const overallProgress = progress.overallProgress ?? progress.progress ?? 0
-
-    if (overallProgress < 100) {
-      throw new Error('Chỉ có thể hoàn thành dự án khi tiến độ đạt 100%.')
-    }
-
-    await axiosClient.post(`${BASE_URL}/${projectId}/complete`)
+  async complete(projectId: string, force = false): Promise<void> {
+    await axiosClient.post(
+      `${BASE_URL}/${projectId}/complete`,
+      null,
+      force ? { params: { force: true } } : undefined,
+    )
   },
 
   /** POST /api/v1/projects/{projectId}/cancel — BẮT BUỘC có lý do */

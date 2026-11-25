@@ -108,13 +108,6 @@ const Projects: React.FC = () => {
     setFormLoading,
   ] = useState(false)
 
-  const [
-    actionMessage,
-    setActionMessage,
-  ] = useState<string | null>(
-    null,
-  )
-
   const {
     data,
     loading,
@@ -314,9 +307,7 @@ const Projects: React.FC = () => {
 
   setShowCreate(false)
 
-  setActionMessage(
-    'Tạo dự án thành công.',
-  )
+  toast.success('Tạo dự án thành công.')
 
   await refetch()
 
@@ -326,7 +317,7 @@ const Projects: React.FC = () => {
     )
   }
     } catch (err: any) {
-      setActionMessage(
+      toast.error(
         err?.response?.data?.message ||
           'Không thể tạo dự án.',
       )
@@ -353,13 +344,11 @@ const Projects: React.FC = () => {
 
       setEditingProject(null)
 
-      setActionMessage(
-        'Cập nhật dự án thành công.',
-      )
+      toast.success('Cập nhật dự án thành công.')
 
       await refetch()
     } catch (err: any) {
-      setActionMessage(
+      toast.error(
         err?.response?.data?.message ||
           'Không thể cập nhật dự án.',
       )
@@ -381,13 +370,11 @@ const Projects: React.FC = () => {
     if (result.success) {
       setDeletingProject(null)
 
-      setActionMessage(
-        'Xóa dự án thành công.',
-      )
+      toast.success('Xóa dự án thành công.')
 
       await refetch()
     } else {
-      setActionMessage(
+      toast.error(
         result.error ||
           'Không thể xóa dự án.',
       )
@@ -398,6 +385,7 @@ const Projects: React.FC = () => {
     action: () => Promise<{
       success: boolean
       error: string | null
+      errorCode?: string | null
     }>,
   ) => {
     const result = await action()
@@ -405,17 +393,49 @@ const Projects: React.FC = () => {
     if (result.success) {
       setStatusProject(null)
 
-      setActionMessage(
-        'Cập nhật trạng thái thành công.',
-      )
+      toast.success('Cập nhật trạng thái thành công.')
 
       await refetch()
     } else {
-      setActionMessage(
+      toast.error(
         result.error ||
           'Không thể cập nhật trạng thái.',
       )
     }
+  }
+
+  // S7: Hoàn thành dự án — nếu còn N công việc chưa xong thì hiện hộp xác nhận, xác nhận -> gửi force=true
+  const handleCompleteProject = async () => {
+    if (!statusProject) return
+
+    const result = await actions.complete(statusProject.id, false)
+    if (result.success) {
+      setStatusProject(null)
+      toast.success('Đã hoàn thành dự án thành công.')
+      await refetch()
+      return
+    }
+
+    if (result.errorCode === 'Project.IncompleteTasksExist') {
+      const match = result.error?.match(/(\d+)/)
+      const countText = match ? `${match[1]} công việc` : 'một số công việc'
+      const confirmed = window.confirm(
+        `Dự án "${statusProject.name}" vẫn còn ${countText} chưa hoàn thành. Bạn vẫn muốn hoàn thành dự án?`,
+      )
+      if (!confirmed) return
+
+      const forcedResult = await actions.complete(statusProject.id, true)
+      if (forcedResult.success) {
+        setStatusProject(null)
+        toast.success('Đã hoàn thành dự án thành công.')
+        await refetch()
+      } else {
+        toast.error(forcedResult.error || 'Không thể hoàn thành dự án.')
+      }
+      return
+    }
+
+    toast.error(result.error || 'Không thể hoàn thành dự án.')
   }
 
   return (
@@ -433,7 +453,6 @@ const Projects: React.FC = () => {
         </div>
       </div>
 
-      <ToastAlert message={actionMessage} type="success" />
       <ToastAlert message={error} />
 
       <ProjectToolbar
@@ -608,9 +627,7 @@ const Projects: React.FC = () => {
         onResume={() =>
           runStatusAction(() => actions.resume(statusProject!.id))
         }
-        onComplete={() =>
-          runStatusAction(() => actions.complete(statusProject!.id))
-        }
+        onComplete={() => void handleCompleteProject()}
         onCancel={() =>
           runStatusAction(() => actions.cancel(statusProject!.id))
         }

@@ -1,5 +1,6 @@
 import { ApiResponse } from "src/api/authApi"
 import axiosClient from "src/api/axiosClient"
+import { BulkImportResultDto } from "src/types/Employee"
 import {
   MoveTaskRequest,
   TaskDetailResponse,
@@ -41,8 +42,8 @@ export const taskService = {
     return response.data.data
   },
 
-  async createTask(request: CreateTaskRequest): Promise<TaskListItem> {
-    const response = await axiosClient.post<{ data: TaskListItem }>(
+  async createTask(request: CreateTaskRequest): Promise<TaskListItem & { warnings?: string[] }> {
+    const response = await axiosClient.post<{ data: TaskListItem & { warnings?: string[] }; warnings?: string[] }>(
       `${BASE_URL}/projects/${request.projectId}/tasks`,
       {
         boardId: request.boardId,
@@ -60,7 +61,9 @@ export const taskService = {
       },
     )
 
-    return response.data.data
+    const item = response.data.data
+    const warnings = response.data.warnings?.length ? response.data.warnings : item?.warnings
+    return { ...item, warnings }
   },
 
   async getTaskDetail(taskId: string): Promise<TaskDetailResponse> {
@@ -76,13 +79,20 @@ export const taskService = {
   async updateTask(
     taskId: string,
     payload: UpdateTaskRequest
-  ): Promise<UpdateTaskResponse> {
-    const response = await axiosClient.put<UpdateTaskResponse>(
+  ): Promise<UpdateTaskResponse & { warnings?: string[] }> {
+    const response = await axiosClient.put<any>(
       `${BASE_URL}/tasks/${taskId}`,
       payload,
     )
 
-    return response.data
+    const body = response.data ?? {}
+    const warnings: string[] = Array.isArray(body.warnings)
+      ? body.warnings
+      : Array.isArray(body.data?.warnings)
+        ? body.data.warnings
+        : []
+
+    return { ...body, warnings }
   },
 
   async updateTaskAssignees(
@@ -120,6 +130,30 @@ export const taskService = {
       `${BASE_URL}/projects/${projectId}/tasks`
     )
     return response.data.data
+  },
+  async bulkImport(projectId: string, file: File): Promise<BulkImportResultDto & { warnings?: string[] }> {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await axiosClient.post<ApiResponse<BulkImportResultDto & { warnings?: string[] }> & { warnings?: string[] }>(
+      `${BASE_URL}/projects/${projectId}/tasks/import`,
+      formData,
+    )
+    const data = response.data.data
+    const warnings = response.data.warnings?.length ? response.data.warnings : data?.warnings
+    return { ...data, warnings }
+  },
+  async downloadImportTemplate(projectId: string): Promise<Blob> {
+    const response = await axiosClient.get(
+      `${BASE_URL}/projects/${projectId}/tasks/import/template`,
+      { responseType: 'blob' },
+    )
+    return response.data
+  },
+  async approveReview(taskId: string): Promise<void> {
+    await axiosClient.post<void>(`${BASE_URL}/tasks/${taskId}/review/approve`)
+  },
+  async rejectReview(taskId: string, reason: string): Promise<void> {
+    await axiosClient.post<void>(`${BASE_URL}/tasks/${taskId}/review/reject`, { reason })
   }
 }
 

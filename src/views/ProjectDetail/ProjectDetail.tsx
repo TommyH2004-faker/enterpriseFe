@@ -431,7 +431,18 @@ const ProjectDetail: React.FC = () => {
     useParams<{ projectId: string }>()
 
   if (!projectId) {
-    return <ToastAlert message="Không tìm thấy projectId." />
+    return (
+      <ErrorStatusPage
+        statusCode={404}
+        defaultTitle="Không tìm thấy dự án"
+        errorInfo={{
+          status: 404,
+          code: 'Project.InvalidId',
+          message: 'Không tìm thấy mã dự án hợp lệ trong đường dẫn.',
+        }}
+        embedded
+      />
+    )
   }
 
   return (

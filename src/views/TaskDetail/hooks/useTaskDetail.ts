@@ -7,6 +7,7 @@ import { employeeService } from 'src/services/employeeService'
 import { labelService } from 'src/services/labelService'
 import { projectService, ProjectMemberResponse } from 'src/services/projectService'
 import { taskService } from 'src/services/taskService'
+import { showWarningToasts } from 'src/utils/warningToast'
 import { TaskActivityResponse } from 'src/types/TaskDetailType/activity'
 import { TaskAttachmentResponse } from 'src/types/TaskDetailType/attachment'
 import { ChecklistResponse } from 'src/types/TaskDetailType/checklist'
@@ -206,7 +207,8 @@ export function useTaskDetail({
     async (payload: Parameters<typeof taskService.updateTask>[1]) => {
       if (!taskId) return
       await runAction(async () => {
-        await taskService.updateTask(taskId, payload)
+        const res = await taskService.updateTask(taskId, payload)
+        showWarningToasts(res?.warnings)
         await loadCoreData()
         await notifyChanged()
       })
