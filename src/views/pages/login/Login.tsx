@@ -130,11 +130,6 @@ const Login: React.FC = () => {
         remember,
       )
 
-      // Tự đồng bộ lại Web Push nếu quyền đã granted và tài khoản bật Push (không chặn chuyển trang)
-      void import('../../../services/webPushService').then(({ webPushService }) =>
-        webPushService.resubscribeIfEligible(),
-      )
-
       navigate(result.data.mustChangePassword ? '/change-password' : '/dashboard', {
         replace: true,
       })

@@ -208,7 +208,7 @@ export const DependencySection: React.FC<DependencySectionProps> = ({
             <CIcon icon={cilLayers} size="sm" /> Thêm công việc tiền đề mới (Finish-to-Start: FS)
           </div>
           <div className="text-muted small mb-2" style={{ fontSize: '11px' }}>
-            Công việc hiện tại chỉ được phép bắt đầu hoặc nghiệm thu hoàn thành sau khi công việc được chọn dưới đây đã hoàn tất:
+            Công việc hiện tại chỉ được phép hoàn thành (Done) sau khi công việc tiền đề được chọn dưới đây đã hoàn tất:
           </div>
 
           <div className="d-flex gap-2 flex-wrap flex-sm-nowrap">

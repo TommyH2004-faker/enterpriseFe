@@ -19,10 +19,9 @@
  * <Route path="*" element={<DefaultLayout />} />
  */
 
-import React, { useEffect } from 'react'
+import React from 'react'
 import { AppContent, AppSidebar, AppFooter, AppHeader } from '../components/index'
 import AIChatPage from 'src/views/pages/AIChat/Aichatpage'
-import { webPushService } from '../services/webPushService'
 
 /**
  * DefaultLayout functional component
@@ -38,10 +37,6 @@ import { webPushService } from '../services/webPushService'
  * @returns {React.ReactElement} Complete application layout
  */
 const DefaultLayout = () => {
-  useEffect(() => {
-    void webPushService.resubscribeIfEligible()
-  }, [])
-
   return (
     <div>
       <AppSidebar />

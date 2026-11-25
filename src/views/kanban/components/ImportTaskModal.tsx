@@ -111,7 +111,7 @@ export const ImportTaskModal: React.FC<ImportTaskModalProps> = ({
       <CModalBody>
         <div className="alert alert-info py-2 px-3 small d-flex justify-content-between align-items-center mb-3">
           <div>
-            <strong>Hướng dẫn:</strong> Tải file mẫu, nhập tiêu đề, mô tả, mức độ ưu tiên (Thấp/Vừa/Cao), ngày bắt đầu &amp; hạn chót (trong phạm vi dự án), email người thực hiện (ngăn cách bởi dấu chấm phẩy ;).
+            <strong>Hướng dẫn:</strong> Tải file mẫu 7 cột (Tiêu đề, Mô tả, Mức độ ưu tiên Thấp/Vừa/Cao, Ngày bắt đầu, Hạn chót trong phạm vi dự án, Story Point, Giờ ước tính). Công việc được import sẽ tạo ở trạng thái chưa phân công.
           </div>
           <CButton
             color="light"

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import {
-  CAlert,
   CBadge,
   CButton,
   CCard,
@@ -32,15 +31,19 @@ import {
 } from '@coreui/icons'
 import toast from 'react-hot-toast'
 
+import axiosClient from '../../api/axiosClient'
 import ProfilePage from '../pages/ProfilePage/ProfilePage'
-import webPushService, {
-  NotificationSettingsResponse,
-  PushEnvironmentState,
-} from '../../services/webPushService'
 
 type SettingsTab = 'profile' | 'notifications' | 'appearance'
 type AppLanguage = 'vi' | 'en'
 type ThemeMode = 'light' | 'dark' | 'auto'
+
+interface NotificationPreferences {
+  taskReminderEnabled: boolean
+  projectNotificationEnabled: boolean
+  mentionNotificationEnabled: boolean
+  message?: string
+}
 
 const LANGUAGE_STORAGE_KEY = 'app_language'
 const THEME_STORAGE_KEY = 'coreui-free-react-admin-template-theme'
@@ -165,29 +168,26 @@ const Settings: React.FC = () => {
     toast.success(COPY[language].savedAppearanceToast)
   }
 
-  // ---------- Notification & Web Push Settings ----------
-  const [notiSettings, setNotiSettings] = useState<NotificationSettingsResponse>({
-    pushNotificationEnabled: false,
-    hasActivePushSubscription: false,
-    activePushSubscriptions: 0,
-    webPushConfigured: false,
+  // ---------- Notification Settings (S12: không dùng Web Push) ----------
+  const [notiSettings, setNotiSettings] = useState<NotificationPreferences>({
     taskReminderEnabled: true,
     projectNotificationEnabled: true,
     mentionNotificationEnabled: true,
   })
   const [loadingSettings, setLoadingSettings] = useState(true)
   const [savingSettings, setSavingSettings] = useState(false)
-  const [togglingPush, setTogglingPush] = useState(false)
-  const [pushEnv, setPushEnv] = useState<PushEnvironmentState>('ready')
 
   useEffect(() => {
-    setPushEnv(webPushService.getEnvironmentState())
     let mounted = true
     const load = async () => {
       try {
-        const data = await webPushService.getNotificationSettings()
-        if (mounted) {
-          setNotiSettings(data)
+        const res = await axiosClient.get<NotificationPreferences>('/api/notifications/settings')
+        if (mounted && res.data) {
+          setNotiSettings({
+            taskReminderEnabled: res.data.taskReminderEnabled ?? true,
+            projectNotificationEnabled: res.data.projectNotificationEnabled ?? true,
+            mentionNotificationEnabled: res.data.mentionNotificationEnabled ?? true,
+          })
         }
       } catch {
         // Không làm crash trang cài đặt nếu chưa lấy được cài đặt
@@ -201,44 +201,20 @@ const Settings: React.FC = () => {
     }
   }, [])
 
-  const handleTogglePush = async (checked: boolean) => {
-    setTogglingPush(true)
-    try {
-      if (checked) {
-        await webPushService.registerAndSubscribe()
-        const refreshed = await webPushService.getNotificationSettings()
-        setNotiSettings(refreshed)
-        setPushEnv(webPushService.getEnvironmentState())
-        if (refreshed.hasActivePushSubscription && refreshed.pushNotificationEnabled) {
-          toast.success('Đã bật thông báo đẩy trên thiết bị này!')
-        } else {
-          toast.error('Chưa thể xác nhận đăng ký thiết bị Web Push.')
-        }
-      } else {
-        await webPushService.unsubscribe()
-        const refreshed = await webPushService.getNotificationSettings()
-        setNotiSettings(refreshed)
-        toast.success('Đã tắt thông báo đẩy trên thiết bị này.')
-      }
-    } catch (err: any) {
-      setPushEnv(webPushService.getEnvironmentState())
-      toast.error(err?.response?.data?.message || err?.message || 'Không thể thay đổi trạng thái thông báo đẩy.')
-    } finally {
-      setTogglingPush(false)
-    }
-  }
-
   const handleSaveNotificationSettings = async () => {
     setSavingSettings(true)
     try {
-      const updated = await webPushService.updateNotificationSettings({
-        pushNotificationEnabled: notiSettings.pushNotificationEnabled && notiSettings.hasActivePushSubscription,
+      const res = await axiosClient.put<NotificationPreferences>('/api/notifications/settings', {
         taskReminderEnabled: notiSettings.taskReminderEnabled,
         projectNotificationEnabled: notiSettings.projectNotificationEnabled,
         mentionNotificationEnabled: notiSettings.mentionNotificationEnabled,
       })
-      setNotiSettings(updated)
-      toast.success(updated.message || 'Đã lưu tùy chọn thông báo thành công!')
+      setNotiSettings({
+        taskReminderEnabled: res.data.taskReminderEnabled ?? notiSettings.taskReminderEnabled,
+        projectNotificationEnabled: res.data.projectNotificationEnabled ?? notiSettings.projectNotificationEnabled,
+        mentionNotificationEnabled: res.data.mentionNotificationEnabled ?? notiSettings.mentionNotificationEnabled,
+      })
+      toast.success(res.data?.message || 'Đã lưu tùy chọn thông báo thành công!')
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Không thể lưu tùy chọn thông báo.')
     } finally {
@@ -286,7 +262,7 @@ const Settings: React.FC = () => {
       {/* TAB 1: HỒ SƠ & MẬT KHẨU (Dùng trực tiếp ProfilePage) */}
       {activeTab === 'profile' && <ProfilePage embedded />}
 
-      {/* TAB 2: THÔNG BÁO & WEB PUSH */}
+      {/* TAB 2: THÔNG BÁO IN-APP */}
       {activeTab === 'notifications' && (
         <CRow className="g-4">
           <CCol lg={8} xl={7}>
@@ -306,45 +282,6 @@ const Settings: React.FC = () => {
                   </div>
                 ) : (
                   <CForm>
-                    {pushEnv === 'unsupported' && (
-                      <CAlert color="secondary" className="py-2 small mb-3">
-                        Trình duyệt hiện tại không hỗ trợ Web Push Notification.
-                      </CAlert>
-                    )}
-                    {pushEnv === 'denied' && (
-                      <CAlert color="warning" className="py-2 small mb-3">
-                        Bạn đã chặn quyền thông báo trên trình duyệt. Hãy mở biểu tượng ổ khóa trên thanh địa chỉ để cho phép lại.
-                      </CAlert>
-                    )}
-                    {pushEnv === 'ios_needs_homescreen' && (
-                      <CAlert color="info" className="py-2 small mb-3">
-                        Trên iOS Safari, hãy nhấn <strong>Chia sẻ → Thêm vào Màn hình chính</strong> rồi mở ứng dụng từ màn hình chính để nhận thông báo đẩy.
-                      </CAlert>
-                    )}
-
-                    {/* Công tắc Thông báo đẩy (Web Push) đồng bộ với subscription thật */}
-                    <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
-                      <div className="flex-grow-1 me-3">
-                        <div className="fw-medium text-body" style={{ fontSize: '14px' }}>
-                          Thông báo đẩy (Web Push)
-                        </div>
-                        <div className="text-body-secondary" style={{ fontSize: '12px' }}>
-                          Hiển thị thông báo ngay cả khi đóng hoặc thu nhỏ tab trình duyệt.
-                          {notiSettings.hasActivePushSubscription
-                            ? ` (Đã bật trên ${notiSettings.activePushSubscriptions} thiết bị)`
-                            : ' (Chưa đăng ký thiết bị)'}
-                        </div>
-                      </div>
-                      <CFormCheck
-                        type="checkbox"
-                        className="form-switch"
-                        id="pushNoti"
-                        checked={notiSettings.pushNotificationEnabled && notiSettings.hasActivePushSubscription}
-                        disabled={togglingPush || pushEnv === 'unsupported' || pushEnv === 'denied' || pushEnv === 'ios_needs_homescreen'}
-                        onChange={(e) => void handleTogglePush(e.target.checked)}
-                      />
-                    </div>
-
                     {/* Thông báo dự án */}
                     <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
                       <div className="flex-grow-1 me-3">
@@ -412,7 +349,7 @@ const Settings: React.FC = () => {
                     </div>
 
                     <div className="text-body-secondary small mb-3">
-                      Các thông báo quan trọng (giao việc, gỡ việc, phê duyệt, từ chối kiểm duyệt) luôn được gửi trong ứng dụng.
+                      Các thông báo quan trọng (giao việc, gỡ việc, phê duyệt, từ chối kiểm duyệt, import công việc) luôn được gửi trong ứng dụng.
                     </div>
 
                     <CButton

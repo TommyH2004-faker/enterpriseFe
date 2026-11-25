@@ -342,16 +342,6 @@ export const authStorage = {
   // logout
   logout: async (reason?: string): Promise<void> => {
     try {
-      // Hủy kích hoạt Web Push trên BE trước khi xóa token (không chặn logout nếu lỗi mạng)
-      if (authStorage.getAccessToken()) {
-        const { webPushService } = await import('./webPushService')
-        await webPushService.unsubscribeOnLogout()
-      }
-    } catch {
-      // Không bao giờ chặn quá trình đăng xuất
-    }
-
-    try {
       await axios.post(
         `${API_BASE_URL}/auth/logout`,
         { reason },
