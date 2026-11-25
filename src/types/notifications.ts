@@ -4,9 +4,12 @@
 
 import {
   cilBell,
+  cilBriefcase,
+  cilCheckCircle,
+  cilClock,
   cilCommentSquare,
-  cilEnvelopeClosed,
   cilInfo,
+  cilPaperclip,
   cilTask,
   cilUserPlus,
 } from '@coreui/icons'
@@ -19,11 +22,11 @@ export const NOTIFICATION_KINDS: readonly NotificationKind[] = ['general', 'ment
 export type NotificationType =
   | 'Assignment'
   | 'Task'
+  | 'Project'
+  | 'Deadline'
   | 'Comment'
   | 'Mention'
-  | 'Message'
-  | 'System'
-  | (string & {}) // cho phép type lạ từ BE nhưng vẫn giữ autocomplete
+  | (string & {}) // cho phép mở rộng từ BE nhưng vẫn giữ autocomplete
 
 export interface NotificationDto {
   id: string // Guid
@@ -33,6 +36,9 @@ export interface NotificationDto {
   conversationId?: string | null
   messageId?: string | null
   taskId?: string | null
+  projectId?: string | null
+  boardId?: string | null
+  notificationCode?: string | null
   senderName?: string | null
   createdAt: string // ISO 8601
   isRead: boolean
@@ -42,7 +48,6 @@ export interface NotificationPage {
   items: NotificationDto[]
   total: number
 }
-// Thêm vào src/types/notifications.ts
 
 export interface SystemNotificationRecipientDto {
   userId: string
@@ -95,14 +100,56 @@ export interface ApiResponse<T> {
 
 export const NOTIFICATION_RECEIVED_EVENT = 'notification:received'
 export const NOTIFICATION_RESYNC_EVENT = 'notification:resync'
+export const NOTIFICATION_STATE_CHANGED_EVENT = 'notification:state-changed'
+
+export interface NotificationStateChangedDetail {
+  action: 'mark-read' | 'mark-all-read'
+  notificationId?: string
+  kind: NotificationKind
+  source: 'header' | 'page'
+}
+
+export function emitNotificationStateChanged(detail: NotificationStateChangedDetail) {
+  window.dispatchEvent(new CustomEvent<NotificationStateChangedDetail>(NOTIFICATION_STATE_CHANGED_EVENT, { detail }))
+}
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
 /** Phải giống logic BE: chỉ 'Mention' thuộc tab mention, còn lại là general. */
-export const kindOf = (n: Pick<NotificationDto, 'type'>): NotificationKind =>
-  n.type === 'Mention' ? 'mention' : 'general'
+export const kindOf = (n: Pick<NotificationDto, 'type' | 'notificationCode'>): NotificationKind => {
+  if (n.type === 'Mention') return 'mention'
+  const code = n.notificationCode?.toUpperCase()
+  if (code === 'TASK_MENTIONED' || code === 'TASK_REPLY_MENTIONED' || code === 'CHAT_MENTIONED') {
+    return 'mention'
+  }
+  return 'general'
+}
+
+/**
+ * Xác định đích điều hướng an toàn theo React Router hiện có:
+ * - Có taskId → /tasks/:taskId
+ * - Có projectId → /projects/:projectId
+ * - Có conversationId → /messages?conversationId=...&messageId=...
+ * - Không có metadata hợp lệ → null
+ */
+export function resolveNotificationTarget(
+  n: Pick<NotificationDto, 'taskId' | 'projectId' | 'conversationId' | 'messageId'>,
+): string | null {
+  if (n.taskId) {
+    return `/tasks/${n.taskId}`
+  }
+  if (n.projectId) {
+    return `/projects/${n.projectId}`
+  }
+  if (n.conversationId) {
+    const query = new URLSearchParams({ conversationId: n.conversationId })
+    if (n.messageId) query.set('messageId', n.messageId)
+    return `/messages?${query.toString()}`
+  }
+  return null
+}
 
 export interface NotificationTypeMeta {
   label: string
@@ -112,21 +159,46 @@ export interface NotificationTypeMeta {
   description: string
 }
 
-export const getNotificationTypeMeta = (type: NotificationType): NotificationTypeMeta => {
+export const getNotificationTypeMeta = (
+  type: NotificationType,
+  notificationCode?: string | null,
+): NotificationTypeMeta => {
+  const code = notificationCode?.toUpperCase()
+
+  if (code === 'TASK_CHECKLIST_COMPLETED' || code === 'TASK_CHECKLIST_REOPENED') {
+    return {
+      label: 'Checklist',
+      color: '#0d9488',
+      badgeColor: 'success',
+      icon: cilCheckCircle,
+      description: 'Cập nhật mục kiểm tra công việc',
+    }
+  }
+
+  if (code === 'TASK_ATTACHMENT_ADDED') {
+    return {
+      label: 'Tệp đính kèm',
+      color: '#6366f1',
+      badgeColor: 'info',
+      icon: cilPaperclip,
+      description: 'Tệp đính kèm mới trên công việc',
+    }
+  }
+
   switch (type) {
     case 'Assignment':
-      return { label: 'Phân công', color: '#3b82f6', badgeColor: 'primary', icon: cilUserPlus, description: 'Phân công công việc mới' }
+      return { label: 'Phân công', color: '#3b82f6', badgeColor: 'primary', icon: cilUserPlus, description: 'Phân công hoặc gỡ công việc' }
     case 'Task':
-      return { label: 'Công việc', color: '#06b6d4', badgeColor: 'info', icon: cilTask, description: 'Cập nhật trạng thái công việc' }
+      return { label: 'Công việc', color: '#06b6d4', badgeColor: 'info', icon: cilTask, description: 'Cập nhật công việc' }
+    case 'Project':
+      return { label: 'Dự án', color: '#4f46e5', badgeColor: 'primary', icon: cilBriefcase, description: 'Cập nhật dự án và thành viên' }
+    case 'Deadline':
+      return { label: 'Hạn chót', color: '#ef4444', badgeColor: 'danger', icon: cilClock, description: 'Nhắc hạn công việc và dự án' }
     case 'Comment':
-      return { label: 'Bình luận', color: '#10b981', badgeColor: 'success', icon: cilCommentSquare, description: 'Bình luận mới trong công việc' }
+      return { label: 'Bình luận', color: '#10b981', badgeColor: 'success', icon: cilCommentSquare, description: 'Bình luận hoặc phản hồi mới' }
     case 'Mention':
       return { label: 'Nhắc tên', color: '#f59e0b', badgeColor: 'warning', icon: cilBell, description: 'Bạn được nhắc đến' }
-    case 'Message':
-      return { label: 'Tin nhắn', color: '#8b5cf6', badgeColor: 'primary', icon: cilEnvelopeClosed, description: 'Tin nhắn mới' }
-    case 'System':
-      return { label: 'Hệ thống', color: '#64748b', badgeColor: 'secondary', icon: cilInfo, description: 'Thông báo hệ thống' }
     default:
-      return { label: type || 'Thông báo', color: '#6b7280', badgeColor: 'secondary', icon: cilInfo, description: 'Thông báo' }
+      return { label: 'Thông báo', color: '#6b7280', badgeColor: 'secondary', icon: cilInfo, description: 'Thông báo' }
   }
 }

@@ -1,17 +1,8 @@
 import React from 'react'
 import { CBadge, CSpinner } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
-import {
-  cilArrowRight,
-  cilBell,
-  cilCheck,
-  cilCommentSquare,
-  cilEnvelopeClosed,
-  cilInfo,
-  cilTask,
-  cilUserPlus,
-} from '@coreui/icons'
-import { NotificationDto, NotificationType, getNotificationTypeMeta } from 'src/types/notifications'
+import { cilArrowRight, cilCheck } from '@coreui/icons'
+import { NotificationDto, getNotificationTypeMeta } from 'src/types/notifications'
 
 interface NotificationItemProps {
   item: NotificationDto
@@ -58,31 +49,13 @@ const getInitial = (name?: string | null, title?: string) => {
   return target.charAt(0).toUpperCase()
 }
 
-const getTypeIcon = (type: NotificationType) => {
-  switch (type) {
-    case 'Assignment':
-      return cilUserPlus
-    case 'Task':
-      return cilTask
-    case 'Comment':
-      return cilCommentSquare
-    case 'Mention':
-      return cilBell
-    case 'Message':
-      return cilEnvelopeClosed
-    case 'System':
-    default:
-      return cilInfo
-  }
-}
-
 export const NotificationItem: React.FC<NotificationItemProps> = ({
   item,
   actionLoading,
   onItemClick,
   onMarkSingle,
 }) => {
-  const meta = getNotificationTypeMeta(item.type)
+  const meta = getNotificationTypeMeta(item.type, item.notificationCode)
   const isItemActionLoading = actionLoading === item.id
 
   return (
@@ -101,7 +74,7 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
         >
           {getInitial(item.senderName, item.title)}
           <span className="notif-avatar-badge" title={meta.label}>
-            <CIcon icon={getTypeIcon(item.type)} size="sm" style={{ color: meta.color }} />
+            <CIcon icon={meta.icon} size="sm" style={{ color: meta.color }} />
           </span>
         </div>
 
@@ -170,6 +143,19 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
                   }}
                 >
                   Xem công việc <CIcon icon={cilArrowRight} size="sm" className="ms-1" />
+                </button>
+              )}
+
+              {!item.taskId && item.projectId && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill small notif-action-btn"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onItemClick(item)
+                  }}
+                >
+                  Xem dự án <CIcon icon={cilArrowRight} size="sm" className="ms-1" />
                 </button>
               )}
 

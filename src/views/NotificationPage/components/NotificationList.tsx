@@ -5,10 +5,12 @@ import { NotificationItem } from './NotificationItem'
 
 interface NotificationListProps {
   loading: boolean
+  error?: string | null
   items: NotificationDto[]
   tab: NotificationKind
   hasActiveFilters: boolean
   actionLoading: string | null
+  onRetry?: () => void
   onClearFilters: () => void
   onItemClick: (item: NotificationDto) => void
   onMarkSingle: (e: React.MouseEvent, item: NotificationDto) => void
@@ -16,10 +18,12 @@ interface NotificationListProps {
 
 export const NotificationList: React.FC<NotificationListProps> = ({
   loading,
+  error,
   items,
   tab,
   hasActiveFilters,
   actionLoading,
+  onRetry,
   onClearFilters,
   onItemClick,
   onMarkSingle,
@@ -29,6 +33,21 @@ export const NotificationList: React.FC<NotificationListProps> = ({
       <div className="py-5 text-center">
         <CSpinner color="primary" />
         <div className="text-muted mt-2 small">Đang tải danh sách thông báo...</div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="notif-empty-container">
+        <div className="notif-empty-icon">⚠️</div>
+        <h5 className="fw-bold text-dark mb-1">Không thể tải thông báo</h5>
+        <p className="text-muted small mb-3">{error}</p>
+        {onRetry && (
+          <CButton color="primary" size="sm" onClick={onRetry}>
+            Thử lại
+          </CButton>
+        )}
       </div>
     )
   }

@@ -8,10 +8,14 @@ import { cilVolumeOff } from '@coreui/icons'
 import {
   NOTIFICATION_RECEIVED_EVENT,
   NOTIFICATION_RESYNC_EVENT,
+  NOTIFICATION_STATE_CHANGED_EVENT,
   NotificationDto,
   NotificationKind,
+  NotificationStateChangedDetail,
   UnreadCount,
-  kindOf
+  emitNotificationStateChanged,
+  kindOf,
+  resolveNotificationTarget,
 } from 'src/types/notifications'
 import {
   isSoundEnabled,
@@ -31,6 +35,7 @@ export function useNotifications() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [unread, setUnread] = useState<UnreadCount>({ general: 0, mention: 0 })
 
   // Filters
@@ -69,13 +74,16 @@ export function useNotifications() {
   const loadNotifications = useCallback(
     async (kind: NotificationKind, p = page, size = pageSize) => {
       setLoading(true)
+      setError(null)
       try {
         const data = await notificationService.getList(kind, p, size)
         data.items.forEach((item) => seenIds.current.add(item.id))
         setItems(data.items)
         setTotal(data.total)
       } catch (err: any) {
-        toast.error('Không thể tải danh sách thông báo. Vui lòng thử lại.')
+        const msg = 'Không thể tải danh sách thông báo. Vui lòng thử lại.'
+        setError(msg)
+        toast.error(msg)
       } finally {
         setLoading(false)
       }
@@ -122,11 +130,30 @@ export function useNotifications() {
       void loadNotifications(tab, page, pageSize)
     }
 
+    const handleStateChanged = (e: Event) => {
+      const detail = (e as CustomEvent<NotificationStateChangedDetail>).detail
+      if (!detail || detail.source === 'page') return
+
+      if (detail.action === 'mark-read' && detail.notificationId) {
+        setItems((prev) =>
+          prev.map((x) => (x.id === detail.notificationId ? { ...x, isRead: true } : x)),
+        )
+        setUnread((prev) => ({ ...prev, [detail.kind]: Math.max(0, prev[detail.kind] - 1) }))
+      } else if (detail.action === 'mark-all-read') {
+        if (detail.kind === tab) {
+          setItems((prev) => prev.map((x) => ({ ...x, isRead: true })))
+        }
+        setUnread((prev) => ({ ...prev, [detail.kind]: 0 }))
+      }
+    }
+
     window.addEventListener(NOTIFICATION_RECEIVED_EVENT, handleReceived)
     window.addEventListener(NOTIFICATION_RESYNC_EVENT, handleResync)
+    window.addEventListener(NOTIFICATION_STATE_CHANGED_EVENT, handleStateChanged)
     return () => {
       window.removeEventListener(NOTIFICATION_RECEIVED_EVENT, handleReceived)
       window.removeEventListener(NOTIFICATION_RESYNC_EVENT, handleResync)
+      window.removeEventListener(NOTIFICATION_STATE_CHANGED_EVENT, handleStateChanged)
     }
   }, [tab, page, pageSize, loadNotifications, loadUnread])
 
@@ -150,6 +177,12 @@ export function useNotifications() {
 
       try {
         await notificationService.markAsRead(n.id)
+        emitNotificationStateChanged({
+          action: 'mark-read',
+          notificationId: n.id,
+          kind,
+          source: 'page',
+        })
       } catch (err) {
         console.error('Failed to mark read:', err)
         void loadUnread()
@@ -157,12 +190,9 @@ export function useNotifications() {
     }
 
     // Contextual navigation
-    if (n.taskId) {
-      navigate(`/tasks/${n.taskId}`)
-    } else if (n.conversationId) {
-      const query = new URLSearchParams({ conversationId: n.conversationId })
-      if (n.messageId) query.set('messageId', n.messageId)
-      navigate(`/messages?${query.toString()}`)
+    const target = resolveNotificationTarget(n)
+    if (target) {
+      navigate(target)
     }
   }
 
@@ -178,6 +208,12 @@ export function useNotifications() {
 
     try {
       await notificationService.markAsRead(n.id)
+      emitNotificationStateChanged({
+        action: 'mark-read',
+        notificationId: n.id,
+        kind,
+        source: 'page',
+      })
       toast.success('Đã đánh dấu đã đọc')
     } catch (err) {
       toast.error('Có lỗi xảy ra khi cập nhật trạng thái')
@@ -197,6 +233,11 @@ export function useNotifications() {
 
     try {
       await notificationService.markAllAsRead(tab)
+      emitNotificationStateChanged({
+        action: 'mark-all-read',
+        kind: tab,
+        source: 'page',
+      })
       toast.success(`Đã đánh dấu đã đọc toàn bộ mục ${tab === 'general' ? 'thông báo chung' : 'nhắc tên'}`)
     } catch (err) {
       toast.error('Có lỗi xảy ra khi cập nhật tất cả')
@@ -272,6 +313,7 @@ export function useNotifications() {
     page,
     pageSize,
     loading,
+    error,
     unread,
     totalUnreadAll,
     search,

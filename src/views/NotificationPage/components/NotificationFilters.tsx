@@ -75,10 +75,10 @@ export const NotificationFilters: React.FC<NotificationFiltersProps> = ({
             <option value="all">Tất cả phân loại</option>
             <option value="Assignment">Phân công</option>
             <option value="Task">Công việc</option>
+            <option value="Project">Dự án</option>
+            <option value="Deadline">Hạn chót</option>
             <option value="Comment">Bình luận</option>
             <option value="Mention">Nhắc tên</option>
-            <option value="Message">Tin nhắn</option>
-            <option value="System">Hệ thống</option>
           </CFormSelect>
         </CCol>
 

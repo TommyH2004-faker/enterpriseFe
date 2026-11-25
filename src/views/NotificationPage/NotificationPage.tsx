@@ -17,6 +17,7 @@ const NotificationPage: React.FC = () => {
     page,
     pageSize,
     loading,
+    error,
     unread,
     totalUnreadAll,
     search,
@@ -95,10 +96,12 @@ const NotificationPage: React.FC = () => {
         <CCardBody className="p-3">
           <NotificationList
             loading={loading}
+            error={error}
             items={filteredItems}
             tab={tab}
             hasActiveFilters={hasActiveFilters}
             actionLoading={actionLoading}
+            onRetry={reload}
             onClearFilters={clearFilters}
             onItemClick={(item) => void handleItemClick(item)}
             onMarkSingle={(e, item) => void handleMarkSingle(e, item)}

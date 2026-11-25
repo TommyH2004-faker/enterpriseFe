@@ -6,10 +6,14 @@ import { cilBell, cilVolumeHigh, cilVolumeOff } from '@coreui/icons'
 import {
   NOTIFICATION_RECEIVED_EVENT,
   NOTIFICATION_RESYNC_EVENT,
+  NOTIFICATION_STATE_CHANGED_EVENT,
   NotificationDto,
   NotificationKind,
+  NotificationStateChangedDetail,
   UnreadCount,
-  kindOf
+  emitNotificationStateChanged,
+  kindOf,
+  resolveNotificationTarget,
 } from 'src/types/notifications'
 import './AppHeaderNotifications.css'
 import { isSoundEnabled, playNotificationSound, setSoundEnabled, unlockNotificationSound } from 'src/utils/notificationSound'
@@ -63,7 +67,8 @@ const AppHeaderNotifications = () => {
     mention: emptyList(),
   })
   const [loading, setLoading] = useState(false)
-   const [soundOn, setSoundOn] = useState<boolean>(isSoundEnabled)
+  const [error, setError] = useState<string | null>(null)
+  const [soundOn, setSoundOn] = useState<boolean>(isSoundEnabled)
   const seenIds = useRef<Set<string>>(new Set())
   const scrollRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -85,6 +90,7 @@ const AppHeaderNotifications = () => {
 
   const loadList = useCallback(async (kind: NotificationKind, page = 1) => {
     setLoading(true)
+    setError(null)
     try {
       const data = await notificationService.getList(kind, page, PAGE_SIZE)
       data.items.forEach((n) => seenIds.current.add(n.id))
@@ -101,23 +107,60 @@ const AppHeaderNotifications = () => {
         }
       })
     } catch {
-      // giữ danh sách cũ
+      setError('Không thể tải thông báo. Vui lòng thử lại.')
     } finally {
       setLoading(false)
     }
   }, [])
 
-  // Số chưa đọc: tải lần đầu, polling dự phòng, đồng bộ sau khi nối lại SignalR
+  // Số chưa đọc: tải lần đầu, polling dự phòng, đồng bộ sau khi nối lại SignalR & khi trang /notifications đổi trạng thái
   useEffect(() => {
     void loadUnread()
     const interval = window.setInterval(() => void loadUnread(), POLL_MS)
-    const resync = () => void loadUnread()
+    const resync = () => {
+      void loadUnread()
+      setLists((prev) => {
+        if (prev[tab].loaded) {
+          void loadList(tab, 1)
+        }
+        return prev
+      })
+    }
+    const handleStateChanged = (e: Event) => {
+      const detail = (e as CustomEvent<NotificationStateChangedDetail>).detail
+      if (!detail || detail.source === 'header') return
+
+      if (detail.action === 'mark-read' && detail.notificationId) {
+        setLists((prev) => ({
+          ...prev,
+          [detail.kind]: {
+            ...prev[detail.kind],
+            items: prev[detail.kind].items.map((x) =>
+              x.id === detail.notificationId ? { ...x, isRead: true } : x,
+            ),
+          },
+        }))
+        setUnread((prev) => ({ ...prev, [detail.kind]: Math.max(0, prev[detail.kind] - 1) }))
+      } else if (detail.action === 'mark-all-read') {
+        setLists((prev) => ({
+          ...prev,
+          [detail.kind]: {
+            ...prev[detail.kind],
+            items: prev[detail.kind].items.map((x) => ({ ...x, isRead: true })),
+          },
+        }))
+        setUnread((prev) => ({ ...prev, [detail.kind]: 0 }))
+      }
+    }
+
     window.addEventListener(NOTIFICATION_RESYNC_EVENT, resync)
+    window.addEventListener(NOTIFICATION_STATE_CHANGED_EVENT, handleStateChanged)
     return () => {
       window.clearInterval(interval)
       window.removeEventListener(NOTIFICATION_RESYNC_EVENT, resync)
+      window.removeEventListener(NOTIFICATION_STATE_CHANGED_EVENT, handleStateChanged)
     }
-  }, [loadUnread])
+  }, [loadUnread, loadList, tab])
 
   // Realtime: thông báo mới chèn lên đầu
   useEffect(() => {
@@ -182,17 +225,20 @@ const AppHeaderNotifications = () => {
 
       try {
         await notificationService.markAsRead(n.id)
+        emitNotificationStateChanged({
+          action: 'mark-read',
+          notificationId: n.id,
+          kind,
+          source: 'header',
+        })
       } catch {
         void loadUnread()
       }
     }
 
-    if (n.taskId) {
-      navigate(`/tasks/${n.taskId}`)
-    } else if (n.conversationId) {
-      const query = new URLSearchParams({ conversationId: n.conversationId })
-      if (n.messageId) query.set('messageId', n.messageId)
-      navigate(`/messages?${query.toString()}`)
+    const target = resolveNotificationTarget(n)
+    if (target) {
+      navigate(target)
     }
   }
 
@@ -205,6 +251,11 @@ const AppHeaderNotifications = () => {
 
     try {
       await notificationService.markAllAsRead(tab)
+      emitNotificationStateChanged({
+        action: 'mark-all-read',
+        kind: tab,
+        source: 'header',
+      })
     } catch {
       void loadUnread()
     }
@@ -281,7 +332,20 @@ const AppHeaderNotifications = () => {
         <div className="noti-scroll" ref={scrollRef} onScroll={handleScroll}>
           {loading && current.items.length === 0 && <div className="noti-state">Đang tải...</div>}
 
-          {!loading && current.loaded && current.items.length === 0 && (
+          {!loading && error && current.items.length === 0 && (
+            <div className="noti-state">
+              <div className="text-danger small mb-2">{error}</div>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-primary"
+                onClick={() => void loadList(tab, 1)}
+              >
+                Thử lại
+              </button>
+            </div>
+          )}
+
+          {!loading && !error && current.loaded && current.items.length === 0 && (
             <div className="noti-state">
               <span className="noti-state-icon"><CIcon icon={tabInfo.icon} /></span>
               {tabInfo.empty}

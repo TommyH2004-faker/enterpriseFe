@@ -175,30 +175,30 @@ const Settings: React.FC = () => {
     mentionNotificationEnabled: true,
   })
   const [loadingSettings, setLoadingSettings] = useState(true)
+  const [settingsError, setSettingsError] = useState<string | null>(null)
   const [savingSettings, setSavingSettings] = useState(false)
 
-  useEffect(() => {
-    let mounted = true
-    const load = async () => {
-      try {
-        const res = await axiosClient.get<NotificationPreferences>('/api/notifications/settings')
-        if (mounted && res.data) {
-          setNotiSettings({
-            taskReminderEnabled: res.data.taskReminderEnabled ?? true,
-            projectNotificationEnabled: res.data.projectNotificationEnabled ?? true,
-            mentionNotificationEnabled: res.data.mentionNotificationEnabled ?? true,
-          })
-        }
-      } catch {
-        // Không làm crash trang cài đặt nếu chưa lấy được cài đặt
-      } finally {
-        if (mounted) setLoadingSettings(false)
+  const loadNotificationSettings = async () => {
+    setLoadingSettings(true)
+    setSettingsError(null)
+    try {
+      const res = await axiosClient.get<NotificationPreferences>('/api/notifications/settings')
+      if (res.data) {
+        setNotiSettings({
+          taskReminderEnabled: res.data.taskReminderEnabled ?? true,
+          projectNotificationEnabled: res.data.projectNotificationEnabled ?? true,
+          mentionNotificationEnabled: res.data.mentionNotificationEnabled ?? true,
+        })
       }
+    } catch {
+      setSettingsError('Không thể tải cài đặt thông báo. Vui lòng thử lại.')
+    } finally {
+      setLoadingSettings(false)
     }
-    void load()
-    return () => {
-      mounted = false
-    }
+  }
+
+  useEffect(() => {
+    void loadNotificationSettings()
   }, [])
 
   const handleSaveNotificationSettings = async () => {
@@ -280,14 +280,21 @@ const Settings: React.FC = () => {
                   <div className="py-3 text-center text-body-secondary">
                     <CSpinner size="sm" className="me-2" /> Đang tải cài đặt thông báo...
                   </div>
+                ) : settingsError ? (
+                  <div className="py-3 text-center">
+                    <div className="text-danger small mb-2">{settingsError}</div>
+                    <CButton size="sm" color="outline-primary" onClick={() => void loadNotificationSettings()}>
+                      Thử lại
+                    </CButton>
+                  </div>
                 ) : (
                   <CForm>
                     {/* Thông báo dự án */}
                     <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
                       <div className="flex-grow-1 me-3">
-                        <div className="fw-medium text-body" style={{ fontSize: '14px' }}>Thông báo sự kiện dự án</div>
+                        <div className="fw-medium text-body" style={{ fontSize: '14px' }}>Thông báo cập nhật dự án</div>
                         <div className="text-body-secondary" style={{ fontSize: '12px' }}>
-                          Nhận thông báo khi dự án đổi trạng thái, cập nhật hạn chót hoặc thêm/gỡ thành viên.
+                          Nhận thông báo khi dự án thay đổi trạng thái hoặc cập nhật thông tin (không ảnh hưởng thông báo thêm/gỡ thành viên dự án).
                         </div>
                       </div>
                       <CFormCheck
@@ -304,12 +311,12 @@ const Settings: React.FC = () => {
                       />
                     </div>
 
-                    {/* Nhắc hạn công việc */}
+                    {/* Nhắc hạn công việc & dự án */}
                     <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
                       <div className="flex-grow-1 me-3">
-                        <div className="fw-medium text-body" style={{ fontSize: '14px' }}>Nhắc hạn công việc</div>
+                        <div className="fw-medium text-body" style={{ fontSize: '14px' }}>Nhắc hạn công việc và dự án</div>
                         <div className="text-body-secondary" style={{ fontSize: '12px' }}>
-                          Cảnh báo khi công việc sắp đến hạn hoặc đã quá hạn.
+                          Cảnh báo khi công việc hoặc dự án sắp đến hạn hoặc đã quá hạn.
                         </div>
                       </div>
                       <CFormCheck
@@ -331,7 +338,7 @@ const Settings: React.FC = () => {
                       <div className="flex-grow-1 me-3">
                         <div className="fw-medium text-body" style={{ fontSize: '14px' }}>Thông báo khi được nhắc tên (@mention)</div>
                         <div className="text-body-secondary" style={{ fontSize: '12px' }}>
-                          Nhận thông báo khi đồng nghiệp nhắc tên bạn trong bình luận công việc.
+                          Nhận thông báo khi đồng nghiệp nhắc tên bạn trong bình luận công việc hoặc tin nhắn trò chuyện.
                         </div>
                       </div>
                       <CFormCheck
@@ -349,7 +356,7 @@ const Settings: React.FC = () => {
                     </div>
 
                     <div className="text-body-secondary small mb-3">
-                      Các thông báo quan trọng (giao việc, gỡ việc, phê duyệt, từ chối kiểm duyệt, import công việc) luôn được gửi trong ứng dụng.
+                      Các thông báo quan trọng (giao/gỡ việc, phê duyệt/từ chối kiểm duyệt, thêm/gỡ thành viên dự án, import công việc) luôn được gửi trong ứng dụng.
                     </div>
 
                     <CButton
