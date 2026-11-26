@@ -253,6 +253,10 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
     currentColumnName.toLowerCase().includes('review') ||
     currentColumnName.toLowerCase().includes('duyệt')
 
+  const isTaskDone =
+    task?.status === 4 ||
+    String(task?.status ?? '').toLowerCase() === 'done'
+
   const handleApprove = async () => {
     if (!task) return
     try {
@@ -471,6 +475,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                 <ChecklistSection
                   checklists={checklists}
                   saving={actionLoading}
+                  readOnly={isTaskDone}
                   onCreateChecklist={(val) => void createChecklist(val)}
                   onUpdateChecklist={(id, val) => void updateChecklist(id, val)}
                   onDeleteChecklist={(id) => void deleteChecklist(id)}
@@ -719,6 +724,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
           visible={aiModalVisible}
           taskId={task.id}
           taskTitle={task.title}
+          isTaskDone={isTaskDone}
           onClose={() => setAiModalVisible(false)}
           onChecklistApplied={() => {
             void silentRefresh()
