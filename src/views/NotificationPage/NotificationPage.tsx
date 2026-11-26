@@ -79,6 +79,7 @@ const NotificationPage: React.FC = () => {
 
         {/* Toolbar & Filters */}
         <NotificationFilters
+          tab={tab}
           search={search}
           statusFilter={statusFilter}
           typeFilter={typeFilter}

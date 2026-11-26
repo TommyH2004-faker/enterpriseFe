@@ -129,25 +129,45 @@ export const kindOf = (n: Pick<NotificationDto, 'type' | 'notificationCode'>): N
 
 /**
  * Xác định đích điều hướng an toàn theo React Router hiện có:
+ * - PROJECT_MEMBER_REMOVED → không vào dự án đã mất quyền, điều hướng về /notifications
+ * - TASK_DELETED → không vào task đã xóa; nếu có projectId hợp lệ thì về /projects/:projectId/kanban, ngược lại về /notifications
  * - Có taskId → /tasks/:taskId
  * - Có projectId → /projects/:projectId
  * - Có conversationId → /messages?conversationId=...&messageId=...
  * - Không có metadata hợp lệ → null
  */
 export function resolveNotificationTarget(
-  n: Pick<NotificationDto, 'taskId' | 'projectId' | 'conversationId' | 'messageId'>,
+  n: Pick<NotificationDto, 'taskId' | 'projectId' | 'conversationId' | 'messageId' | 'notificationCode'>,
 ): string | null {
-  if (n.taskId) {
-    return `/tasks/${n.taskId}`
+  const code = n.notificationCode?.trim().toUpperCase()
+
+  if (code === 'PROJECT_MEMBER_REMOVED') {
+    return '/notifications'
   }
-  if (n.projectId) {
-    return `/projects/${n.projectId}`
+
+  if (code === 'TASK_DELETED') {
+    const projectId = n.projectId?.trim()
+    return projectId ? `/projects/${projectId}/kanban` : '/notifications'
   }
-  if (n.conversationId) {
-    const query = new URLSearchParams({ conversationId: n.conversationId })
-    if (n.messageId) query.set('messageId', n.messageId)
+
+  const taskId = n.taskId?.trim()
+  if (taskId) {
+    return `/tasks/${taskId}`
+  }
+
+  const projectId = n.projectId?.trim()
+  if (projectId) {
+    return `/projects/${projectId}`
+  }
+
+  const conversationId = n.conversationId?.trim()
+  if (conversationId) {
+    const query = new URLSearchParams({ conversationId })
+    const messageId = n.messageId?.trim()
+    if (messageId) query.set('messageId', messageId)
     return `/messages?${query.toString()}`
   }
+
   return null
 }
 

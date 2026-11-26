@@ -2,8 +2,10 @@ import React from 'react'
 import { CCol, CFormInput, CFormSelect, CRow } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
 import { cilSearch } from '@coreui/icons'
+import { NotificationKind } from 'src/types/notifications'
 
 interface NotificationFiltersProps {
+  tab: NotificationKind
   search: string
   statusFilter: 'all' | 'unread' | 'read'
   typeFilter: string
@@ -15,6 +17,7 @@ interface NotificationFiltersProps {
 }
 
 export const NotificationFilters: React.FC<NotificationFiltersProps> = ({
+  tab,
   search,
   statusFilter,
   typeFilter,
@@ -65,20 +68,29 @@ export const NotificationFilters: React.FC<NotificationFiltersProps> = ({
           </CFormSelect>
         </CCol>
 
-        {/* Type Filter */}
+        {/* Type Filter (theo đúng tab hiện tại) */}
         <CCol xs={6} md={2}>
           <CFormSelect
             size="sm"
             value={typeFilter}
             onChange={(e) => onTypeFilterChange(e.target.value)}
           >
-            <option value="all">Tất cả phân loại</option>
-            <option value="Assignment">Phân công</option>
-            <option value="Task">Công việc</option>
-            <option value="Project">Dự án</option>
-            <option value="Deadline">Hạn chót</option>
-            <option value="Comment">Bình luận</option>
-            <option value="Mention">Nhắc tên</option>
+            {tab === 'mention' ? (
+              <>
+                <option value="all">Tất cả đề cập</option>
+                <option value="MENTION_TASK">Trong công việc</option>
+                <option value="MENTION_CHAT">Trong trò chuyện</option>
+              </>
+            ) : (
+              <>
+                <option value="all">Tất cả phân loại</option>
+                <option value="Assignment">Phân công</option>
+                <option value="Task">Công việc</option>
+                <option value="Project">Dự án</option>
+                <option value="Deadline">Hạn chót</option>
+                <option value="Comment">Bình luận</option>
+              </>
+            )}
           </CFormSelect>
         </CCol>
 

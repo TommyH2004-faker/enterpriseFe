@@ -191,7 +191,7 @@ export function useNotifications() {
 
     // Contextual navigation
     const target = resolveNotificationTarget(n)
-    if (target) {
+    if (target && window.location.pathname !== target) {
       navigate(target)
     }
   }
@@ -282,8 +282,22 @@ export function useNotifications() {
       if (statusFilter === 'unread' && item.isRead) return false
       if (statusFilter === 'read' && !item.isRead) return false
 
-      // Type filter
-      if (typeFilter !== 'all' && item.type !== typeFilter) return false
+      // Type filter (theo từng tab: general vs mention)
+      if (typeFilter !== 'all') {
+        if (typeFilter === 'MENTION_TASK') {
+          const code = item.notificationCode?.trim().toUpperCase()
+          if (code !== 'TASK_MENTIONED' && code !== 'TASK_REPLY_MENTIONED' && !item.taskId) {
+            return false
+          }
+        } else if (typeFilter === 'MENTION_CHAT') {
+          const code = item.notificationCode?.trim().toUpperCase()
+          if (code !== 'CHAT_MENTIONED' && !item.conversationId) {
+            return false
+          }
+        } else if (item.type !== typeFilter) {
+          return false
+        }
+      }
 
       // Search keyword filter
       if (search.trim()) {

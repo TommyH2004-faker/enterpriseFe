@@ -57,6 +57,9 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
 }) => {
   const meta = getNotificationTypeMeta(item.type, item.notificationCode)
   const isItemActionLoading = actionLoading === item.id
+  const codeUpper = item.notificationCode?.trim().toUpperCase()
+  const isTaskDeleted = codeUpper === 'TASK_DELETED'
+  const isMemberRemoved = codeUpper === 'PROJECT_MEMBER_REMOVED'
 
   return (
     <div
@@ -133,7 +136,7 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
           {/* Bottom Actions Bar */}
           <div className="d-flex align-items-center justify-content-between gap-2 mt-2 pt-2 border-top border-light-subtle flex-wrap">
             <div className="d-flex align-items-center gap-2">
-              {item.taskId && (
+              {item.taskId && !isTaskDeleted && !isMemberRemoved && (
                 <button
                   type="button"
                   className="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill small notif-action-btn"
@@ -146,7 +149,8 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
                 </button>
               )}
 
-              {!item.taskId && item.projectId && (
+              {((!item.taskId && item.projectId && !isMemberRemoved) ||
+                (isTaskDeleted && item.projectId)) && (
                 <button
                   type="button"
                   className="btn btn-sm btn-outline-primary py-0 px-2 rounded-pill small notif-action-btn"
@@ -155,7 +159,8 @@ export const NotificationItem: React.FC<NotificationItemProps> = ({
                     onItemClick(item)
                   }}
                 >
-                  Xem dự án <CIcon icon={cilArrowRight} size="sm" className="ms-1" />
+                  {isTaskDeleted ? 'Xem bảng Kanban' : 'Xem dự án'}{' '}
+                  <CIcon icon={cilArrowRight} size="sm" className="ms-1" />
                 </button>
               )}
 
