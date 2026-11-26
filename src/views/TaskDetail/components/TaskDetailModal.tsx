@@ -34,6 +34,7 @@ export interface TaskDetailModalProps {
   members: TaskAssigneeOption[]
   initialAssigneeIds?: string[]
   onClose: () => void
+  onNavigateToKanban?: () => void
   onChanged?: () => void | Promise<void>
 }
 
@@ -67,7 +68,7 @@ const sameIds = (a: string[], b: string[]) =>
   [...a].sort().join(',') === [...b].sort().join(',')
 
 export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
-  visible, taskId, projectId, columns, members, initialAssigneeIds, onClose, onChanged,
+  visible, taskId, projectId, columns, members, initialAssigneeIds, onClose, onNavigateToKanban, onChanged,
 }) => {
   const navigate = useNavigate()
   const {
@@ -355,8 +356,12 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
                   size="sm"
                   className="d-flex align-items-center gap-1 rounded-pill px-3 py-1 fw-semibold"
                   onClick={() => {
-                    onClose()
-                    navigate(`/projects/${task.projectId}/kanban`)
+                    if (onNavigateToKanban) {
+                      onNavigateToKanban()
+                    } else {
+                      onClose()
+                      navigate(`/projects/${task.projectId}/kanban`)
+                    }
                   }}
                   title="Quay về bảng Kanban của dự án này"
                 >

@@ -102,7 +102,14 @@ const TaskDetailPage: React.FC = () => {
       columns={columns}
       members={members}
       initialAssigneeIds={assigneeIds}
-      onClose={() => navigate(-1)}
+      onClose={() => {
+        if (window.history.length > 1) {
+          navigate(-1)
+        } else {
+          navigate(`/projects/${task.projectId}/kanban`, { replace: true })
+        }
+      }}
+      onNavigateToKanban={() => navigate(`/projects/${task.projectId}/kanban`)}
       onChanged={() => undefined}
     />
   )
