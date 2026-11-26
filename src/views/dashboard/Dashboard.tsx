@@ -12,7 +12,10 @@ import type {
   ActivityLogListItem,
   ActivityLogPageResult,
 } from 'src/types/activityLog'
-import type { SystemNotificationDto } from 'src/types/notifications'
+import type {
+  NotificationDto,
+  SystemNotificationDto,
+} from 'src/types/notifications'
 import type {
   DashboardSummaryDto,
   DashboardWeeklyTrendResponse,
@@ -48,7 +51,9 @@ const Dashboard: React.FC = () => {
   const [activitiesLoading, setActivitiesLoading] = useState(true)
   const [activitiesError, setActivitiesError] = useState<string | null>(null)
 
+  const isAdmin = authStorage.isAdmin()
   const [notifications, setNotifications] = useState<SystemNotificationDto[]>([])
+  const [personalNotifications, setPersonalNotifications] = useState<NotificationDto[]>([])
   const [notificationsTotal, setNotificationsTotal] = useState(0)
   const [notificationsLoading, setNotificationsLoading] = useState(true)
   const [notificationsError, setNotificationsError] = useState<string | null>(null)
@@ -180,21 +185,29 @@ const Dashboard: React.FC = () => {
       setNotificationsError(null)
 
       try {
-        const result = await notificationService.getSystemList('general', 1, 5)
-
-        if (ignore) return
-
-        setNotifications(result?.items ?? [])
-        setNotificationsTotal(result?.total ?? 0)
+        if (isAdmin) {
+          const result = await notificationService.getSystemList('general', 1, 5)
+          if (ignore) return
+          setNotifications(result?.items ?? [])
+          setPersonalNotifications([])
+          setNotificationsTotal(result?.total ?? 0)
+        } else {
+          const result = await notificationService.getList('general', 1, 5)
+          if (ignore) return
+          setPersonalNotifications(result?.items ?? [])
+          setNotifications([])
+          setNotificationsTotal(result?.total ?? 0)
+        }
       } catch (err) {
         if (ignore) return
 
         setNotifications([])
+        setPersonalNotifications([])
         setNotificationsTotal(0)
         setNotificationsError(
           getHttpErrorMessage(err, '') ||
             (err instanceof Error && err.message) ||
-            'Không thể tải thông báo hệ thống.',
+            (isAdmin ? 'Không thể tải thông báo hệ thống.' : 'Không thể tải thông báo gần đây.'),
         )
       } finally {
         if (!ignore) setNotificationsLoading(false)
@@ -288,7 +301,9 @@ const Dashboard: React.FC = () => {
 
             <CCol lg={6} className="d-flex">
               <RecentNotifications
+                isAdmin={isAdmin}
                 items={notifications}
+                personalItems={personalNotifications}
                 total={notificationsTotal}
                 loading={notificationsLoading}
                 error={notificationsError}

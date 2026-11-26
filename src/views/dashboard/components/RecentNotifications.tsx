@@ -1,4 +1,5 @@
 import React from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   CBadge,
   CCard,
@@ -6,10 +7,17 @@ import {
   CCardHeader,
   CSpinner,
 } from '@coreui/react'
-import type { SystemNotificationDto } from 'src/types/notifications'
+import {
+  getNotificationTypeMeta,
+  resolveNotificationTarget,
+  type NotificationDto,
+  type SystemNotificationDto,
+} from 'src/types/notifications'
 
 interface RecentNotificationsProps {
+  isAdmin?: boolean
   items: SystemNotificationDto[]
+  personalItems?: NotificationDto[]
   total: number
   loading: boolean
   error: string | null
@@ -61,31 +69,38 @@ const getPriorityColor = (priority: string): string => {
 }
 
 const RecentNotifications: React.FC<RecentNotificationsProps> = ({
+  isAdmin = false,
   items,
+  personalItems = [],
   total,
   loading,
   error,
   onRetry,
 }) => {
-  const unreadRecipientCount = items.reduce((sum, item) => {
-    const activeRecipients = (item.recipients ?? []).filter(
-      (recipient) => !recipient.isArchived && !recipient.isDeleted,
-    )
+  const navigate = useNavigate()
 
-    return sum + activeRecipients.filter((recipient) => !recipient.isRead).length
-  }, 0)
+  const unreadCount = isAdmin
+    ? items.reduce((sum, item) => {
+        const activeRecipients = (item.recipients ?? []).filter(
+          (recipient) => !recipient.isArchived && !recipient.isDeleted,
+        )
+        return sum + activeRecipients.filter((recipient) => !recipient.isRead).length
+      }, 0)
+    : personalItems.filter((item) => !item.isRead).length
+
+  const isEmpty = isAdmin ? items.length === 0 : personalItems.length === 0
 
   return (
     <CCard className="w-100 h-100">
       <CCardHeader className="d-flex align-items-center justify-content-between gap-2 flex-wrap">
-        <strong>Thông báo hệ thống gần đây</strong>
+        <strong>{isAdmin ? 'Thông báo hệ thống gần đây' : 'Thông báo gần đây của bạn'}</strong>
 
         <div className="d-flex align-items-center gap-2 flex-wrap">
           <CBadge color="secondary">{total} thông báo</CBadge>
 
-          {unreadRecipientCount > 0 && (
+          {unreadCount > 0 && (
             <CBadge color="danger">
-              {unreadRecipientCount} lượt chưa đọc
+              {isAdmin ? `${unreadCount} lượt chưa đọc` : `${unreadCount} chưa đọc`}
             </CBadge>
           )}
         </div>
@@ -110,12 +125,12 @@ const RecentNotifications: React.FC<RecentNotificationsProps> = ({
               Thử lại
             </button>
           </div>
-        ) : items.length === 0 ? (
+        ) : isEmpty ? (
           <div
             className="d-flex justify-content-center align-items-center text-body-secondary"
             style={{ height: 320 }}
           >
-            Chưa có thông báo hệ thống nào.
+            {isAdmin ? 'Chưa có thông báo hệ thống nào.' : 'Chưa có thông báo nào.'}
           </div>
         ) : (
           <div
@@ -130,110 +145,185 @@ const RecentNotifications: React.FC<RecentNotificationsProps> = ({
             }}
           >
             <ul className="list-group list-group-flush">
-              {items.map((item) => {
-                const activeRecipients = (item.recipients ?? []).filter(
-                  (recipient) =>
-                    !recipient.isArchived && !recipient.isDeleted,
-                )
+              {isAdmin
+                ? items.map((item) => {
+                    const activeRecipients = (item.recipients ?? []).filter(
+                      (recipient) =>
+                        !recipient.isArchived && !recipient.isDeleted,
+                    )
 
-                const readCount = activeRecipients.filter(
-                  (recipient) => recipient.isRead,
-                ).length
+                    const readCount = activeRecipients.filter(
+                      (recipient) => recipient.isRead,
+                    ).length
 
-                const unreadCount = activeRecipients.length - readCount
+                    const itemUnreadCount = activeRecipients.length - readCount
 
-                return (
-                  <li
-                    key={item.id}
-                    className="list-group-item px-3 py-3"
-                    style={{ minWidth: 0 }}
-                  >
-                    <div className="d-flex align-items-start gap-2">
-                      {unreadCount > 0 && (
-                        <span
-                          className="rounded-circle bg-primary mt-2 flex-shrink-0"
-                          style={{ width: 8, height: 8 }}
-                          aria-label="Có người chưa đọc"
-                          title="Có người chưa đọc"
-                        />
-                      )}
-
-                      <div
-                        className="min-w-0 flex-grow-1"
-                        style={{ overflowWrap: 'anywhere' }}
+                    return (
+                      <li
+                        key={item.id}
+                        className="list-group-item px-3 py-3"
+                        style={{ minWidth: 0 }}
                       >
-                        <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                        <div className="d-flex align-items-start gap-2">
+                          {itemUnreadCount > 0 && (
+                            <span
+                              className="rounded-circle bg-primary mt-2 flex-shrink-0"
+                              style={{ width: 8, height: 8 }}
+                              aria-label="Có người chưa đọc"
+                              title="Có người chưa đọc"
+                            />
+                          )}
+
                           <div
-                            className="fw-semibold"
-                            style={{
-                              minWidth: 0,
-                              overflowWrap: 'anywhere',
-                              whiteSpace: 'pre-line',
-                            }}
-                          >
-                            {item.title || 'Thông báo'}
-                          </div>
-
-                          <div className="d-flex align-items-center gap-1 flex-wrap">
-                            <CBadge
-                              color={getStatusColor(item.status)}
-                              style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
-                            >
-                              {item.status || 'Không rõ trạng thái'}
-                            </CBadge>
-
-                            <CBadge
-                              color={getPriorityColor(item.priority)}
-                              style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
-                            >
-                              {item.priority || 'Không rõ ưu tiên'}
-                            </CBadge>
-                          </div>
-                        </div>
-
-                        {item.senderName && (
-                          <div
-                            className="small text-body-secondary mt-1"
+                            className="min-w-0 flex-grow-1"
                             style={{ overflowWrap: 'anywhere' }}
                           >
-                            Người gửi: {item.senderName}
-                          </div>
-                        )}
+                            <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                              <div
+                                className="fw-semibold"
+                                style={{
+                                  minWidth: 0,
+                                  overflowWrap: 'anywhere',
+                                  whiteSpace: 'pre-line',
+                                }}
+                              >
+                                {item.title || 'Thông báo'}
+                              </div>
 
-                        {item.content && (
-                          <div
-                            className="small text-body-secondary mt-1"
-                            style={{
-                              overflowWrap: 'anywhere',
-                              whiteSpace: 'pre-line',
-                            }}
-                          >
-                            {item.content}
-                          </div>
-                        )}
+                              <div className="d-flex align-items-center gap-1 flex-wrap">
+                                <CBadge
+                                  color={getStatusColor(item.status)}
+                                  style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
+                                >
+                                  {item.status || 'Không rõ trạng thái'}
+                                </CBadge>
 
-                        <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap mt-2">
-                          <span className="small text-body-secondary">
-                            {formatDateTime(item.createdAt)}
-                          </span>
+                                <CBadge
+                                  color={getPriorityColor(item.priority)}
+                                  style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
+                                >
+                                  {item.priority || 'Không rõ ưu tiên'}
+                                </CBadge>
+                              </div>
+                            </div>
 
-                          <span
-                            className="small text-body-secondary"
-                            style={{ overflowWrap: 'anywhere' }}
-                          >
-                            {readCount}/{activeRecipients.length} người đã đọc
-                            {unreadCount > 0 && (
-                              <span className="text-danger">
-                                {' '}· {unreadCount} chưa đọc
-                              </span>
+                            {item.senderName && (
+                              <div
+                                className="small text-body-secondary mt-1"
+                                style={{ overflowWrap: 'anywhere' }}
+                              >
+                                Người gửi: {item.senderName}
+                              </div>
                             )}
-                          </span>
+
+                            {item.content && (
+                              <div
+                                className="small text-body-secondary mt-1"
+                                style={{
+                                  overflowWrap: 'anywhere',
+                                  whiteSpace: 'pre-line',
+                                }}
+                              >
+                                {item.content}
+                              </div>
+                            )}
+
+                            <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap mt-2">
+                              <span className="small text-body-secondary">
+                                {formatDateTime(item.createdAt)}
+                              </span>
+
+                              <span
+                                className="small text-body-secondary"
+                                style={{ overflowWrap: 'anywhere' }}
+                              >
+                                {readCount}/{activeRecipients.length} người đã đọc
+                                {itemUnreadCount > 0 && (
+                                  <span className="text-danger">
+                                    {' '}· {itemUnreadCount} chưa đọc
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  </li>
-                )
-              })}
+                      </li>
+                    )
+                  })
+                : personalItems.map((item) => {
+                    const meta = getNotificationTypeMeta(item.type, item.notificationCode)
+                    const target = resolveNotificationTarget(item)
+
+                    return (
+                      <li
+                        key={item.id}
+                        className="list-group-item px-3 py-3"
+                        style={{ minWidth: 0, cursor: target ? 'pointer' : 'default' }}
+                        onClick={() => target && navigate(target)}
+                      >
+                        <div className="d-flex align-items-start gap-2">
+                          {!item.isRead && (
+                            <span
+                              className="rounded-circle bg-primary mt-2 flex-shrink-0"
+                              style={{ width: 8, height: 8 }}
+                              aria-label="Chưa đọc"
+                              title="Chưa đọc"
+                            />
+                          )}
+
+                          <div
+                            className="min-w-0 flex-grow-1"
+                            style={{ overflowWrap: 'anywhere' }}
+                          >
+                            <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                              <div
+                                className="fw-semibold"
+                                style={{
+                                  minWidth: 0,
+                                  overflowWrap: 'anywhere',
+                                  whiteSpace: 'pre-line',
+                                }}
+                              >
+                                {item.title || 'Thông báo'}
+                              </div>
+
+                              <CBadge color={meta.badgeColor} shape="rounded-pill">
+                                {meta.label}
+                              </CBadge>
+                            </div>
+
+                            <div
+                              className="small text-body-secondary mt-1"
+                              style={{ overflowWrap: 'anywhere' }}
+                            >
+                              {item.senderName || 'Hệ thống'}
+                            </div>
+
+                            {item.content && (
+                              <div
+                                className="small text-body-secondary mt-1"
+                                style={{
+                                  overflowWrap: 'anywhere',
+                                  whiteSpace: 'pre-line',
+                                }}
+                              >
+                                {item.content}
+                              </div>
+                            )}
+
+                            <div className="d-flex justify-content-between align-items-center gap-2 mt-2">
+                              <span className="small text-body-secondary">
+                                {formatDateTime(item.createdAt)}
+                              </span>
+                              {!item.isRead && (
+                                <span className="small text-danger fw-medium">Chưa đọc</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </li>
+                    )
+                  })}
             </ul>
           </div>
         )}

@@ -21,7 +21,8 @@ getSystemList: async (
     '/api/notifications/system',
     {
       params: { kind, page, pageSize },
-    },
+      skipAuthRedirect403: true,
+    } as Record<string, unknown>,
   )
 
   return response.data.data
