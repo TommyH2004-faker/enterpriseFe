@@ -59,6 +59,8 @@ export interface ProjectSummary {
   updatedAt?: string | null
 
   allowedActions?: string[]
+  isOverdue?: boolean
+  overdueDays?: number
 }
 
 export interface ProjectListData {
@@ -75,6 +77,8 @@ export interface ProjectListData {
 }
 
 export interface ProjectDetail extends ProjectSummary {
+  hasActivationRequest?: boolean
+  hasInvalidManager?: boolean
   department?: {
     id: string
     code?: string
@@ -86,6 +90,7 @@ export interface ProjectDetail extends ProjectSummary {
     fullName: string
     email?: string
   } | null
+  members?: ProjectMember[]
   memebers?: ProjectMember[]
   milestones?: ProjectMilestone[]
 }

@@ -47,23 +47,23 @@ const ProjectFilters: React.FC<Props> = ({
           </option>
 
           <option value="Planning">
-            Planning
+            Đang lên kế hoạch
           </option>
 
           <option value="Active">
-            Active
+            Đang hoạt động
           </option>
 
           <option value="OnHold">
-            On Hold
+            Tạm dừng
           </option>
 
           <option value="Completed">
-            Completed
+            Hoàn thành
           </option>
 
           <option value="Cancelled">
-            Cancelled
+            Đã hủy
           </option>
         </CFormSelect>
       </CCol>

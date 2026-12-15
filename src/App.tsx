@@ -36,6 +36,10 @@ const ForgotPassword = React.lazy(
     ),
 )
 
+const ResetPassword = React.lazy(
+  () => import('./views/pages/reset-password/ResetPassword'),
+)
+
 const VerifyEmail = React.lazy(
   () => import('./views/pages/verify-email/VerifyEmail'),
 )
@@ -105,6 +109,7 @@ const App = () => {
         width: 'calc(100vw - 32px)',
         maxWidth: '520px',
         transform: 'translateX(-50%)',
+        zIndex: 10050,
       }}
       toastOptions={{
         duration: 3000,
@@ -112,13 +117,14 @@ const App = () => {
           width: '100%',
           maxWidth: '520px',
           boxSizing: 'border-box',
-          padding: '16px 20px',
-          fontSize: '17px',
+          padding: '14px 18px',
+          fontSize: '15px',
           fontWeight: 500,
           lineHeight: 1.5,
           justifyContent: 'center',
           textAlign: 'center',
-          borderRadius: '10px',
+          borderRadius: '12px',
+          boxShadow: '0 10px 25px rgba(0, 0, 0, 0.14)',
         },
       }}
     />
@@ -162,6 +168,11 @@ const App = () => {
             <Route
               path="/forgot-password"
               element={<ForgotPassword />}
+            />
+
+            <Route
+              path="/reset-password"
+              element={<ResetPassword />}
             />
           
             <Route

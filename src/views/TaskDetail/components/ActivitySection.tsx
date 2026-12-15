@@ -18,7 +18,7 @@ export const ActivitySection: React.FC<ActivitySectionProps> = ({ activities }) 
         <div key={log.id} className="mb-3 position-relative">
           <div className="position-absolute bg-primary rounded-circle" style={{ width: 8, height: 8, left: -21, top: 6 }} />
           <div className="text-muted small">
-            <strong className="text-dark">{log.employeeId}</strong> {log.title}
+            <strong className="text-dark">{log.actorName || 'Hệ thống'}</strong> {log.title}
             <span className="text-muted ms-2" style={{ fontSize: '11px' }}>
               {new Date(log.createdAt).toLocaleString('vi-VN')}
             </span>

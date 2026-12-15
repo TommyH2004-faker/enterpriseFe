@@ -11,10 +11,10 @@ import type {
 
 import SessionFilters from './components/SessionFilters'
 import SessionTable from './components/SessionTable'
-import SessionPagination from './components/SessionPagination'
 import SessionConfirmModal, {
   type SessionConfirmAction,
 } from './components/SessionConfirmModal'
+import AppPagination from 'src/components/common/AppPagination'
 
 const PAGE_SIZE = 10
 const SEARCH_DEBOUNCE_MS = 400
@@ -69,6 +69,7 @@ const SessionManagementPage = () => {
   const [usernameInput, setUsernameInput] = useState('')
   const [usernameFilter, setUsernameFilter] = useState('')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
   const [totalCount, setTotalCount] = useState(0)
   const [summary, setSummary] =
     useState<SessionManagementSummary>(EMPTY_SUMMARY)
@@ -93,7 +94,7 @@ const SessionManagementPage = () => {
       const result = await sessionManagementService.getAll({
         username: usernameFilter || undefined,
         page,
-        pageSize: PAGE_SIZE,
+        pageSize,
       })
 
       if (currentId !== requestId.current) return
@@ -113,7 +114,7 @@ const SessionManagementPage = () => {
         setLoading(false)
       }
     }
-  }, [usernameFilter, page])
+  }, [usernameFilter, page, pageSize])
 
   useEffect(() => {
     void loadSessions()
@@ -283,11 +284,17 @@ const SessionManagementPage = () => {
         }
       />
 
-        <SessionPagination
+        <AppPagination
           page={page}
-          pageSize={PAGE_SIZE}
+          pageSize={pageSize}
           totalCount={totalCount}
+          unitLabel="phiên đăng nhập"
+          loading={loading}
           onPageChange={setPage}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize)
+            setPage(1)
+          }}
         />
       </CCard>
 

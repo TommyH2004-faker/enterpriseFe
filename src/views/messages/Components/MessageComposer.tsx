@@ -21,6 +21,14 @@ interface PendingFile {
   previewUrl?: string
 }
 
+const normalizeVi = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+
 const MAX_FILES = 10
 const MAX_SIZE = 20 * 1024 * 1024
 const MAX_MENTIONS = 20
@@ -57,7 +65,7 @@ const MessageComposer: React.FC<Props> = ({
   const [activeIdx, setActiveIdx] = useState(0)
   const [dragging, setDragging] = useState(false)
 
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -120,13 +128,25 @@ const MessageComposer: React.FC<Props> = ({
 
   const candidates = useMemo(() => {
     if (!mention) return []
-    const q = mention.query.toLowerCase()
-    return members.filter((m) => m.fullName.toLowerCase().includes(q)).slice(0, 6)
+    const q = normalizeVi(mention.query)
+    return members.filter((m) => normalizeVi(m.fullName).includes(q)).slice(0, 6)
   }, [mention, members])
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const resizeInput = (el?: HTMLTextAreaElement | null) => {
+    const target = el ?? inputRef.current
+    if (!target) return
+    target.style.height = 'auto'
+    target.style.height = `${Math.min(target.scrollHeight, 120)}px`
+  }
+
+  useEffect(() => {
+    resizeInput()
+  }, [text])
+
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value
     setText(value)
+    resizeInput(e.target)
 
     const caret = e.target.selectionStart ?? value.length
     const match = /(^|\s)@([^\s@]*)$/.exec(value.slice(0, caret))
@@ -156,9 +176,18 @@ const MessageComposer: React.FC<Props> = ({
     })
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (!mention || !candidates.length) {
-      if (e.key === 'Escape' && replyTo) onCancelReply()
+      if (e.key === 'Escape' && replyTo) {
+        onCancelReply()
+        return
+      }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault()
+        if (canSend) {
+          void submit(e as unknown as React.FormEvent)
+        }
+      }
       return
     }
     if (e.key === 'ArrowDown') {
@@ -315,10 +344,11 @@ const MessageComposer: React.FC<Props> = ({
           <CIcon icon={cilPaperclip} />
         </button>
 
-        <input
+        <textarea
           ref={inputRef}
+          rows={1}
           value={text}
-          placeholder="Nhập tin nhắn... (dùng @ để nhắc tên)"
+          placeholder="Nhập tin nhắn... (dùng @ để nhắc tên, Shift+Enter để xuống dòng)"
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}

@@ -17,6 +17,7 @@ export interface ProjectProgress {
   completedTaskCount?: number
 
   inProgressTasks?: number
+  reviewTasks?: number
   todoTasks?: number
 
   totalMilestones?: number

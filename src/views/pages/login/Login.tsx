@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import {
@@ -6,61 +6,88 @@ import {
   CCard,
   CCardBody,
   CForm,
-  CFormCheck,
   CFormInput,
   CInputGroup,
   CInputGroupText,
   CSpinner,
 } from '@coreui/react'
 
-import CIcon from '@coreui/icons-react'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons'
-
 import {
-  cilLockLocked,
-  cilUser,
-  cilViewColumn,
-} from '@coreui/icons'
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Lock,
+  User,
+} from 'lucide-react'
 
 import { authApi, getErrorMessage, getHttpErrorMessage } from 'src/api/authApi'
 import { authStorage } from 'src/services/authStorage'
 import toast from 'react-hot-toast'
 import ToastAlert from 'src/components/ToastAlert'
+import AuthBrandPanel from './AuthBrandPanel'
+import './Login.scss'
 
 const Login: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const activationStatus = searchParams.get('activated')
 
-  // ============================================================
-  // FORM STATE
-  // ============================================================
-
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-
   const [showPassword, setShowPassword] = useState(false)
-  const [remember, setRemember] = useState(false)
-
-  // ============================================================
-  // UI STATE
-  // ============================================================
 
   const [loading, setLoading] = useState(false)
-
   const [usernameError, setUsernameError] = useState('')
   const [passwordError, setPasswordError] = useState('')
+  const [needsEmailVerification, setNeedsEmailVerification] = useState(false)
+  const [resendingVerification, setResendingVerification] = useState(false)
+  const [allowSelfRegistration, setAllowSelfRegistration] = useState<boolean | null>(null)
+  const [registrationConfigFailed, setRegistrationConfigFailed] = useState(false)
 
-  // ============================================================
-  // VALIDATION
-  // ============================================================
+  useEffect(() => {
+    let active = true
+
+    authApi
+      .getPublicConfig()
+      .then(({ allowSelfRegistration: isAllowed }) => {
+        if (active) setAllowSelfRegistration(isAllowed)
+      })
+      .catch(() => {
+        if (!active) return
+        setAllowSelfRegistration(false)
+        setRegistrationConfigFailed(true)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const handleResendVerification = async () => {
+    const target = username.trim()
+    if (!target) {
+      toast.error('Vui lòng nhập tên đăng nhập hoặc email trước.')
+      return
+    }
+    try {
+      setResendingVerification(true)
+      const res = await authApi.resendVerification(target)
+      if (!res.isSuccess) {
+        toast.error(getErrorMessage(res.errors, res.message || 'Không thể gửi lại email xác thực.'))
+        return
+      }
+      toast.success('Đã gửi lại liên kết xác thực tới email đã đăng ký. Vui lòng kiểm tra hộp thư.')
+    } catch (err) {
+      toast.error(getHttpErrorMessage(err, 'Không thể gửi lại email xác thực.'))
+    } finally {
+      setResendingVerification(false)
+    }
+  }
 
   const validateUsername = (value: string): string => {
     if (!value.trim()) {
       return 'Tên đăng nhập không được để trống'
     }
-
     return ''
   }
 
@@ -68,33 +95,21 @@ const Login: React.FC = () => {
     if (!value) {
       return 'Mật khẩu không được để trống'
     }
-
     return ''
   }
-
-  // ============================================================
-  // SUBMIT LOGIN
-  // ============================================================
 
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault()
 
-    const usernameValidation =
-      validateUsername(username)
-
-    const passwordValidation =
-      validatePassword(password)
+    const usernameValidation = validateUsername(username)
+    const passwordValidation = validatePassword(password)
 
     setUsernameError(usernameValidation)
     setPasswordError(passwordValidation)
 
-    // Stop submit nếu validation fail
-    if (
-      usernameValidation ||
-      passwordValidation
-    ) {
+    if (usernameValidation || passwordValidation) {
       return
     }
 
@@ -106,28 +121,18 @@ const Login: React.FC = () => {
         password,
       })
 
-      // ========================================================
-      // LOGIN FAILED
-      // ========================================================
-
+      setNeedsEmailVerification(false)
       if (!result.isSuccess || !result.data) {
         toast.error(getErrorMessage(result.errors, result.message || 'Đăng nhập thất bại.'))
-
         return
       }
-
-      // ========================================================
-      // LOGIN SUCCESS
-      // ========================================================
 
       authStorage.saveAuth(
         result.data.accessToken,
         result.data.accessTokenExpiresAt,
-        result.data.antiCsrfToken,
         result.data.roles,
         result.data.permissions,
         result.data.mustChangePassword,
-        remember,
       )
 
       navigate(result.data.mustChangePassword ? '/change-password' : '/dashboard', {
@@ -136,178 +141,54 @@ const Login: React.FC = () => {
     } catch (err: any) {
       console.error('Login error:', err)
 
-      const message =
-        err.response?.data?.message ||
-        err.response?.data?.errors?.[0] ||
+      const errorCode =
+        err?.apiError?.code ||
+        err?.response?.data?.code ||
+        err?.response?.data?.error?.code
+
+      let friendlyMessage: string | undefined
+      if (errorCode === 'User.InvalidCredentials') {
+        friendlyMessage = 'Tên đăng nhập hoặc mật khẩu không chính xác.'
+      } else if (errorCode === 'User.AccountLocked') {
+        friendlyMessage =
+          'Tài khoản đang bị khóa hoặc tạm khóa đăng nhập. Vui lòng thử lại sau hoặc liên hệ quản trị viên.'
+      } else if (errorCode === 'User.Inactive') {
+        friendlyMessage = 'Tài khoản chưa kích hoạt hoặc đã bị vô hiệu hóa.'
+      } else if (errorCode === 'User.Email.NotConfirmed' || errorCode === 'User.Email.Unverified') {
+        setNeedsEmailVerification(true)
+        friendlyMessage = 'Tài khoản chưa xác thực email. Vui lòng kiểm tra hộp thư hoặc gửi lại email xác thực bên dưới.'
+      }
+
+      const fallbackMessage =
+        err?.apiError?.message ||
+        err?.response?.data?.message ||
+        err?.response?.data?.errors?.[0] ||
         'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.'
 
-      toast.error(getHttpErrorMessage(err, message))
+      if (!err?._toastShown) {
+        toast.error(friendlyMessage || getHttpErrorMessage(err, fallbackMessage))
+      } else if (
+        errorCode === 'User.Email.NotConfirmed' ||
+        errorCode === 'User.Email.Unverified'
+      ) {
+        setNeedsEmailVerification(true)
+      }
     } finally {
       setLoading(false)
     }
   }
 
-  // ============================================================
-  // RENDER
-  // ============================================================
-
   return (
-    <div
-      className="min-vh-100 d-flex"
-      style={{
-        background:
-          'linear-gradient(135deg, #f8f9fa 0%, #e8eaed 100%)',
-      }}
-    >
-      {/* ======================================================
-          LEFT BRAND
-          ====================================================== */}
+    <div className="auth-page">
+      <AuthBrandPanel />
 
-      <div
-        className="d-none d-lg-flex flex-column align-items-center justify-content-center bg-primary text-white"
-        style={{
-          width: '45%',
-          padding: '48px',
-        }}
-      >
-        <div className="text-center">
-          <div
-            className="d-inline-flex align-items-center justify-content-center bg-white bg-opacity-20 rounded-3 mb-4"
-            style={{
-              width: '80px',
-              height: '80px',
-            }}
-          >
-            <CIcon
-              icon={cilViewColumn}
-              style={{
-                width: '40px',
-                height: '40px',
-                color: '#e21313',
-              }}
-            />
-          </div>
-
-          <h1 className="text-white fw-bold mb-2">
-            TaskFlow
-          </h1>
-
-          <p
-            className="mb-5"
-            style={{
-              opacity: 0.85,
-            }}
-          >
-            Nền tảng Quản lý Dự án & Công việc
-          </p>
-
-          {/* Dashboard */}
-          <div
-            className="d-flex align-items-start p-3 rounded-3 mb-3 text-start"
-            style={{
-              background:
-                'rgba(255,255,255,0.12)',
-            }}
-          >
-            <span className="me-3 fs-4">
-              📊
-            </span>
-
-            <div>
-              <div className="fw-semibold">
-                Dashboard trực quan
-              </div>
-
-              <div
-                style={{
-                  fontSize: '12px',
-                  opacity: 0.75,
-                }}
-              >
-                Theo dõi tiến độ dự án real-time
-              </div>
-            </div>
-          </div>
-
-          {/* Kanban */}
-          <div
-            className="d-flex align-items-start p-3 rounded-3 mb-3 text-start"
-            style={{
-              background:
-                'rgba(255,255,255,0.12)',
-            }}
-          >
-            <span className="me-3 fs-4">
-              <CIcon icon={cilViewColumn} />
-            </span>
-
-            <div>
-              <div className="fw-semibold">
-                Kanban Board
-              </div>
-
-              <div
-                style={{
-                  fontSize: '12px',
-                  opacity: 0.75,
-                }}
-              >
-                Quản lý công việc theo luồng
-              </div>
-            </div>
-          </div>
-
-          {/* Team */}
-          <div
-            className="d-flex align-items-start p-3 rounded-3 text-start"
-            style={{
-              background:
-                'rgba(240, 236, 236, 0.12)',
-            }}
-          >
-            <span className="me-3 fs-4">
-              👥
-            </span>
-
-            <div>
-              <div className="fw-semibold">
-                Cộng tác nhóm
-              </div>
-
-              <div
-                style={{
-                  fontSize: '12px',
-                  opacity: 0.75,
-                }}
-              >
-                Phân công và theo dõi nhân viên
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ======================================================
-          RIGHT LOGIN
-          ====================================================== */}
-
-      <div className="flex-grow-1 d-flex align-items-center justify-content-center p-4">
-        <CCard
-          className="shadow-sm border-0"
-          style={{
-            width: '100%',
-            maxWidth: '480px',
-          }}
-        >
-          <CCardBody className="p-4 p-md-5">
-            {/* Header */}
-            <div className="mb-5">
-              <h2 className="fw-bold text-dark mb-1">
-                Đăng nhập
-              </h2>
-
-              <p className="text-muted mb-0">
-                Nhập tên đăng nhập và mật khẩu để tiếp tục
+      <main className="auth-form-panel">
+        <CCard className="auth-card">
+          <CCardBody className="auth-card-body">
+            <div className="mb-4">
+              <h2 className="auth-form-title">Đăng nhập</h2>
+              <p className="auth-form-subtitle">
+                Nhập tên đăng nhập và mật khẩu của bạn để tiếp tục
               </p>
             </div>
 
@@ -321,29 +202,18 @@ const Login: React.FC = () => {
               <ToastAlert message="Kích hoạt thất bại. Vui lòng kiểm tra lại liên kết hoặc thử lại sau." />
             )}
 
-
-            <CForm
-              onSubmit={handleSubmit}
-              noValidate
-            >
-              {/* ==================================================
-                  USERNAME
-                  ================================================== */}
-
-              <div className="mb-4">
-                <label
-                  htmlFor="username"
-                  className="form-label fw-semibold"
-                >
-                  Tên đăng nhập{' '}
-                  <span className="text-danger">
-                    *
-                  </span>
+            <CForm onSubmit={handleSubmit} noValidate>
+              {/* USERNAME */}
+              <div className="mb-3">
+                <label htmlFor="username" className="auth-label">
+                  Tên đăng nhập <span className="text-danger">*</span>
                 </label>
 
-                <CInputGroup>
+                <CInputGroup
+                  className={`auth-input-group${usernameError ? ' is-invalid-group' : ''}`}
+                >
                   <CInputGroupText>
-                    <CIcon icon={cilUser} />
+                    <User size={18} />
                   </CInputGroupText>
 
                   <CFormInput
@@ -352,17 +222,10 @@ const Login: React.FC = () => {
                     placeholder="Nhập tên đăng nhập"
                     value={username}
                     onChange={(event) => {
-                      setUsername(
-                        event.target.value,
-                      )
-
+                      setUsername(event.target.value)
                       setUsernameError('')
                     }}
-                    onBlur={() =>
-                      setUsernameError(
-                        validateUsername(username),
-                      )
-                    }
+                    onBlur={() => setUsernameError(validateUsername(username))}
                     invalid={!!usernameError}
                     autoComplete="username"
                     disabled={loading}
@@ -370,168 +233,123 @@ const Login: React.FC = () => {
                 </CInputGroup>
 
                 {usernameError && (
-                  <div className="text-danger small mt-1">
-                    {usernameError}
-                  </div>
+                  <div className="text-danger small mt-1">{usernameError}</div>
                 )}
               </div>
 
-              {/* ==================================================
-                  PASSWORD
-                  ================================================== */}
-
+              {/* PASSWORD */}
               <div className="mb-4">
                 <div className="d-flex justify-content-between align-items-center mb-1">
-                  <label
-                    htmlFor="password"
-                    className="form-label fw-semibold mb-0"
-                  >
-                    Mật khẩu{' '}
-                    <span className="text-danger">
-                      *
-                    </span>
+                  <label htmlFor="password" className="auth-label mb-0">
+                    Mật khẩu <span className="text-danger">*</span>
                   </label>
 
                   <Link
                     to="/forgot-password"
-                    className="text-decoration-none text-primary"
-                    style={{
-                      fontSize: '13px',
-                    }}
+                    className="auth-link"
+                    style={{ fontSize: '0.85rem' }}
                   >
                     Quên mật khẩu?
                   </Link>
                 </div>
 
-                <CInputGroup>
+                <CInputGroup
+                  className={`auth-input-group${passwordError ? ' is-invalid-group' : ''}`}
+                >
                   <CInputGroupText>
-                    <CIcon
-                      icon={cilLockLocked}
-                    />
+                    <Lock size={18} />
                   </CInputGroupText>
 
                   <CFormInput
                     id="password"
-                    type={
-                      showPassword
-                        ? 'text'
-                        : 'password'
-                    }
+                    type={showPassword ? 'text' : 'password'}
                     placeholder="Nhập mật khẩu"
                     value={password}
                     onChange={(event) => {
-                      setPassword(
-                        event.target.value,
-                      )
-
+                      setPassword(event.target.value)
                       setPasswordError('')
                     }}
-                    onBlur={() =>
-                      setPasswordError(
-                        validatePassword(password),
-                      )
-                    }
+                    onBlur={() => setPasswordError(validatePassword(password))}
                     invalid={!!passwordError}
                     autoComplete="current-password"
                     disabled={loading}
                   />
 
-                  {/* SHOW / HIDE PASSWORD */}
                   <CButton
                     type="button"
-                    color="dark"
-                    variant="outline"
-                    onClick={() =>
-                      setShowPassword((previous) => !previous)
-                    }
+                    className="auth-password-toggle"
+                    onClick={() => setShowPassword((previous) => !previous)}
                     disabled={loading}
-                    title={
-                      showPassword
-                        ? 'Ẩn mật khẩu'
-                        : 'Hiển thị mật khẩu'
-                    }
-                    aria-label={
-                      showPassword
-                        ? 'Ẩn mật khẩu'
-                        : 'Hiển thị mật khẩu'
-                    }
+                    title={showPassword ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
                   >
-                    <FontAwesomeIcon
-                      icon={showPassword ? faEye : faEyeSlash}
-                      style={{ width: '18px', height: '18px' }}
-                    />
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </CButton>
                 </CInputGroup>
 
                 {passwordError && (
-                  <div className="text-danger small mt-1">
-                    {passwordError}
-                  </div>
+                  <div className="text-danger small mt-1">{passwordError}</div>
                 )}
               </div>
 
-              {/* ==================================================
-                  REMEMBER ME
-                  ================================================== */}
+              {needsEmailVerification && (
+                <div className="alert alert-warning py-2 px-3 small mb-3 d-flex flex-column gap-2">
+                  <span>Tài khoản của bạn chưa xác thực địa chỉ email.</span>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-warning text-dark fw-semibold align-self-start"
+                    disabled={resendingVerification}
+                    onClick={() => void handleResendVerification()}
+                  >
+                    {resendingVerification
+                      ? 'Đang gửi lại email xác thực...'
+                      : 'Gửi lại email xác thực'}
+                  </button>
+                </div>
+              )}
 
-              <div className="mb-5">
-                <CFormCheck
-                  id="remember"
-                  label="Ghi nhớ tôi"
-                  checked={remember}
-                  onChange={(event) =>
-                    setRemember(
-                      event.target.checked,
-                    )
-                  }
-                  disabled={loading}
-                />
-              </div>
-
-              {/* ==================================================
-                  SUBMIT
-                  ================================================== */}
-
+              {/* SUBMIT */}
               <CButton
                 type="submit"
                 color="primary"
-                className="w-100 fw-semibold"
-                style={{
-                  padding: '12px',
-                  fontSize: '15px',
-                  borderRadius: '6px',
-                }}
+                className="auth-primary-btn w-100 d-inline-flex align-items-center justify-content-center gap-2"
                 disabled={loading}
               >
                 {loading ? (
                   <>
-                    <CSpinner
-                      size="sm"
-                      className="me-2"
-                    />
-
-                    Đang đăng nhập...
+                    <CSpinner size="sm" />
+                    <span>Đang đăng nhập...</span>
                   </>
                 ) : (
-                  'Đăng nhập'
+                  <>
+                    <span>Đăng nhập</span>
+                    <ArrowRight size={17} />
+                  </>
                 )}
               </CButton>
             </CForm>
 
-            {/* Register */}
-            <div className="text-center mt-4 text-muted">
-              Chưa có tài khoản?{' '}
+            <div className="auth-divider">hoặc</div>
 
-              <Link
-                to="/register"
-                className="text-primary fw-semibold text-decoration-none"
-              >
-                Đăng ký ngay
-              </Link>
+            <div className="text-center auth-muted-text">
+              {allowSelfRegistration ? (
+                <>
+                  Chưa có tài khoản?{' '}
+                  <Link to="/register" className="auth-link">
+                    Đăng ký ngay
+                  </Link>
+                </>
+              ) : (
+                registrationConfigFailed
+                  ? 'Không thể kiểm tra trạng thái đăng ký. Vui lòng liên hệ quản trị viên để được cấp tài khoản.'
+                  : allowSelfRegistration === false
+                    ? 'Tự đăng ký hiện đang tắt. Vui lòng liên hệ quản trị viên để được cấp tài khoản.'
+                    : 'Đang kiểm tra trạng thái đăng ký...'
+              )}
             </div>
           </CCardBody>
         </CCard>
-      </div>
+      </main>
     </div>
   )
 }

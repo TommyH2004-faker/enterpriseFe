@@ -23,6 +23,7 @@
   },
 
   "include": ["src", "src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["src/views/notifications/**"],
 
   "references": [
     {

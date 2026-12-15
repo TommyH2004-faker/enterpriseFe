@@ -39,7 +39,15 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const rawUrl = event.notification.data?.url || '/notifications'
-  const targetUrl = new URL(rawUrl, self.location.origin).href
+  let targetUrl = new URL('/notifications', self.location.origin).href
+  try {
+    const parsedUrl = new URL(rawUrl, self.location.origin)
+    if (parsedUrl.origin === self.location.origin) {
+      targetUrl = parsedUrl.href
+    }
+  } catch {
+    // Giữ fallback '/notifications' cùng origin
+  }
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {

@@ -2,14 +2,12 @@ import React from 'react'
 import { CCol, CRow } from '@coreui/react'
 import {
   cilBriefcase,
-  cilBuilding,
-  cilCalendar,
   cilCheckCircle,
   cilClock,
-  cilPeople,
-  cilTask,
   cilWarning,
 } from '@coreui/icons'
+import { useNavigate } from 'react-router-dom'
+import { authStorage } from 'src/services/authStorage'
 import { DashboardSummaryDto } from 'src/types/dashboard'
 import DashboardStatCard, { DashboardStatCardProps } from './DashboardStatCard'
 
@@ -18,15 +16,52 @@ interface Props {
 }
 
 const DashboardStats: React.FC<Props> = ({ summary }) => {
+  const navigate = useNavigate()
+  const isAdmin = authStorage.isAdmin()
+  const isPersonal = Boolean(summary.isPersonalTaskScope)
+  const mineQuery = isPersonal ? '&mine=1' : ''
+
   const stats: Array<DashboardStatCardProps & { key: string }> = [
-    { key: 'departments', title: 'Tổng phòng ban', value: summary.totalDepartments, icon: cilBuilding, color: 'info' },
-    { key: 'employees', title: 'Tổng nhân viên', value: summary.totalEmployees, icon: cilPeople, color: 'success' },
-    { key: 'projects', title: 'Tổng dự án', value: summary.totalProjects, icon: cilBriefcase, color: 'warning' },
-    { key: 'tasks', title: 'Tổng công việc', value: summary.totalTasks, icon: cilTask, color: 'primary' },
-    { key: 'inProgress', title: 'Đang thực hiện', value: summary.inProgressTasks, icon: cilClock, color: 'info' },
-    { key: 'completed', title: 'Đã hoàn thành', value: summary.completedTasks, icon: cilCheckCircle, color: 'success' },
-    { key: 'overdue', title: 'Công việc quá hạn', value: summary.overdueTasks, icon: cilWarning, color: 'danger' },
-    { key: 'dueToday', title: 'Đến hạn hôm nay', value: summary.tasksDueToday, icon: cilCalendar, color: 'warning' },
+    {
+      key: 'projects',
+      title: isAdmin ? 'Tổng dự án' : 'Dự án tham gia',
+      value: summary.totalProjects,
+      subtitle: isAdmin
+        ? `${summary.totalDepartments} phòng ban · ${summary.totalEmployees} nhân sự`
+        : 'Các dự án bạn đang tham gia',
+      icon: cilBriefcase,
+      color: 'primary',
+      onClick: () => navigate('/projects'),
+    },
+    {
+      key: 'inProgress',
+      title: isPersonal ? 'Việc của tôi đang làm' : 'Đang thực hiện',
+      value: summary.inProgressTasks,
+      subtitle: isPersonal
+        ? `Trên tổng ${summary.totalTasks} việc giao cho bạn`
+        : `Trên tổng ${summary.totalTasks} công việc`,
+      icon: cilClock,
+      color: 'info',
+      onClick: () => navigate(`/tasks?status=InProgress${mineQuery}`),
+    },
+    {
+      key: 'completed',
+      title: 'Đã hoàn thành',
+      value: summary.completedTasks,
+      subtitle: `${summary.tasksCompletedLast28Days} việc hoàn thành 28 ngày qua`,
+      icon: cilCheckCircle,
+      color: 'success',
+      onClick: () => navigate(`/tasks?status=Done${mineQuery}`),
+    },
+    {
+      key: 'overdue',
+      title: 'Công việc quá hạn',
+      value: summary.overdueTasks,
+      subtitle: `Đến hạn hôm nay: ${summary.tasksDueToday} việc`,
+      icon: cilWarning,
+      color: summary.overdueTasks > 0 ? 'danger' : 'warning',
+      onClick: () => navigate(`/tasks?status=Overdue${mineQuery}`),
+    },
   ]
 
   return (

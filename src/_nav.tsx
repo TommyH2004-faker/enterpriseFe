@@ -9,20 +9,19 @@ import {
   cilBell,
   cilChartPie,
   cilFolder,
-  cilTags,
   cilHistory,
-  cilSearch,
   cilShieldAlt,
   cilSettings,
   cilCalendar,
   cilTrash,
+  cilEnvelopeOpen,
 } from '@coreui/icons'
 import { CNavGroup, CNavItem, CNavTitle } from '@coreui/react'
 
 const _nav = [
   {
     component: CNavItem,
-    name: 'Dashboard',
+    name: 'Tổng quan',
     to: '/dashboard',
     icon: <CIcon icon={cilSpeedometer} customClassName="nav-icon" />,
   },
@@ -35,22 +34,13 @@ const _nav = [
     name: 'Phòng ban',
     to: '/departments',
     icon: <CIcon icon={cilBuilding} customClassName="nav-icon" />,
+    roles: ['SUPER_ADMIN', 'ADMINS', 'ADMIN', 'ADMINISTRATOR'],
   },
   {
     component: CNavItem,
     name: 'Nhân viên',
     to: '/employees',
     icon: <CIcon icon={cilPeople} customClassName="nav-icon" />,
-    roles: [
-      'SUPER_ADMIN',
-      'ADMINS',
-      'ADMIN',
-      'ADMINISTRATOR',
-      'DIRECTOR',
-      'DEPARTMENT_MANAGER',
-      'TEAM_LEADER',
-      'MANAGER',
-    ],
   },
   {
     component: CNavItem,
@@ -70,39 +60,39 @@ const _nav = [
     to: '/calendar',
     icon: <CIcon icon={cilCalendar} customClassName="nav-icon" />,
   },
-  // Position By Department
-  // {
-  //   component: CNavItem,
-  //   name: 'Quản lý chức vụ phòng ban',
-  //   to: '/positionuser',
-  //   icon: <CIcon icon={cilPeople} customClassName="nav-icon" />,
-  //   permission: 'POSITION.VIEW',
-  // },
- {
-  component: CNavGroup,
-  name: 'Quản lý phân quyền',
-  icon: <CIcon icon={cilPeople} customClassName="nav-icon" />,
-  items: [
-    {
-      component: CNavItem,
-      name: 'Vai trò',
-      to: '/roles',
-      permission: 'ROLE.VIEW',
-    },
-    {
-      component: CNavItem,
-      name: 'Quyền',
-      to: '/permissions',
-      permission: 'PERMISSION.VIEW',
-    },
-    {
-      component: CNavItem,
-      name: 'Quản lý người dùng',
-      to: '/users',
-      permission: 'USER.VIEW',
-    }
-  ],
-},
+  {
+    component: CNavItem,
+    name: 'Chức vụ phòng ban',
+    to: '/positionuser',
+    icon: <CIcon icon={cilPeople} customClassName="nav-icon" />,
+    roles: ['SUPER_ADMIN', 'ADMINS', 'ADMIN', 'ADMINISTRATOR'],
+    permission: 'POSITION.VIEW',
+  },
+  {
+    component: CNavGroup,
+    name: 'Quản lý phân quyền',
+    icon: <CIcon icon={cilPeople} customClassName="nav-icon" />,
+    items: [
+      {
+        component: CNavItem,
+        name: 'Vai trò hệ thống',
+        to: '/roles',
+        permission: 'ROLE.VIEW',
+      },
+      {
+        component: CNavItem,
+        name: 'Danh mục quyền',
+        to: '/permissions',
+        permission: 'PERMISSION.VIEW',
+      },
+      {
+        component: CNavItem,
+        name: 'Quản lý người dùng',
+        to: '/users',
+        permission: 'USER.VIEW',
+      },
+    ],
+  },
   {
     component: CNavTitle,
     name: 'Hệ thống',
@@ -118,7 +108,7 @@ const _nav = [
     name: 'Quản lý phiên',
     to: '/sessions',
     icon: <CIcon icon={cilHistory} customClassName="nav-icon" />,
-    roles: ['SUPER_ADMIN', 'ADMINS'],
+    roles: ['SUPER_ADMIN', 'ADMINS', 'ADMIN', 'ADMINISTRATOR'],
   },
   {
     component: CNavItem,
@@ -133,7 +123,12 @@ const _nav = [
     icon: <CIcon icon={cilShieldAlt} customClassName="nav-icon" />,
     permission: 'AUDIT_LOG.VIEW',
   },
- 
+  {
+    component: CNavItem,
+    name: 'Tin nhắn',
+    to: '/messages',
+    icon: <CIcon icon={cilEnvelopeOpen} customClassName="nav-icon" />,
+  },
   {
     component: CNavItem,
     name: 'Thông báo',
@@ -152,6 +147,7 @@ const _nav = [
     name: 'Thùng rác',
     to: '/recycle-bin',
     icon: <CIcon icon={cilTrash} customClassName="nav-icon" />,
+    permissions: ['PROJECT.RESTORE', 'PROJECT.DELETE', 'TASK.DELETE'],
   },
   {
     component: CNavItem,

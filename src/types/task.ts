@@ -105,9 +105,30 @@ export interface TaskDetailResponse {
   completedDate: DateTimeString | null
   isArchived: boolean
   createdAt: DateTimeString
+  version?: number
   assigneeIds: Guid[]
+  assignees?: TaskListAssignee[]
   labelIds: Guid[]
-
+  projectName?: string
+  projectCode?: string
+  projectStatus?: string
+  projectStartDate?: DateTimeString | null
+  projectEndDate?: DateTimeString | null
+  canAccessProject?: boolean
+  isOverdue?: boolean
+  daysOverdue?: number
+  isCompletedLate?: boolean
+  daysLate?: number
+  projectManagerId?: Guid | null
+  isProjectManager?: boolean
+  canManageAssignees?: boolean
+  canManageSchedule?: boolean
+  canExecuteTask?: boolean
+  canMoveTask?: boolean
+  canComment?: boolean
+  canApproveReview?: boolean
+  canReopenTask?: boolean
+  canDeleteTask?: boolean
 }
 
 export interface UpdateTaskRequest {
@@ -116,17 +137,22 @@ export interface UpdateTaskRequest {
   priority: number
   startDate?: DateTimeString | null
   dueDate?: DateTimeString | null
+  version?: number
 }
 
 export interface TaskListAssignee {
   id: Guid
   fullName: string
   username?: string
+  isFormerMember?: boolean
+  assignedBy?: Guid
+  canRemove?: boolean
 }
 
 export interface TaskListLabel {
   id: Guid
   name: string
+  color?: string
 }
 
 export interface TaskListItem {
@@ -153,6 +179,8 @@ export interface TaskListItem {
   labels: TaskListLabel[]
   commentCount: number
   attachmentCount: number
+  isOverdue?: boolean
+  daysOverdue?: number
 }
 
 export interface AllTasksData {
@@ -191,4 +219,5 @@ export interface UpdateTaskAssigneesRequest {
 export interface MoveTaskRequest {
   columnId: Guid
   position: number
+  version?: number
 }

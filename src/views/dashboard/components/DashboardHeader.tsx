@@ -11,7 +11,7 @@ const DashboardHeader: React.FC = () => {
   return (
     <div className="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
       <div className="d-flex flex-column">
-        <h1 className="h3 fw-bold mb-1">Dashboard</h1>
+        <h1 className="h3 fw-bold mb-1">Tổng quan</h1>
         <div className="text-muted">
           Tổng quan phòng ban, nhân sự, dự án và công việc trong hệ thống
         </div>

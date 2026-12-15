@@ -7,6 +7,7 @@ import {
   CSpinner,
 } from '@coreui/react'
 import type { ActivityLogListItem } from 'src/types/activityLog'
+import { humanize } from 'src/views/activities/utils/logHelpers'
 
 interface RecentActivityListProps {
   items: ActivityLogListItem[]
@@ -120,8 +121,8 @@ const RecentActivityList: React.FC<RecentActivityListProps> = ({
                         className="small text-body-secondary mb-1"
                         style={{ overflowWrap: 'anywhere' }}
                       >
-                        {item.employeeName || 'Người dùng'}
-                        {item.employeeCode ? ` (${item.employeeCode})` : ''}
+                        Thực hiện bởi: {item.employeeName || 'Hệ thống'}
+                        {item.employeeCode ? ` (Mã NV: ${item.employeeCode})` : ''}
                       </div>
 
                       {item.description && (
@@ -137,7 +138,7 @@ const RecentActivityList: React.FC<RecentActivityListProps> = ({
                       )}
 
                       <div className="small text-body-secondary mt-2">
-                        {formatDateTime(item.createdAt)}
+                        Thời gian: {formatDateTime(item.createdAt)}
                       </div>
                     </div>
 
@@ -150,7 +151,7 @@ const RecentActivityList: React.FC<RecentActivityListProps> = ({
                         maxWidth: '40%',
                       }}
                     >
-                      {item.activityType || 'Khác'}
+                      {item.activityType ? humanize(item.activityType) : 'Hoạt động khác'}
                     </CBadge>
                   </div>
                 </li>

@@ -6,7 +6,7 @@ import { NotificationStats } from './components/NotificationStats'
 import { NotificationTabs } from './components/NotificationTabs'
 import { NotificationFilters } from './components/NotificationFilters'
 import { NotificationList } from './components/NotificationList'
-import { NotificationPagination } from './components/NotificationPagination'
+import AppPagination from 'src/components/common/AppPagination'
 import './NotificationPage.css'
 
 const NotificationPage: React.FC = () => {
@@ -110,10 +110,19 @@ const NotificationPage: React.FC = () => {
 
           {/* Pagination Controls */}
           {!loading && (
-            <NotificationPagination
+            <AppPagination
               page={page}
+              pageSize={pageSize}
+              totalCount={total}
               totalPages={totalPages}
+              unitLabel="thông báo"
+              loading={loading}
+              className="px-0 pb-0 mt-3"
               onPageChange={setPage}
+              onPageSizeChange={(newSize) => {
+                setPageSize(newSize)
+                setPage(1)
+              }}
             />
           )}
         </CCardBody>

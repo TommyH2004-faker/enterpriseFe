@@ -12,8 +12,6 @@ const Tasks = React.lazy(() => import('./views/tasks/Tasks'))
 const TaskDetailPage = React.lazy(() => import('./views/tasks/TaskDetailPage'))
 const ProjectDetail = React.lazy(() => import('./views/ProjectDetail/ProjectDetail.tsx'))
 const Files = React.lazy(() => import('./views/files/Files'))
-const Labels = React.lazy(() => import('./views/labels/Labels'))
-const Tags = React.lazy(() => import('./views/tags/Tags'))
 
 // Project Detail Tabs
 const ProjectOverview = React.lazy(() => import('./views/ProjectDetail/tabs/ProjectOverview'))
@@ -31,7 +29,6 @@ const Reports = React.lazy(() => import('./views/reports/Reports'))
 const Settings = React.lazy(() => import('./views/settings/Settings'))
 const Activities = React.lazy(() => import('./views/activities/ActivityLogsPage.tsx'))
 const AuditLog = React.lazy(() => import('./views/audit/AuditLogsPage.tsx'))
-const SearchResults = React.lazy(() => import('./views/search/SearchResults'))
 const PositionRoleUser = React.lazy(() => import('./views/PositionPage/PositonRoleUser.tsx'))
 const RoleUser = React.lazy(() => import('./views/RolePage/RolePage.tsx'))
 const UserPage = React.lazy(() => import('./views/UserDetailPage/UserPage.tsx'))
@@ -39,54 +36,51 @@ const PermissionPage = React.lazy(() => import('./views/PermissionPage/Permissio
 const SessionManagementPage = React.lazy(() => import('./views/pages/SessionManagement/SessionManagementPage.tsx'))
 const CalendarPage = React.lazy(() => import('./views/calendar/CalendarPage'))
 const RecycleBinPage = React.lazy(() => import('./views/recycleBin/RecycleBinPage'))
-export const routes = [
-  { path: '/', exact: true, name: 'Home' },
-  { path: '/dashboard', name: 'Dashboard', element: Dashboard },
 
-  { path: '/departments', name: 'Phòng ban', element: Departments },
+const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMINS', 'ADMIN', 'ADMINISTRATOR']
+const RECYCLE_BIN_PERMISSIONS = ['PROJECT.RESTORE', 'PROJECT.DELETE', 'TASK.DELETE']
+
+export const routes = [
+  { path: '/', exact: true, name: 'Trang chủ' },
+  { path: '/dashboard', name: 'Tổng quan', element: Dashboard },
+
+  { path: '/departments', name: 'Phòng ban', element: Departments, roles: ADMIN_ROLES },
   {
     path: '/employees',
     name: 'Nhân viên',
     element: Employees,
-    roles: [
-      'SUPER_ADMIN',
-      'ADMINS',
-      'ADMIN',
-      'ADMINISTRATOR',
-      'DIRECTOR',
-      'DEPARTMENT_MANAGER',
-      'TEAM_LEADER',
-      'MANAGER',
-    ],
   },
   { path: '/files', name: 'Tệp', element: Files },
-  { path: '/labels', name: 'Nhãn', element: Labels },
-  { path: '/tags', name: 'Thẻ', element: Tags },
   { path: '/activities', name: 'Hoạt động', element: Activities },
   { path: '/audit', name: 'Nhật ký kiểm toán', element: AuditLog, permission: 'AUDIT_LOG.VIEW' },
-  { path: '/search', name: 'Tìm kiếm', element: SearchResults },
   { path: '/notifications', name: 'Thông báo', element: Notifications },
   { path: '/messages', name: 'Tin nhắn', element: Messages },
   { path: '/reports', name: 'Báo cáo', element: Reports, permission: 'REPORT.VIEW' },
   { path: '/settings', name: 'Cài đặt', element: Settings },
   { path: '/calendar', name: 'Lịch công việc', element: CalendarPage },
-  { path: '/recycle-bin', name: 'Thùng rác', element: RecycleBinPage },
-  { path: '/sessions', name: 'Quản lý phiên', element: SessionManagementPage, roles: ['SUPER_ADMIN', 'ADMINS'] },
+  {
+    path: '/recycle-bin',
+    name: 'Thùng rác',
+    element: RecycleBinPage,
+    permissions: RECYCLE_BIN_PERMISSIONS,
+  },
+  { path: '/sessions', name: 'Quản lý phiên', element: SessionManagementPage, roles: ADMIN_ROLES },
   {
     path: '/positionuser',
     name: 'Chức vụ',
     element: PositionRoleUser,
+    roles: ADMIN_ROLES,
     permission: 'POSITION.VIEW',
   },
   {
     path: '/roles',
-    name: 'Vai trò',
+    name: 'Vai trò hệ thống',
     element: RoleUser,
     permission: 'ROLE.VIEW',
   },
   {
     path: '/permissions',
-    name: 'Quyền',
+    name: 'Danh mục quyền',
     element: PermissionPage,
     permission: 'PERMISSION.VIEW',
   },
@@ -139,8 +133,13 @@ export const routes = [
       
       {
         path: 'files',
-        name: 'Tệp',
+        name: 'Tài liệu',
         element: ProjectFiles,
+      },
+      {
+        path: 'settings',
+        name: 'Cài đặt',
+        element: ProjectSettings,
       },
     ],
   },

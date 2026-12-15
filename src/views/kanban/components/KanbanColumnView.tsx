@@ -13,6 +13,12 @@ interface KanbanColumnViewProps {
   members?: Array<{ id: string; name: string; email?: string; [key: string]: any }>
   isProjectExpired?: boolean
   isProjectReadOnly?: boolean
+  isProjectPlanning?: boolean
+  isProjectManagerOrAdmin?: boolean
+  isCurrentUserViewerOnly?: boolean
+  currentUserMatchIds?: string[]
+  allColumns?: Array<{ id: string; name: string }>
+  onQuickMove?: (task: KanbanTask, targetColumnId: string) => void
   onTaskClick: (task: KanbanTask) => void
   onAddTask: (columnId: string) => void
 }
@@ -30,21 +36,80 @@ export const KanbanColumnView: React.FC<KanbanColumnViewProps> = ({
   members = [],
   isProjectExpired = false,
   isProjectReadOnly = false,
+  isProjectPlanning = false,
+  isProjectManagerOrAdmin = false,
+  isCurrentUserViewerOnly = false,
+  currentUserMatchIds = [],
+  allColumns = [],
+  onQuickMove,
   onTaskClick,
   onAddTask,
 }) => {
   const dotColor = column.color || columnDotColors[column.id] || '#4f46e5'
   const colType = String((column as any).columnType ?? '').toLowerCase()
-  const isDoneColumn = colType === 'done' || column.name.toLowerCase().includes('hoàn thành') || column.name.toLowerCase() === 'done'
+  const colNameLower = column.name.toLowerCase()
+  const isReviewColumn =
+    colType === 'review' ||
+    colType === '3' ||
+    colNameLower.includes('review') ||
+    colNameLower.includes('duyệt')
+  const isDoneColumn =
+    colType === 'done' ||
+    colType === '4' ||
+    colNameLower.includes('hoàn thành') ||
+    colNameLower === 'done'
+  const isInProgressColumn =
+    colType === 'inprogress' ||
+    colType === '2' ||
+    colNameLower.includes('đang') ||
+    colNameLower.includes('progress')
+  const isTodoColumn = !isReviewColumn && !isDoneColumn && !isInProgressColumn
+  const isDragLocked =
+    isProjectReadOnly ||
+    isCurrentUserViewerOnly ||
+    (!isProjectManagerOrAdmin && (isReviewColumn || isDoneColumn))
   const wipLimit = Number((column as any).wipLimit ?? 0)
   const isWipFull = wipLimit > 0 && tasks.length >= wipLimit
-  const disableAdd = isProjectReadOnly || isDoneColumn || isWipFull
+  const disableAdd =
+    isProjectReadOnly ||
+    isCurrentUserViewerOnly ||
+    isDoneColumn ||
+    (isProjectPlanning && !isTodoColumn) ||
+    isWipFull
+
+  const normalizedMyIds = new Set(currentUserMatchIds.map((id) => String(id).toLowerCase()))
+
+  const canMoveTaskCard = (task: KanbanTask): boolean => {
+    if (isDragLocked) return false
+    if (isProjectManagerOrAdmin) return true
+
+    const rawAssignees: string[] = []
+    if (Array.isArray(task.assignees)) {
+      for (const a of task.assignees as any[]) {
+        const aid = a?.id || a?.userId || a?.employeeId
+        if (aid) rawAssignees.push(String(aid).toLowerCase())
+      }
+    }
+    if (Array.isArray((task as any).assigneeIds)) {
+      for (const aid of (task as any).assigneeIds) {
+        if (aid) rawAssignees.push(String(aid).toLowerCase())
+      }
+    }
+
+    const hasAssignees = rawAssignees.length > 0
+    const isAssignee = rawAssignees.some((aid) => normalizedMyIds.has(aid))
+    if (isAssignee) return true
+
+    const reporterId = String((task as any).reporterId ?? '').toLowerCase()
+    const isReporter = Boolean(reporterId && normalizedMyIds.has(reporterId))
+    return isReporter && !hasAssignees
+  }
 
   return (
     <div
       className="rounded-3 p-2 bg-light d-flex flex-column"
       style={{
-        width: 300,
+        width: 'clamp(268px, 82vw, 305px)',
         flexShrink: 0,
         backgroundColor: '#f1f3f5',
         border: '1px solid #e9ecef',
@@ -68,7 +133,7 @@ export const KanbanColumnView: React.FC<KanbanColumnViewProps> = ({
         </CBadge>
       </div>
 
-      {/* Droppable Task Container */}
+      {/* Droppable Task Container: không khóa câm isDropDisabled ngoài trạng thái chỉ đọc để onDragEnd hiện toast hướng dẫn rõ */}
       <Droppable droppableId={column.id} isDropDisabled={isProjectReadOnly}>
         {(provided, snapshot) => (
           <div
@@ -82,15 +147,24 @@ export const KanbanColumnView: React.FC<KanbanColumnViewProps> = ({
               transition: 'background-color 0.15s ease',
             }}
           >
-            {tasks.map((task, index) => (
-              <KanbanTaskCard
-                key={task.id}
-                task={task}
-                index={index}
-                members={members}
-                onClick={onTaskClick}
-              />
-            ))}
+            {tasks.map((task, index) => {
+              const canMoveThisTask = canMoveTaskCard(task)
+              return (
+                <KanbanTaskCard
+                  key={task.id}
+                  task={task}
+                  index={index}
+                  members={members}
+                  isDragDisabled={!canMoveThisTask}
+                  isReviewColumn={isReviewColumn}
+                  isDoneColumn={isDoneColumn}
+                  allColumns={allColumns}
+                  currentColumnId={column.id}
+                  onQuickMove={canMoveThisTask ? onQuickMove : undefined}
+                  onClick={onTaskClick}
+                />
+              )
+            })}
             {provided.placeholder}
 
             {/* Quick Add Task Button under the column */}

@@ -19,7 +19,7 @@ const DocsExample = (props) => {
           </CNavLink>
         </CNavItem>
         <CNavItem>
-          <CNavLink href={_href} target="_blank">
+          <CNavLink href={_href} target="_blank" rel="noopener noreferrer">
             <CIcon icon={cilCode} className="me-2" />
             Code
           </CNavLink>

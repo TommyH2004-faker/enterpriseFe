@@ -6,6 +6,8 @@ import {
   EmployeeFilters,
   EmployeeApiResponse,
   EmployeeResponse,
+  PagedEmployeeFilters,
+  PagedListResponse,
   PendingAccountResponse,
   PositionResponse,
   UpdateEmployeeRequest,
@@ -21,6 +23,51 @@ class EmployeeService {
       EmployeeApiResponse<EmployeeResponse[]>
     >('/api/v1/employees', {
       params: filters,
+      ...(options?.skipAuthRedirect403 ? { skipAuthRedirect403: true } : {}),
+    } as any)
+    return response.data.data
+  }
+
+  async getPagedEmployees(
+    filters?: PagedEmployeeFilters,
+    options?: { skipAuthRedirect403?: boolean },
+  ): Promise<PagedListResponse<EmployeeResponse>> {
+    const response = await axiosClient.get<
+      EmployeeApiResponse<PagedListResponse<EmployeeResponse>>
+    >('/api/v1/employees/paged', {
+      params: {
+        pageNumber: filters?.pageNumber ?? 1,
+        pageSize: filters?.pageSize ?? 10,
+        search: filters?.search || undefined,
+        departmentId: filters?.departmentId || undefined,
+        positionId: filters?.positionId || undefined,
+        includeInactive: filters?.includeInactive ?? false,
+      },
+      ...(options?.skipAuthRedirect403 ? { skipAuthRedirect403: true } : {}),
+    } as any)
+    return response.data.data
+  }
+
+  async getPagedPositions(
+    params?: {
+      pageNumber?: number
+      pageSize?: number
+      search?: string
+      isActive?: boolean
+      includeInactive?: boolean
+    },
+    options?: { skipAuthRedirect403?: boolean },
+  ): Promise<PagedListResponse<PositionResponse>> {
+    const response = await axiosClient.get<
+      EmployeeApiResponse<PagedListResponse<PositionResponse>>
+    >('/api/v1/positions/paged', {
+      params: {
+        pageNumber: params?.pageNumber ?? 1,
+        pageSize: params?.pageSize ?? 10,
+        search: params?.search || undefined,
+        isActive: params?.isActive,
+        includeInactive: params?.includeInactive ?? true,
+      },
       ...(options?.skipAuthRedirect403 ? { skipAuthRedirect403: true } : {}),
     } as any)
     return response.data.data

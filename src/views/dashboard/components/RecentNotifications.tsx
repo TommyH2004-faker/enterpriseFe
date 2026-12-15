@@ -40,6 +40,34 @@ const formatDateTime = (value: string) => {
   }).format(date)
 }
 
+const getStatusLabel = (status: string): string => {
+  switch (status?.toLowerCase()) {
+    case 'published':
+      return 'Đã phát hành'
+    case 'draft':
+      return 'Bản nháp'
+    case 'cancelled':
+      return 'Đã hủy'
+    default:
+      return status || 'Không rõ trạng thái'
+  }
+}
+
+const getPriorityLabel = (priority: string): string => {
+  switch (priority?.toLowerCase()) {
+    case 'critical':
+      return 'Khẩn cấp'
+    case 'high':
+      return 'Cao'
+    case 'normal':
+      return 'Bình thường'
+    case 'low':
+      return 'Thấp'
+    default:
+      return priority || 'Không rõ ưu tiên'
+  }
+}
+
 const getStatusColor = (status: string): string => {
   switch (status?.toLowerCase()) {
     case 'published':
@@ -195,14 +223,14 @@ const RecentNotifications: React.FC<RecentNotificationsProps> = ({
                                   color={getStatusColor(item.status)}
                                   style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
                                 >
-                                  {item.status || 'Không rõ trạng thái'}
+                                  Trạng thái: {getStatusLabel(item.status)}
                                 </CBadge>
 
                                 <CBadge
                                   color={getPriorityColor(item.priority)}
                                   style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
                                 >
-                                  {item.priority || 'Không rõ ưu tiên'}
+                                  Mức độ: {getPriorityLabel(item.priority)}
                                 </CBadge>
                               </div>
                             </div>
@@ -230,7 +258,7 @@ const RecentNotifications: React.FC<RecentNotificationsProps> = ({
 
                             <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap mt-2">
                               <span className="small text-body-secondary">
-                                {formatDateTime(item.createdAt)}
+                                Gửi lúc: {formatDateTime(item.createdAt)}
                               </span>
 
                               <span

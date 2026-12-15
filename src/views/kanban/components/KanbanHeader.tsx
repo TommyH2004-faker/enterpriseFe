@@ -1,6 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import {
+  CBadge,
   CButton,
   CCard,
   CCardBody,
@@ -9,7 +10,16 @@ import {
   CSpinner,
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
-import { cilArrowLeft, cilCloudUpload, cilPlus, cilSearch } from '@coreui/icons'
+import {
+  cilArrowLeft,
+  cilBell,
+  cilCheckCircle,
+  cilCloudUpload,
+  cilMediaPlay,
+  cilPlus,
+  cilSearch,
+} from '@coreui/icons'
+import { Sparkles, Wand2 } from 'lucide-react'
 import { ProjectDetail } from 'src/types/ProjectType/project'
 import { KanbanBoardSummary } from 'src/types/KanbanType/kanban'
 import { ProjectViewerDto } from 'src/hooks/useNotificationConnection'
@@ -21,16 +31,27 @@ interface KanbanHeaderProps {
   boardLoading: boolean
   search: string
   priority: string
+  onlyMyTasks?: boolean
   isProjectExpired?: boolean
   isProjectReadOnly?: boolean
+  isProjectPlanning?: boolean
+  canCreateBoard?: boolean
+  canActivateProject?: boolean
+  activatingProject?: boolean
+  hasActivationRequest?: boolean
+  requestingActivation?: boolean
   viewers?: ProjectViewerDto[]
   onSelectBoard: (boardId: string) => void
   onOpenCreateBoard: () => void
   onOpenCreateTask: () => void
+  onOpenAICreateTask?: () => void
   onOpenImportTask?: () => void
   onOpenRiskForecast?: () => void
+  onQuickActivateProject?: () => void
+  onRequestActivation?: () => void
   onSearchChange: (value: string) => void
   onPriorityChange: (value: string) => void
+  onToggleOnlyMyTasks?: () => void
 }
 
 const getInitials = (fullName: string) => {
@@ -47,16 +68,27 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
   boardLoading,
   search,
   priority,
+  onlyMyTasks = false,
   isProjectExpired = false,
   isProjectReadOnly = false,
+  isProjectPlanning = false,
+  canCreateBoard = true,
+  canActivateProject = false,
+  activatingProject = false,
+  hasActivationRequest = false,
+  requestingActivation = false,
   viewers = [],
   onSelectBoard,
   onOpenCreateBoard,
   onOpenCreateTask,
+  onOpenAICreateTask,
   onOpenImportTask,
   onOpenRiskForecast,
+  onQuickActivateProject,
+  onRequestActivation,
   onSearchChange,
   onPriorityChange,
+  onToggleOnlyMyTasks,
 }) => {
   if (!project) return null
 
@@ -103,7 +135,7 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
           </p>
         </div>
 
-        <div className="d-flex align-items-center gap-3 flex-wrap">
+        <div className="d-flex align-items-center gap-2 flex-wrap">
           {viewers.length > 0 && (
             <div
               className="d-flex align-items-center gap-2 bg-white border rounded-pill px-3 py-1 shadow-sm"
@@ -152,14 +184,56 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
             </div>
           )}
 
+          {/* Hỗ trợ kích hoạt nhanh cho các dự án cũ còn ở trạng thái Planning (dự án mới mặc định Đang hoạt động ngay) */}
+          {isProjectPlanning && canActivateProject && (
+            <CButton
+              color="success"
+              className="text-white d-flex align-items-center gap-1 shadow-sm px-3 py-2 fw-semibold"
+              disabled={activatingProject}
+              onClick={onQuickActivateProject}
+              title="Bắt đầu thực hiện dự án ngay"
+            >
+              {activatingProject ? (
+                <>
+                  <CSpinner size="sm" />
+                  <span>Đang bắt đầu...</span>
+                </>
+              ) : (
+                <>
+                  <CIcon icon={cilMediaPlay} />
+                  <span>Bắt đầu dự án</span>
+                </>
+              )}
+            </CButton>
+          )}
+
           {onOpenRiskForecast && (
             <CButton
               color="warning"
               variant="outline"
-              className="d-flex align-items-center shadow-sm px-3 py-2 fw-semibold text-dark"
+              className="d-flex align-items-center gap-2 shadow-sm px-3 py-2 fw-semibold text-dark"
               onClick={onOpenRiskForecast}
             >
-              <span className="me-2">✨</span> Dự báo rủi ro AI
+              <Sparkles size={16} className="text-warning" />
+              <span>Dự báo rủi ro AI</span>
+            </CButton>
+          )}
+
+          {onOpenAICreateTask && (
+            <CButton
+              color="primary"
+              variant="outline"
+              className="d-flex align-items-center gap-2 shadow-sm px-3 py-2 fw-semibold"
+              disabled={isProjectReadOnly}
+              title={
+                isProjectReadOnly
+                  ? 'Dự án đang ở chế độ chỉ đọc — Khóa tạo công việc'
+                  : 'Mô tả bằng chat để AI gợi ý và tạo nhanh công việc'
+              }
+              onClick={!isProjectReadOnly ? onOpenAICreateTask : undefined}
+            >
+              <Wand2 size={16} />
+              <span>AI Tạo việc nhanh</span>
             </CButton>
           )}
 
@@ -221,23 +295,24 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
               </div>
             )}
 
-            <CButton
-              color="light"
-              variant="outline"
-              className="border text-secondary small d-flex align-items-center"
-              disabled={isProjectReadOnly}
-              onClick={!isProjectReadOnly ? onOpenCreateBoard : undefined}
-            >
-              <CIcon icon={cilPlus} className="me-1" /> Tạo board mới
-            </CButton>
+            {canCreateBoard && (
+              <CButton
+                color="light"
+                variant="outline"
+                className="border text-secondary small d-flex align-items-center"
+                disabled={isProjectReadOnly}
+                onClick={!isProjectReadOnly ? onOpenCreateBoard : undefined}
+              >
+                <CIcon icon={cilPlus} className="me-1" /> Tạo bảng mới
+              </CButton>
+            )}
           </div>
 
           <div
-            className="d-flex align-items-center gap-2 flex-grow-1 justify-content-end"
-            style={{ maxWidth: 500 }}
+            className="d-flex align-items-center gap-2 flex-wrap flex-grow-1 justify-content-md-end"
+            style={{ maxWidth: 'min(520px, 100%)' }}
           >
-            {/* Search Input */}
-            <div className="input-group" style={{ maxWidth: 280 }}>
+            <div className="input-group flex-grow-1" style={{ minWidth: 'min(100%, 200px)', maxWidth: 280 }}>
               <span className="input-group-text bg-light border-end-0">
                 <CIcon icon={cilSearch} className="text-muted" />
               </span>
@@ -249,7 +324,6 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
               />
             </div>
 
-            {/* Priority Select */}
             <CFormSelect
               className="bg-light"
               style={{ maxWidth: 180 }}
@@ -257,10 +331,23 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
               onChange={(event) => onPriorityChange(event.target.value)}
             >
               <option value="">Mọi độ ưu tiên</option>
-              <option value="3">Cao (High)</option>
-              <option value="2">Trung bình (Medium)</option>
-              <option value="1">Thấp (Low)</option>
+              <option value="3">Cao</option>
+              <option value="2">Trung bình</option>
+              <option value="1">Thấp</option>
             </CFormSelect>
+
+            {onToggleOnlyMyTasks && (
+              <CButton
+                type="button"
+                size="sm"
+                color={onlyMyTasks ? 'primary' : 'light'}
+                variant={onlyMyTasks ? undefined : 'outline'}
+                className={`border text-nowrap ${onlyMyTasks ? 'fw-semibold text-white' : 'text-dark bg-light'}`}
+                onClick={onToggleOnlyMyTasks}
+              >
+                Việc của tôi
+              </CButton>
+            )}
 
             {boardLoading && <CSpinner size="sm" color="primary" className="ms-2" />}
           </div>

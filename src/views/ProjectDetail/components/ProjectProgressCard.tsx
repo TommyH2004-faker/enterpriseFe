@@ -28,6 +28,7 @@ const ProjectProgressCard: React.FC<ProjectProgressCardProps> = ({ progress, loa
   const totalTasks = progress?.totalTasks ?? progress?.totalTaskCount ?? 0
   const completedTasks = progress?.completedTasks ?? progress?.completedTaskCount ?? 0
   const inProgressTasks = progress?.inProgressTasks ?? 0
+  const reviewTasks = progress?.reviewTasks ?? 0
   const todoTasks = progress?.todoTasks ?? 0
   const overdueTasks = progress?.overdueTaskCount ?? 0
 
@@ -47,28 +48,35 @@ const ProjectProgressCard: React.FC<ProjectProgressCardProps> = ({ progress, loa
         </CProgress>
 
         <CRow className="g-3">
-          <CCol xs={6} md={3}>
+          <CCol xs={6} md>
             <div className="bg-light bg-opacity-50 border border-light rounded-3 p-3 h-100">
-              <div className="text-body-secondary small mb-1 fw-medium text-uppercase" style={{ fontSize: '11px' }}>Tổng Task</div>
+              <div className="text-body-secondary small mb-1 fw-medium text-uppercase" style={{ fontSize: '11px' }}>Tổng công việc</div>
               <div className="fs-4 fw-bold text-dark">{totalTasks}</div>
             </div>
           </CCol>
 
-          <CCol xs={6} md={3}>
-            <div className="bg-success bg-opacity-10 border border-success border-opacity-25 rounded-3 p-3 h-100">
-              <div className="text-success small mb-1 fw-medium text-uppercase" style={{ fontSize: '11px' }}>Hoàn thành</div>
-              <div className="fs-4 fw-bold text-success">{completedTasks}</div>
-            </div>
-          </CCol>
-
-          <CCol xs={6} md={3}>
+          <CCol xs={6} md>
             <div className="bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded-3 p-3 h-100">
               <div className="text-primary small mb-1 fw-medium text-uppercase" style={{ fontSize: '11px' }}>Đang thực hiện</div>
               <div className="fs-4 fw-bold text-primary">{inProgressTasks}</div>
             </div>
           </CCol>
 
-          <CCol xs={6} md={3}>
+          <CCol xs={6} md>
+            <div className="bg-warning bg-opacity-10 border border-warning border-opacity-25 rounded-3 p-3 h-100">
+              <div className="text-warning-emphasis small mb-1 fw-medium text-uppercase" style={{ fontSize: '11px' }}>Chờ duyệt</div>
+              <div className="fs-4 fw-bold text-warning-emphasis">{reviewTasks}</div>
+            </div>
+          </CCol>
+
+          <CCol xs={6} md>
+            <div className="bg-success bg-opacity-10 border border-success border-opacity-25 rounded-3 p-3 h-100">
+              <div className="text-success small mb-1 fw-medium text-uppercase" style={{ fontSize: '11px' }}>Hoàn thành</div>
+              <div className="fs-4 fw-bold text-success">{completedTasks}</div>
+            </div>
+          </CCol>
+
+          <CCol xs={6} md>
             <div className="bg-danger bg-opacity-10 border border-danger border-opacity-25 rounded-3 p-3 h-100">
               <div className="text-danger small mb-1 fw-medium text-uppercase" style={{ fontSize: '11px' }}>Quá hạn</div>
               <div className="fs-4 fw-bold text-danger">{overdueTasks}</div>
@@ -78,7 +86,7 @@ const ProjectProgressCard: React.FC<ProjectProgressCardProps> = ({ progress, loa
 
         {todoTasks > 0 && (
           <div className="mt-3 text-body-secondary small text-end fst-italic">
-            * Còn {todoTasks} task đang chờ xử lý (Todo)
+            * Còn {todoTasks} công việc đang ở cột Cần làm
           </div>
         )}
       </CCardBody>

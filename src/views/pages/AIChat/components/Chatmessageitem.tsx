@@ -1,6 +1,5 @@
-
-import CIcon from '@coreui/icons-react'
-import { cilReload, cilSpeech, cilUser } from '@coreui/icons'
+import { useState } from 'react'
+import { AlertTriangle, Bot, Check, Copy, Database, Lock, RotateCcw, User } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -19,17 +18,56 @@ export default function ChatMessageItem({
   onRetry,
   onNavigateSource,
 }: Props) {
+  const [copied, setCopied] = useState(false)
   const isUser = message.role === 'user'
   const failed = message.status === 'failed'
+  const answerType = (message.answerType || '').toLowerCase()
+  const isRestricted = answerType === 'restricted'
+  const isOutOfScope = answerType === 'out_of_scope'
+  const isDataBacked = answerType === 'sql' || answerType === 'hybrid' || answerType === 'vector'
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } catch {
+      /* ignore */
+    }
+  }
 
   return (
     <div className={`aicw-msg aicw-msg--${message.role}`}>
       <div className="aicw-msg__avatar" aria-hidden="true">
-        <CIcon icon={isUser ? cilUser : cilSpeech} size="sm" />
+        {isUser ? <User size={14} /> : <Bot size={15} />}
       </div>
 
       <div className="aicw-msg__body">
-        <div className={`aicw-msg__bubble${failed ? ' is-failed' : ''}`}>
+        {!isUser && (isRestricted || isOutOfScope || isDataBacked) && (
+          <div className="mb-1">
+            {isRestricted && (
+              <span className="aicw-msg__badge aicw-msg__badge--warning">
+                <Lock size={11} /> Giới hạn theo phân quyền vai trò
+              </span>
+            )}
+            {isOutOfScope && (
+              <span className="aicw-msg__badge aicw-msg__badge--muted">
+                <AlertTriangle size={11} /> Ngoài phạm vi nghiệp vụ
+              </span>
+            )}
+            {isDataBacked && (
+              <span className="aicw-msg__badge aicw-msg__badge--data">
+                <Database size={11} /> Dữ liệu theo quyền tài khoản
+              </span>
+            )}
+          </div>
+        )}
+
+        <div
+          className={`aicw-msg__bubble${failed ? ' is-failed' : ''}${
+            isRestricted ? ' is-restricted' : ''
+          }`}
+        >
           {isUser ? (
             <p className="aicw-msg__text">{message.content}</p>
           ) : (
@@ -74,10 +112,10 @@ export default function ChatMessageItem({
               {onRetry && (
                 <button
                   type="button"
-                  className="aicw-msg__retry"
+                  className="aicw-msg__retry d-inline-flex align-items-center gap-1"
                   onClick={() => onRetry(message.id)}
                 >
-                  <CIcon icon={cilReload} size="sm" />
+                  <RotateCcw size={12} />
                   Gửi lại
                 </button>
               )}
@@ -85,7 +123,20 @@ export default function ChatMessageItem({
           )}
 
           {!failed && message.status !== 'sending' && (
-            <span>{formatMessageTime(message.createdAt)}</span>
+            <>
+              <span>{formatMessageTime(message.createdAt)}</span>
+              {!isUser && message.content && (
+                <button
+                  type="button"
+                  className="aicw-msg__copy"
+                  onClick={() => void handleCopy()}
+                  title="Sao chép câu trả lời"
+                >
+                  {copied ? <Check size={12} /> : <Copy size={12} />}
+                  <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>

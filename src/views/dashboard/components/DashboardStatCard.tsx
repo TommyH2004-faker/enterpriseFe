@@ -7,12 +7,30 @@ export type DashboardColor = 'primary' | 'info' | 'success' | 'warning' | 'dange
 export interface DashboardStatCardProps {
   title: string
   value: number
+  subtitle?: string
   icon: string | string[]
   color: DashboardColor
+  onClick?: () => void
 }
 
-const DashboardStatCard: React.FC<DashboardStatCardProps> = ({ title, value, icon, color }) => (
-  <CCard className="h-100 shadow-sm border-0">
+const DashboardStatCard: React.FC<DashboardStatCardProps> = ({ title, value, subtitle, icon, color, onClick }) => (
+  <CCard
+    className={`h-100 shadow-sm border-0 ${onClick ? 'cursor-pointer' : ''}`}
+    style={onClick ? { cursor: 'pointer' } : undefined}
+    onClick={onClick}
+    role={onClick ? 'button' : undefined}
+    tabIndex={onClick ? 0 : undefined}
+    onKeyDown={
+      onClick
+        ? (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              onClick()
+            }
+          }
+        : undefined
+    }
+  >
     <CCardBody className="p-4">
       <div className="mb-3">
         <div
@@ -31,6 +49,11 @@ const DashboardStatCard: React.FC<DashboardStatCardProps> = ({ title, value, ico
       >
         {title}
       </div>
+      {subtitle && (
+        <div className="text-body-secondary small mt-1">
+          {subtitle}
+        </div>
+      )}
     </CCardBody>
   </CCard>
 )

@@ -11,15 +11,16 @@ const ProjectDangerZone: React.FC<Props> = ({ onDelete }) => {
   return (
     <CCard className="border-danger">
       <CCardHeader className="bg-danger bg-opacity-10 text-danger fw-semibold">
-        Khu vực nguy hiểm (Danger Zone)
+        Vùng nguy hiểm
       </CCardHeader>
 
       <CCardBody>
-        <div className="d-flex justify-content-between align-items-center">
+        <div className="d-flex justify-content-between align-items-center gap-3 flex-wrap">
           <div>
             <div className="fw-semibold text-danger">Xóa dự án này</div>
             <div className="small text-body-secondary">
-              Sau khi xóa, tất cả dữ liệu liên quan sẽ bị xóa vĩnh viễn và không thể khôi phục.
+              Dự án sẽ được chuyển vào Thùng rác (chỉ áp dụng khi dự án ở trạng thái Đang lên kế
+              hoạch hoặc Đã hủy) và có thể được Quản trị viên khôi phục sau đó.
             </div>
           </div>
 

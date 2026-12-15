@@ -75,7 +75,7 @@ const SessionTable = ({
                 className="text-center text-body-secondary py-5"
               >
                 <CSpinner size="sm" className="me-2" />
-                Đang tải danh sách session...
+                Đang tải danh sách phiên đăng nhập...
               </CTableDataCell>
             </CTableRow>
           ) : sessions.length === 0 ? (
@@ -86,14 +86,14 @@ const SessionTable = ({
               >
                 <div className="fw-semibold mb-1">
                   {isFiltered
-                    ? 'Không có session nào khớp bộ lọc'
-                    : 'Chưa có session nào'}
+                    ? 'Không có phiên đăng nhập nào khớp bộ lọc'
+                    : 'Chưa có phiên đăng nhập nào'}
                 </div>
 
                 <div className="text-body-secondary small">
                   {isFiltered
-                    ? 'Thử username khác hoặc xóa bộ lọc.'
-                    : 'Session sẽ xuất hiện khi có người đăng nhập.'}
+                    ? 'Thử tên đăng nhập khác hoặc xóa bộ lọc.'
+                    : 'Phiên đăng nhập sẽ xuất hiện khi có người đăng nhập vào hệ thống.'}
                 </div>
               </CTableDataCell>
             </CTableRow>
@@ -135,7 +135,7 @@ const SessionTable = ({
                           className="text-body-secondary"
                           title={session.id}
                         >
-                          #{String(session.id).slice(0, 8)}
+                          Mã phiên: #{String(session.id).slice(0, 8).toUpperCase()}
                         </small>
                       </div>
                     </div>
@@ -148,7 +148,7 @@ const SessionTable = ({
                     </div>
 
                     <small className="text-body-secondary">
-                      {session.ipAddress || '—'}
+                      Địa chỉ IP: {session.ipAddress || 'Không ghi nhận'}
                     </small>
                   </CTableDataCell>
 
@@ -159,7 +159,7 @@ const SessionTable = ({
                     </div>
 
                     <small className="text-body-secondary">
-                      Tạo {formatDate(session.createdAt)}
+                      Đăng nhập lúc: {formatDate(session.createdAt)}
                     </small>
                   </CTableDataCell>
 

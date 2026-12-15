@@ -16,12 +16,14 @@ export const useProjectDetail = (projectId: string) => {
   const [error, setError] = useState<string | null>(null)
   const [errorInfo, setErrorInfo] = useState<ErrorContextPayload | null>(null)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     if (!projectId) return
     try {
-      setLoading(true)
-      setError(null)
-      setErrorInfo(null)
+      if (!silent) {
+        setLoading(true)
+        setError(null)
+        setErrorInfo(null)
+      }
 
       // Fetch project detail. Progress and statistics fall back gracefully to null if API fails
       const [projectData, progressData, statisticsData] = await Promise.all([
@@ -34,16 +36,23 @@ export const useProjectDetail = (projectId: string) => {
       setProgress(progressData)
       setStatistics(statisticsData)
     } catch (err: any) {
-      const info = extractApiErrorInfo(err)
-      setErrorInfo(info)
-      setError(info.message)
+      if (!silent) {
+        const info = extractApiErrorInfo(err)
+        setErrorInfo(info)
+        setError(info.message)
+      }
     } finally {
-      setLoading(false)
+      if (!silent) {
+        setLoading(false)
+      }
     }
   }, [projectId])
 
+  const refetch = useCallback(() => load(false), [load])
+  const silentRefetch = useCallback(() => load(true), [load])
+
   useEffect(() => {
-    load()
+    void load(false)
   }, [load])
 
   return {
@@ -53,6 +62,7 @@ export const useProjectDetail = (projectId: string) => {
     loading,
     error,
     errorInfo,
-    refetch: load,
+    refetch,
+    silentRefetch,
   }
 }

@@ -1,313 +1,272 @@
-import React, { useEffect, useState } from 'react'
-import {
-  CBadge,
-  CButton,
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CFormCheck,
-  CFormSelect,
-  CRow,
-  CSpinner,
-} from '@coreui/react'
-import CIcon from '@coreui/icons-react'
-import { cilArrowLeft, cilArrowRight, cilCalendar, cilFilter, cilWarning } from '@coreui/icons'
-import {
-  addMonths,
-  subMonths,
-  startOfMonth,
-  endOfMonth,
-  startOfWeek,
-  endOfWeek,
-  eachDayOfInterval,
-  isSameMonth,
-  isSameDay,
-  format,
-} from 'date-fns'
-import { vi } from 'date-fns/locale'
-import { calendarService } from 'src/services/calendarService'
-import { projectService, type ProjectMemberResponse } from 'src/services/projectService'
-import taskService from 'src/services/taskService'
+import React, { useRef, useState } from 'react'
+import { CAlert, CButton, CCard, CCardBody, CSpinner } from '@coreui/react'
+import { AlertTriangle, RotateCw } from 'lucide-react'
 import { CalendarTaskDto } from 'src/types/calendar'
-import { ProjectSummary } from 'src/types/ProjectType/project'
-import type { TaskAssigneeOption } from 'src/views/TaskDetail/components/TaskAssigneesSection'
 import { TaskDetailModal } from 'src/views/TaskDetail/components/TaskDetailModal'
+import { DayTaskEntry, QuickSummaryBucket } from './calendarHelpers'
+import { CalendarAgendaView } from './components/CalendarAgendaView'
+import { CalendarAiSummaryModal } from './components/CalendarAiSummaryModal'
+import { CalendarGridView } from './components/CalendarGridView'
+import { CalendarRemindTaskModal } from './components/CalendarRemindTaskModal'
+import { CalendarSidePanel } from './components/CalendarSidePanel'
+import { CalendarSummaryBar } from './components/CalendarSummaryBar'
+import { CalendarToolbar } from './components/CalendarToolbar'
+import { CalendarWorkloadView } from './components/CalendarWorkloadView'
+import { DayTasksModal } from './components/DayTasksModal'
+import { QuickCreateCalendarTaskModal } from './components/QuickCreateCalendarTaskModal'
+import { TaskPeekModal } from './components/TaskPeekModal'
+import { useCalendarController } from './hooks/useCalendarController'
 
 export const CalendarPage: React.FC = () => {
-  const [currentDate, setCurrentDate] = useState(new Date())
-  const [tasks, setTasks] = useState<CalendarTaskDto[]>([])
-  const [loading, setLoading] = useState(false)
-  const [projects, setProjects] = useState<ProjectSummary[]>([])
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
-  const [onlyMine, setOnlyMine] = useState(false)
+  const ctrl = useCalendarController()
 
-  // TaskDetailModal state (S15b: nạp đầy đủ columns và members của dự án chứa task)
-  const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
-  const [activeProjectId, setActiveProjectId] = useState<string>('')
-  const [activeColumns, setActiveColumns] = useState<Array<{ id: string; name: string }>>([])
-  const [activeMembers, setActiveMembers] = useState<TaskAssigneeOption[]>([])
+  const [peekTask, setPeekTask] = useState<CalendarTaskDto | null>(null)
+  const [remindTask, setRemindTask] = useState<CalendarTaskDto | null>(null)
+  const [overflowDay, setOverflowDay] = useState<{ day: Date; entries: DayTaskEntry[] } | null>(
+    null,
+  )
+  const [quickCreateDate, setQuickCreateDate] = useState<Date | null>(null)
+  const [sideDrawerOpen, setSideDrawerOpen] = useState(false)
+  const [sideDrawerFocusTab, setSideDrawerFocusTab] = useState<'overdue' | 'unscheduled'>('overdue')
+  // Ghi nhớ để tự quay lại bảng phân tích AI sau khi người dùng xem xong chi tiết công việc bấm từ AI
+  const returnToAiSummaryRef = useRef(false)
+  const transitioningToFullDetailRef = useRef(false)
 
-  const handleOpenTask = async (task: CalendarTaskDto) => {
-    setActiveTaskId(task.id)
-    setActiveProjectId(task.projectId)
-    setActiveColumns([])
-    setActiveMembers([])
-
-    try {
-      const [detail, membersRaw, boards] = await Promise.all([
-        taskService.getTaskDetail(task.id).catch(() => null),
-        projectService.getProjectMembers(task.projectId).catch(() => [] as ProjectMemberResponse[]),
-        projectService.getBoards(task.projectId).catch(() => []),
-      ])
-
-      const mappedMembers: TaskAssigneeOption[] = (membersRaw ?? [])
-        .map((m: ProjectMemberResponse) => ({
-          id: m.id || (m as any).employeeId || '',
-          name: m.name || (m as any).fullName || 'Thành viên',
-          email: m.email || '',
-        }))
-        .filter((m) => Boolean(m.id))
-      setActiveMembers(mappedMembers)
-
-      const boardId = detail?.boardId || boards?.[0]?.id
-      if (boardId) {
-        const boardDetail = await projectService.getBoard(task.projectId, boardId).catch(() => null)
-        const cols = (boardDetail?.columns ?? []).map((c: any) => ({
-          id: c.id,
-          name: c.name,
-        }))
-        setActiveColumns(cols)
-      }
-    } catch {
-      // Giữ modal mở ngay cả khi không nạp được metadata phụ
+  const handleSelectSummaryBucket = (bucket: QuickSummaryBucket) => {
+    if (bucket === 'unscheduled') {
+      setSideDrawerFocusTab('unscheduled')
+      setSideDrawerOpen(true)
+      ctrl.handleSelectBucket(null)
+      return
     }
+    ctrl.handleSelectBucket(bucket)
   }
 
-  // Load project list for dropdown filter
-  useEffect(() => {
-    const fetchProjects = async () => {
-      try {
-        const res = await projectService.getProjects()
-        setProjects(res.items || [])
-      } catch {
-        // ignore
-      }
-    }
-    void fetchProjects()
-  }, [])
-
-  // Load calendar tasks
-  const loadCalendarTasks = async () => {
-    try {
-      setLoading(true)
-      const monthStart = startOfMonth(currentDate)
-      const monthEnd = endOfMonth(currentDate)
-      const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 })
-      const gridEnd = endOfWeek(monthEnd, { weekStartsOn: 1 })
-
-      const data = await calendarService.getCalendarTasks({
-        startDate: gridStart.toISOString(),
-        endDate: gridEnd.toISOString(),
-        projectId: selectedProjectId || undefined,
-        onlyMine,
-      })
-      setTasks(data)
-    } catch {
-      // ignore
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    void loadCalendarTasks()
-  }, [currentDate, selectedProjectId, onlyMine])
-
-  const nextMonth = () => setCurrentDate(addMonths(currentDate, 1))
-  const prevMonth = () => setCurrentDate(subMonths(currentDate, 1))
-  const today = () => setCurrentDate(new Date())
-
-  // Grid calculation
-  const monthStart = startOfMonth(currentDate)
-  const monthEnd = endOfMonth(currentDate)
-  const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 })
-  const gridEnd = endOfWeek(monthEnd, { weekStartsOn: 1 })
-  const days = eachDayOfInterval({ start: gridStart, end: gridEnd })
-
-  const getTasksForDay = (day: Date) => {
-    return tasks.filter((t) => {
-      if (t.dueDate && isSameDay(new Date(t.dueDate), day)) return true
-      if (t.startDate && isSameDay(new Date(t.startDate), day)) return true
-      // S15a: Task không có cả StartDate và DueDate -> hiển thị theo createdAt khớp điều kiện lọc BE
-      if (!t.startDate && !t.dueDate && t.createdAt && isSameDay(new Date(t.createdAt), day)) return true
-      return false
-    })
-  }
-
-  const renderPriorityBadge = (priority: number) => {
-    if (priority === 3) return <CBadge color="danger">Cao</CBadge>
-    if (priority === 2) return <CBadge color="warning">TB</CBadge>
-    return <CBadge color="secondary">Thấp</CBadge>
-  }
+  const attentionCount = ctrl.overdueTasksForPanel.length + ctrl.unscheduledTasks.length
 
   return (
-    <div className="calendar-page p-3">
-      <CCard className="shadow-sm border-0 mb-3">
-        <CCardHeader className="bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div className="calendar-page pb-2">
+      {ctrl.error && (
+        <CAlert
+          color="danger"
+          className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"
+        >
           <div className="d-flex align-items-center gap-2">
-            <CIcon icon={cilCalendar} size="lg" className="text-primary" />
-            <h4 className="mb-0 fw-bold text-dark">Lịch công việc (Calendar View)</h4>
+            <AlertTriangle size={18} />
+            <span className="fw-medium">{ctrl.error}</span>
           </div>
+          <CButton
+            color="danger"
+            variant="outline"
+            className="d-inline-flex align-items-center gap-1"
+            style={{ minHeight: '38px' }}
+            onClick={() => void ctrl.loadAllCalendarData(false)}
+          >
+            <RotateCw size={15} />
+            <span>Thử lại</span>
+          </CButton>
+        </CAlert>
+      )}
 
-          {/* Navigation */}
-          <div className="d-flex align-items-center gap-2">
-            <CButton color="light" size="sm" onClick={prevMonth}>
-              <CIcon icon={cilArrowLeft} size="sm" />
-            </CButton>
-            <span className="fw-bold fs-6 text-dark px-2 text-capitalize" style={{ minWidth: '160px', textAlign: 'center' }}>
-              {format(currentDate, 'MMMM yyyy', { locale: vi })}
-            </span>
-            <CButton color="light" size="sm" onClick={nextMonth}>
-              <CIcon icon={cilArrowRight} size="sm" />
-            </CButton>
-            <CButton color="primary" variant="outline" size="sm" onClick={today}>
-              Hôm nay
-            </CButton>
-          </div>
+      <CalendarSummaryBar
+        summary={ctrl.summary}
+        loading={ctrl.summaryLoading}
+        activeBucket={ctrl.activeBucket}
+        onSelectBucket={handleSelectSummaryBucket}
+      />
 
-          {/* Filters */}
-          <div className="d-flex align-items-center gap-3">
-            <div className="d-flex align-items-center gap-1" style={{ minWidth: '220px' }}>
-              <CIcon icon={cilFilter} size="sm" className="text-muted" />
-              <CFormSelect
-                size="sm"
-                value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-              >
-                <option value="">-- Tất cả dự án --</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </CFormSelect>
-            </div>
-            <CFormCheck
-              id="onlyMineCheck"
-              label="Việc của tôi"
-              checked={onlyMine}
-              onChange={(e) => setOnlyMine(e.target.checked)}
-              className="small fw-semibold text-dark mb-0"
+      {/* Lưới lịch chiếm trọn 12/12 cột — thoáng đãng, không bị ép hẹp bởi thanh bên cố định */}
+      <CCard className="border-0 shadow-sm rounded-3">
+        <CalendarToolbar
+          meta={ctrl.meta}
+          periodLabel={ctrl.periodLabel}
+          viewMode={ctrl.viewMode}
+          onChangeViewMode={ctrl.handleChangeViewMode}
+          scopeMode={ctrl.scopeMode}
+          onChangeScopeMode={ctrl.handleChangeScopeMode}
+          includeCreatedByMe={ctrl.includeCreatedByMe}
+          onChangeIncludeCreatedByMe={ctrl.setIncludeCreatedByMe}
+          projects={ctrl.projects}
+          selectedProjectId={ctrl.selectedProjectId}
+          onChangeProjectId={ctrl.setSelectedProjectId}
+          employees={ctrl.employees}
+          selectedAssigneeId={ctrl.selectedAssigneeId}
+          unassignedOnly={ctrl.unassignedOnly}
+          onChangeMemberFilter={(assigneeId, unassigned) => {
+            ctrl.setSelectedAssigneeId(assigneeId)
+            ctrl.setUnassignedOnly(unassigned)
+            if (ctrl.activeBucket === 'unassigned' && !unassigned) {
+              ctrl.setActiveBucket(null)
+            }
+          }}
+          selectedStatus={ctrl.selectedStatus}
+          onChangeStatus={ctrl.setSelectedStatus}
+          selectedPriority={ctrl.selectedPriority}
+          onChangePriority={ctrl.setSelectedPriority}
+          activeBucket={ctrl.activeBucket}
+          attentionCount={attentionCount}
+          onOpenSideDrawer={() => {
+            setSideDrawerFocusTab(
+              ctrl.overdueTasksForPanel.length > 0 ? 'overdue' : 'unscheduled',
+            )
+            setSideDrawerOpen(true)
+          }}
+          onClearAllFilters={ctrl.handleClearAllFilters}
+          onPrev={ctrl.handlePrevPeriod}
+          onNext={ctrl.handleNextPeriod}
+          onToday={() => ctrl.setCurrentDate(new Date())}
+          onOpenAiSummary={() => void ctrl.loadAiSummary(false)}
+          onQuickCreateToday={
+            ctrl.meta.canCreate ? () => setQuickCreateDate(new Date()) : undefined
+          }
+        />
+
+        <CCardBody className="p-0 overflow-hidden rounded-bottom-3">
+          {ctrl.viewMode === 'workload' && ctrl.meta.canFilterByMember ? (
+            <CalendarWorkloadView
+              days={ctrl.days}
+              rows={ctrl.workloadRows}
+              loading={ctrl.loadingWorkload || ctrl.loading}
+              onSelectTask={(t) => setPeekTask(t)}
+              onOpenCellTasks={(day, entries) => setOverflowDay({ day, entries })}
             />
-          </div>
-        </CCardHeader>
-
-        <CCardBody className="p-0">
-          {loading && (
+          ) : ctrl.loading ? (
             <div className="text-center py-5">
               <CSpinner color="primary" />
+              <div className="text-secondary mt-2 small">Đang tải lịch công việc...</div>
             </div>
-          )}
-
-          {!loading && (
-            <div className="calendar-grid">
-              {/* Day header */}
-              <div className="d-grid text-center fw-bold bg-light py-2 text-muted border-bottom" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
-                <div>Thứ Hai</div>
-                <div>Thứ Ba</div>
-                <div>Thứ Tư</div>
-                <div>Thứ Năm</div>
-                <div>Thứ Sáu</div>
-                <div>Thứ Bảy</div>
-                <div>Chủ Nhật</div>
-              </div>
-
-              {/* Day cells */}
-              <div
-                className="d-grid"
-                style={{
-                  gridTemplateColumns: 'repeat(7, 1fr)',
-                  minHeight: '650px',
-                }}
-              >
-                {days.map((day) => {
-                  const dayTasks = getTasksForDay(day)
-                  const isCurrentMonth = isSameMonth(day, currentDate)
-                  const isToday = isSameDay(day, new Date())
-
-                  return (
-                    <div
-                      key={day.toISOString()}
-                      className={`p-2 border-end border-bottom d-flex flex-column ${
-                        isCurrentMonth ? 'bg-white' : 'bg-light bg-opacity-50 text-muted'
-                      } ${isToday ? 'border-primary border-2' : ''}`}
-                      style={{ minHeight: '120px' }}
-                    >
-                      <div className="d-flex justify-content-between align-items-center mb-1">
-                        <span
-                          className={`small fw-bold px-2 py-0 rounded-circle ${
-                            isToday ? 'bg-primary text-white' : ''
-                          }`}
-                        >
-                          {format(day, 'd')}
-                        </span>
-                        {dayTasks.length > 0 && (
-                          <span className="badge bg-secondary rounded-pill" style={{ fontSize: '10px' }}>
-                            {dayTasks.length} việc
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="d-flex flex-column gap-1 overflow-auto" style={{ maxHeight: '100px' }}>
-                        {dayTasks.map((t) => (
-                          <div
-                            key={t.id}
-                            onClick={() => void handleOpenTask(t)}
-                            className={`p-1 rounded small text-truncate shadow-xs cursor-pointer border ${
-                              t.isOverdue
-                                ? 'bg-danger bg-opacity-10 border-danger text-danger fw-semibold'
-                                : 'bg-light border-light text-dark'
-                            }`}
-                            style={{ cursor: 'pointer', fontSize: '11px' }}
-                            title={`${t.title} (${t.projectName})`}
-                          >
-                            <div className="d-flex align-items-center gap-1">
-                              {t.isOverdue && <CIcon icon={cilWarning} size="sm" className="text-danger" />}
-                              <span className="text-truncate">{t.title}</span>
-                            </div>
-                            <div className="d-flex justify-content-between align-items-center mt-1" style={{ fontSize: '9px' }}>
-                              <span className="text-muted text-truncate" style={{ maxWidth: '70px' }}>
-                                {t.projectName}
-                              </span>
-                              {renderPriorityBadge(t.priority)}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
+          ) : ctrl.viewMode === 'agenda' ? (
+            <CalendarAgendaView
+              days={ctrl.days}
+              tasks={ctrl.displayedTasks}
+              canCreate={ctrl.meta.canCreate}
+              hasActiveFilters={Boolean(
+                ctrl.selectedProjectId ||
+                  ctrl.selectedAssigneeId ||
+                  ctrl.unassignedOnly ||
+                  ctrl.selectedStatus ||
+                  ctrl.selectedPriority ||
+                  ctrl.activeBucket ||
+                  ctrl.includeCreatedByMe,
+              )}
+              onSelectTask={(t) => setPeekTask(t)}
+              onRemindTask={(t) => setRemindTask(t)}
+              onQuickCreateOnDay={
+                ctrl.meta.canCreate ? (day) => setQuickCreateDate(day) : undefined
+              }
+              onClearFilters={ctrl.handleClearAllFilters}
+            />
+          ) : (
+            <CalendarGridView
+              days={ctrl.days}
+              currentDate={ctrl.currentDate}
+              viewMode={ctrl.viewMode === 'week' ? 'week' : 'month'}
+              tasks={ctrl.displayedTasks}
+              canCreate={ctrl.meta.canCreate}
+              canDragReschedule={ctrl.meta.canDragReschedule}
+              onSelectTask={(t) => setPeekTask(t)}
+              onRemindTask={(t) => setRemindTask(t)}
+              onOpenDayOverflow={(day, entries) => setOverflowDay({ day, entries })}
+              onQuickCreateOnDay={
+                ctrl.meta.canCreate ? (day) => setQuickCreateDate(day) : undefined
+              }
+              onDropReschedule={(task, src, dst) =>
+                void ctrl.handleDropReschedule(task, src, dst)
+              }
+            />
           )}
         </CCardBody>
       </CCard>
 
-      {/* TaskDetailModal when clicked */}
-      {activeTaskId && (
+      {/* Slide-over Drawer cho danh sách Việc quá hạn & Việc chưa xếp lịch */}
+      <CalendarSidePanel
+        visible={sideDrawerOpen}
+        onClose={() => setSideDrawerOpen(false)}
+        overdueTasks={ctrl.overdueTasksForPanel}
+        unscheduledTasks={ctrl.unscheduledTasks}
+        loadingUnscheduled={ctrl.loadingUnscheduled}
+        focusTab={sideDrawerFocusTab}
+        onSelectTask={(t) => setPeekTask(t)}
+        onRemindTask={(t) => setRemindTask(t)}
+      />
+
+      <TaskPeekModal
+        task={peekTask}
+        onClose={() => {
+          setPeekTask(null)
+          if (returnToAiSummaryRef.current && !transitioningToFullDetailRef.current) {
+            returnToAiSummaryRef.current = false
+            ctrl.setAiModalVisible(true)
+          }
+          transitioningToFullDetailRef.current = false
+        }}
+        onOpenFullDetail={(t) => {
+          transitioningToFullDetailRef.current = true
+          setPeekTask(null)
+          void ctrl.handleOpenFullDetail(t)
+        }}
+        onRemindTask={(t) => setRemindTask(t)}
+      />
+
+      <CalendarRemindTaskModal
+        task={remindTask}
+        onClose={() => setRemindTask(null)}
+      />
+
+      <CalendarAiSummaryModal
+        visible={ctrl.aiModalVisible}
+        loading={ctrl.aiLoading}
+        error={ctrl.aiError}
+        data={ctrl.aiSummaryData}
+        cachedAt={ctrl.aiCachedAt}
+        onClose={() => {
+          returnToAiSummaryRef.current = false
+          ctrl.setAiModalVisible(false)
+        }}
+        onRefresh={() => void ctrl.loadAiSummary(true)}
+        onSelectTask={(t) => {
+          returnToAiSummaryRef.current = true
+          ctrl.setAiModalVisible(false)
+          setPeekTask(t)
+        }}
+        onRemindTask={(t) => setRemindTask(t)}
+      />
+
+      <DayTasksModal
+        day={overflowDay?.day ?? null}
+        entries={overflowDay?.entries ?? []}
+        canCreate={ctrl.meta.canCreate}
+        onClose={() => setOverflowDay(null)}
+        onSelectTask={(t) => setPeekTask(t)}
+        onCreateOnDay={ctrl.meta.canCreate ? (day) => setQuickCreateDate(day) : undefined}
+      />
+
+      <QuickCreateCalendarTaskModal
+        visible={Boolean(quickCreateDate)}
+        initialDate={quickCreateDate}
+        projects={ctrl.projects}
+        defaultProjectId={ctrl.selectedProjectId || undefined}
+        onClose={() => setQuickCreateDate(null)}
+        onCreated={() => ctrl.loadAllCalendarData(true)}
+      />
+
+      {ctrl.activeTaskId && (
         <TaskDetailModal
-          visible={Boolean(activeTaskId)}
-          taskId={activeTaskId}
-          projectId={activeProjectId}
-          columns={activeColumns}
-          members={activeMembers}
+          visible={Boolean(ctrl.activeTaskId)}
+          taskId={ctrl.activeTaskId}
+          projectId={ctrl.activeProjectId}
+          columns={ctrl.activeColumns}
+          members={ctrl.activeMembers}
           onClose={() => {
-            setActiveTaskId(null)
-            setActiveColumns([])
-            setActiveMembers([])
+            ctrl.setActiveTaskId(null)
+            ctrl.setActiveColumns([])
+            ctrl.setActiveMembers([])
+            if (returnToAiSummaryRef.current) {
+              returnToAiSummaryRef.current = false
+              ctrl.setAiModalVisible(true)
+            }
           }}
-          onChanged={() => void loadCalendarTasks()}
+          onChanged={() => void ctrl.loadAllCalendarData(true)}
         />
       )}
     </div>

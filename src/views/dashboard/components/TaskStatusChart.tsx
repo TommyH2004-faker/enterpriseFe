@@ -6,9 +6,9 @@ import ChartEmpty from './ChartEmpty'
 import { buildChartRows, hasAnyData } from './chartUtils'
 
 const TASK_STATUS_LABELS: Record<string, string> = {
-  Todo: 'Chưa bắt đầu',
+  Todo: 'Cần làm',
   InProgress: 'Đang thực hiện',
-  Review: 'Đang review',
+  Review: 'Chờ duyệt',
   Done: 'Hoàn thành',
 }
 

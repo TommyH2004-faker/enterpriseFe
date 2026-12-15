@@ -162,25 +162,38 @@ const AppHeaderNotifications = () => {
     }
   }, [loadUnread, loadList, tab])
 
-  // Realtime: thông báo mới chèn lên đầu
+  // Realtime: thông báo mới chèn lên đầu và cập nhật ngay bộ đếm trên icon chuông
   useEffect(() => {
     const handler = (e: Event) => {
       const n = (e as CustomEvent<NotificationDto>).detail
-      if (!n?.id || seenIds.current.has(n.id)) return
+      if (!n?.id) return
+
+      const isNew = !seenIds.current.has(n.id)
       seenIds.current.add(n.id)
-        playNotificationSound() 
+
+      if (isNew) {
+        playNotificationSound()
+      }
+
       const kind = kindOf(n)
       const item: NotificationDto = { ...n, isRead: false }
 
-      setLists((prev) => ({
-        ...prev,
-        [kind]: {
-          ...prev[kind],
-          items: [item, ...prev[kind].items].sort(byNewest),
-          total: prev[kind].total + 1,
-        },
-      }))
-      setUnread((prev) => ({ ...prev, [kind]: prev[kind] + 1 }))
+      setLists((prev) => {
+        const existsInList = prev[kind].items.some((x) => x.id === n.id)
+        if (existsInList) return prev
+        return {
+          ...prev,
+          [kind]: {
+            ...prev[kind],
+            items: [item, ...prev[kind].items].sort(byNewest),
+            total: prev[kind].total + 1,
+          },
+        }
+      })
+
+      if (isNew) {
+        setUnread((prev) => ({ ...prev, [kind]: prev[kind] + 1 }))
+      }
     }
 
     window.addEventListener(NOTIFICATION_RECEIVED_EVENT, handler)

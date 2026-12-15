@@ -25,6 +25,7 @@ import { BulkImportResultDto } from 'src/types/Employee'
 interface ImportTaskModalProps {
   visible: boolean
   projectId: string
+  boardId?: string
   onClose: () => void
   onSuccess: () => void
 }
@@ -32,6 +33,7 @@ interface ImportTaskModalProps {
 export const ImportTaskModal: React.FC<ImportTaskModalProps> = ({
   visible,
   projectId,
+  boardId,
   onClose,
   onSuccess,
 }) => {
@@ -75,7 +77,7 @@ export const ImportTaskModal: React.FC<ImportTaskModalProps> = ({
 
     try {
       setLoading(true)
-      const res = await taskService.bulkImport(projectId, file)
+      const res = await taskService.bulkImport(projectId, file, boardId)
       setResult(res)
 
       if (res.successCount > 0) {
@@ -111,7 +113,7 @@ export const ImportTaskModal: React.FC<ImportTaskModalProps> = ({
       <CModalBody>
         <div className="alert alert-info py-2 px-3 small d-flex justify-content-between align-items-center mb-3">
           <div>
-            <strong>Hướng dẫn:</strong> Tải file mẫu 7 cột (Tiêu đề, Mô tả, Mức độ ưu tiên Thấp/Vừa/Cao, Ngày bắt đầu, Hạn chót trong phạm vi dự án, Story Point, Giờ ước tính). Công việc được import sẽ tạo ở trạng thái chưa phân công.
+            <strong>Hướng dẫn:</strong> Tải file mẫu 5 cột (Tiêu đề, Mô tả, Mức độ ưu tiên Thấp/Vừa/Cao, Ngày bắt đầu, Hạn chót trong phạm vi dự án). Công việc được nhập sẽ tạo ở trạng thái chưa phân công.
           </div>
           <CButton
             color="light"
@@ -130,11 +132,11 @@ export const ImportTaskModal: React.FC<ImportTaskModalProps> = ({
         </div>
 
         <div className="mb-3">
-          <label className="form-label fw-semibold">Chọn file dữ liệu (.csv, .xlsx, .xls)</label>
+          <label className="form-label fw-semibold">Chọn file dữ liệu (.csv, .xlsx)</label>
           <input
             type="file"
             className="form-control"
-            accept=".csv, .xlsx, .xls"
+            accept=".csv, .xlsx"
             onChange={handleFileChange}
             disabled={loading}
           />

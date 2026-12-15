@@ -12,6 +12,7 @@ import {
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
 import { cilPencil, cilTrash } from '@coreui/icons'
+import { getRoleDisplayName, isSystemRole } from 'src/constants/rbacMetadata'
 import { User } from 'src/types/user'
 
 
@@ -90,7 +91,7 @@ const UserTable: React.FC<UserTableProps> = ({
               <CTableDataCell>
                 <div className="fw-semibold">{user.fullName}</div>
                 <div className="small text-body-secondary">
-                  @{user.username}
+                  Tên đăng nhập: {user.username}
                 </div>
               </CTableDataCell>
 
@@ -104,10 +105,15 @@ const UserTable: React.FC<UserTableProps> = ({
                     {user.roles.map((role) => (
                       <CBadge
                         key={role.id}
-                        color="info"
-                        className="text-dark"
+                        color={isSystemRole(role) ? 'primary' : 'info'}
+                        shape="rounded-pill"
+                        className={
+                          isSystemRole(role)
+                            ? 'bg-opacity-10 text-primary border border-primary border-opacity-25 fw-medium'
+                            : 'bg-opacity-10 text-info border border-info border-opacity-25 fw-medium'
+                        }
                       >
-                        {role.displayName || role.code}
+                        {getRoleDisplayName(role)}
                       </CBadge>
                     ))}
                   </div>

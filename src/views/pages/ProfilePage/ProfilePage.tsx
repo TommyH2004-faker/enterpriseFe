@@ -91,7 +91,7 @@ export default function ProfilePage({
   const applyProfile = useCallback(
     (data: MyProfile) => {
       setProfile(data)
-      setFormValues(toProfileFormValues(data.user))
+      setFormValues(toProfileFormValues(data.user, data.employee))
       setAvatarFile(null)
 
       revokePreviewUrl()
@@ -158,13 +158,15 @@ export default function ProfilePage({
       await refreshProfile()
 
       showToast('Đã lưu thông tin cá nhân.', 'success')
-    } catch (error) {
+    } catch (error: any) {
       console.error('[ProfilePage] Update profile failed:', error)
 
-      showToast(
-        profileService.getErrorMessage(error),
-        'danger',
-      )
+      if (!error?._toastShown) {
+        showToast(
+          profileService.getErrorMessage(error),
+          'danger',
+        )
+      }
     } finally {
       setSavingProfile(false)
     }
@@ -335,7 +337,7 @@ export default function ProfilePage({
                   <>
                     <ProfileForm
                       values={formValues}
-                      initialValues={toProfileFormValues(profile.user)}
+                      initialValues={toProfileFormValues(profile.user, profile.employee)}
                       saving={savingProfile}
                       onChange={setFormValues}
                       onSubmit={handleProfileSubmit}

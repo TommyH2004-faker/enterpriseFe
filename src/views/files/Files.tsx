@@ -6,10 +6,12 @@ import {
 } from '@coreui/react'
 import toast from 'react-hot-toast'
 
+import AppPagination from 'src/components/common/AppPagination'
 import attachmentService from 'src/services/attachmentService'
+import { authStorage } from 'src/services/authStorage'
+import { confirmToast } from 'src/utils/confirmToast'
 import type { TaskAttachmentResponse } from 'src/types/TaskDetailType/attachment'
 import FileFilters from './components/FileFilters'
-import FilePagination from './components/FilePagination'
 import FileTable from './components/FileTable'
 import { formatBytes } from './components/fileUtils'
 
@@ -22,7 +24,7 @@ const Files: React.FC = () => {
   const [sortBy, setSortBy] = useState<SortBy>('UploadedAt')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(1)
-  const [pageSize] = useState(20)
+  const [pageSize, setPageSize] = useState(20)
   const [totalCount, setTotalCount] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [loading, setLoading] = useState(true)
@@ -58,29 +60,28 @@ const Files: React.FC = () => {
     [files],
   )
 
-  const confirmDelete = (file: TaskAttachmentResponse) => {
-    toast.custom((toastItem) => (
-      <div className="bg-white border rounded shadow p-3 d-flex align-items-center gap-3">
-        <span className="small">Xóa <strong>{file.originalFileName}</strong>?</span>
-        <CButton size="sm" color="danger" onClick={() => {
-          toast.dismiss(toastItem.id)
-          void (async () => {
-            try {
-              await attachmentService.deleteAttachment(file.id)
-              toast.success('Đã xóa tệp.')
-              await loadFiles()
-            } catch (error: any) {
-              toast.error(error?.response?.data?.message || 'Không thể xóa tệp.')
-            }
-          })()
-        }}>
-          Xóa
-        </CButton>
-        <CButton size="sm" color="light" className="border" onClick={() => toast.dismiss(toastItem.id)}>
-          Hủy
-        </CButton>
-      </div>
-    ), { duration: 5000 })
+  const currentUserId = authStorage.getCurrentUserId()?.toLowerCase() ?? ''
+  const isAdmin = authStorage.isAdmin()
+
+  const canDeleteFile = (file: TaskAttachmentResponse) =>
+    isAdmin || (Boolean(currentUserId) && file.uploadedBy?.toLowerCase() === currentUserId)
+
+  const confirmDelete = async (file: TaskAttachmentResponse) => {
+    const confirmed = await confirmToast({
+      title: 'Xóa tệp đính kèm?',
+      description: `Tệp "${file.originalFileName}" sẽ bị xóa khỏi công việc liên quan.`,
+      confirmText: 'Xóa tệp',
+      cancelText: 'Hủy',
+      variant: 'danger',
+    })
+    if (!confirmed) return
+    try {
+      await attachmentService.deleteAttachment(file.id)
+      toast.success('Đã xóa tệp.')
+      await loadFiles()
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Không thể xóa tệp.')
+    }
   }
 
   const updateFilter = (setter: (value: string) => void, value: string) => {
@@ -88,11 +89,25 @@ const Files: React.FC = () => {
     setter(value)
   }
 
+  const SAFE_INLINE_CONTENT_TYPES = new Set([
+    'application/pdf',
+    'image/png',
+    'image/jpeg',
+    'image/gif',
+    'image/webp',
+  ])
+
   const openFile = async (file: TaskAttachmentResponse) => {
     try {
+      const normalizedType = (file.contentType || '').split(';')[0].trim().toLowerCase()
+      if (!SAFE_INLINE_CONTENT_TYPES.has(normalizedType)) {
+        await downloadFile(file)
+        return
+      }
+
       const data = await attachmentService.getAttachmentContent(file.taskId, file.id)
-      const blobUrl = URL.createObjectURL(new Blob([data], { type: file.contentType }))
-      window.open(blobUrl, '_blank')
+      const blobUrl = URL.createObjectURL(new Blob([data], { type: normalizedType }))
+      window.open(blobUrl, '_blank', 'noopener,noreferrer')
       window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000)
     } catch (error) {
       console.error('Open attachment failed:', error)
@@ -150,8 +165,30 @@ const Files: React.FC = () => {
             </div>
           </div>
 
-          <FileTable files={files} loading={loading} onOpen={openFile} onDownload={downloadFile} onDelete={confirmDelete} />
-          {!loading && <FilePagination page={page} totalPages={totalPages} totalCount={totalCount} onPageChange={setPage} />}
+          <FileTable
+            files={files}
+            loading={loading}
+            canDelete={canDeleteFile}
+            onOpen={openFile}
+            onDownload={downloadFile}
+            onDelete={(file) => void confirmDelete(file)}
+          />
+          {!loading && (
+            <AppPagination
+              page={page}
+              pageSize={pageSize}
+              totalCount={totalCount}
+              totalPages={totalPages}
+              unitLabel="tệp"
+              loading={loading}
+              className="px-0 pb-0 mt-2"
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize)
+                setPage(1)
+              }}
+            />
+          )}
         </CCardBody>
       </CCard>
     </div>

@@ -79,7 +79,7 @@ export const taskService = {
   async updateTask(
     taskId: string,
     payload: UpdateTaskRequest
-  ): Promise<UpdateTaskResponse & { warnings?: string[] }> {
+  ): Promise<UpdateTaskResponse & { warnings?: string[]; version?: number }> {
     const response = await axiosClient.put<any>(
       `${BASE_URL}/tasks/${taskId}`,
       payload,
@@ -91,8 +91,14 @@ export const taskService = {
       : Array.isArray(body.data?.warnings)
         ? body.data.warnings
         : []
+    const version: number | undefined =
+      typeof body.data?.version === 'number'
+        ? body.data.version
+        : typeof body.version === 'number'
+          ? body.version
+          : undefined
 
-    return { ...body, warnings }
+    return { ...body, warnings, version }
   },
 
   async updateTaskAssignees(
@@ -131,11 +137,12 @@ export const taskService = {
     )
     return response.data.data
   },
-  async bulkImport(projectId: string, file: File): Promise<BulkImportResultDto & { warnings?: string[] }> {
+  async bulkImport(projectId: string, file: File, boardId?: string): Promise<BulkImportResultDto & { warnings?: string[] }> {
     const formData = new FormData()
     formData.append('file', file)
+    const query = boardId ? `?boardId=${encodeURIComponent(boardId)}` : ''
     const response = await axiosClient.post<ApiResponse<BulkImportResultDto & { warnings?: string[] }> & { warnings?: string[] }>(
-      `${BASE_URL}/projects/${projectId}/tasks/import`,
+      `${BASE_URL}/projects/${projectId}/tasks/import${query}`,
       formData,
     )
     const data = response.data.data
@@ -149,11 +156,17 @@ export const taskService = {
     )
     return response.data
   },
-  async approveReview(taskId: string): Promise<void> {
-    await axiosClient.post<void>(`${BASE_URL}/tasks/${taskId}/review/approve`)
+  async approveReview(taskId: string, version?: number): Promise<void> {
+    await axiosClient.post<void>(
+      `${BASE_URL}/tasks/${taskId}/review/approve`,
+      version ? { version } : {},
+    )
   },
-  async rejectReview(taskId: string, reason: string): Promise<void> {
-    await axiosClient.post<void>(`${BASE_URL}/tasks/${taskId}/review/reject`, { reason })
+  async rejectReview(taskId: string, reason: string, version?: number): Promise<void> {
+    await axiosClient.post<void>(
+      `${BASE_URL}/tasks/${taskId}/review/reject`,
+      version ? { reason, version } : { reason },
+    )
   }
 }
 

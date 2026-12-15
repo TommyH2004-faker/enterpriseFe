@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
+import { confirmToast } from '../../utils/confirmToast'
 import { departmentService } from '../../services/departmentService'
 import {
   CreateDepartmentRequest,
@@ -16,54 +17,6 @@ const initialPagination: PaginationData = {
   hasPreviousPage: false,
   hasNextPage: true,
 }
-
-const confirmDelete = (message: string): Promise<boolean> =>
-  new Promise((resolve) => {
-    const toastId = toast.custom(() =>
-      React.createElement(
-        'div',
-        {
-          style: {
-          display: 'flex',
-          alignItems: 'center',
-          gap: '16px',
-          padding: '12px 16px',
-          background: '#fff',
-          color: '#212529',
-          border: '1px solid #dee2e6',
-          borderRadius: '6px',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-          },
-        },
-        React.createElement('span', null, message),
-        React.createElement(
-          'button',
-          {
-            type: 'button',
-            className: 'btn btn-sm btn-light',
-            onClick: () => {
-              toast.dismiss(toastId)
-              resolve(false)
-            },
-          },
-          'Hủy',
-        ),
-        React.createElement(
-          'button',
-          {
-            type: 'button',
-            className: 'btn btn-sm btn-danger text-white',
-            onClick: () => {
-              toast.dismiss(toastId)
-              resolve(true)
-            },
-          },
-          'Xóa',
-        ),
-      ),
-      { duration: Infinity },
-    )
-  })
 
 export const useDepartments = () => {
   const [departments, setDepartments] = useState<DepartmentResponse[]>([])
@@ -151,20 +104,25 @@ export const useDepartments = () => {
     try {
       setLoading(true)
       if (editDept) {
+        const trimmedManagerId = formData.managerUserId?.trim() || ''
         const request: UpdateDepartmentRequest = {
-          code: formData.code,
-          name: formData.name,
+          code: formData.code.trim(),
+          name: formData.name.trim(),
           description: formData.description,
           isActive: formData.isActive,
+          managerUserId: trimmedManagerId ? trimmedManagerId : null,
+          clearManager: !trimmedManagerId && Boolean(editDept.managerUserId),
         }
         await departmentService.updateDepartment(editDept.id, request)
         toast.success('Cập nhật phòng ban thành công')
       } else {
+        const trimmedManagerId = formData.managerUserId?.trim() || ''
         const request: CreateDepartmentRequest = {
-          code: formData.code,
-          name: formData.name,
+          code: formData.code.trim(),
+          name: formData.name.trim(),
           description: formData.description,
           isActive: formData.isActive,
+          managerUserId: trimmedManagerId ? trimmedManagerId : null,
         }
         await departmentService.createDepartment(request)
         toast.success('Tạo phòng ban thành công')
@@ -180,15 +138,29 @@ export const useDepartments = () => {
   }
 
   const deleteDepartment = async (id: string) => {
-    if (!(await confirmDelete('Bạn có chắc chắn muốn xóa phòng ban này?'))) return
+    const target = departments.find((d) => d.id === id)
+    const deptName = target?.name || 'này'
+    const memberCount = (target as any)?.memberCount ?? (target as any)?.employeeCount
+    const countNote =
+      typeof memberCount === 'number' && memberCount > 0
+        ? ` Hiện đang có ${memberCount} nhân viên trong phòng ban này.`
+        : ''
+    const confirmed = await confirmToast({
+      title: `Xóa phòng ban "${deptName}"?`,
+      description: `Thao tác này sẽ xóa phòng ban khỏi danh sách hoạt động.${countNote}`,
+      confirmText: 'Xóa phòng ban',
+      cancelText: 'Hủy',
+      variant: 'danger',
+    })
+    if (!confirmed) return
 
     try {
       setLoading(true)
       await departmentService.deleteDepartment(id)
       toast.success('Xóa phòng ban thành công')
       await fetchDepartments(pagination.pageNumber, pagination.pageSize)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Lỗi xóa dữ liệu')
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || (err instanceof Error ? err.message : 'Lỗi xóa dữ liệu'))
     } finally {
       setLoading(false)
     }
@@ -196,9 +168,14 @@ export const useDepartments = () => {
 
   const deleteSelected = async (selectedIds: Set<string>) => {
     if (!selectedIds.size) return
-    if (!(await confirmDelete(`Bạn có chắc chắn muốn xóa ${selectedIds.size} phòng ban?`))) {
-      return
-    }
+    const confirmed = await confirmToast({
+      title: `Xóa ${selectedIds.size} phòng ban đã chọn?`,
+      description: 'Các phòng ban được chọn sẽ bị xóa nếu không còn ràng buộc dữ liệu.',
+      confirmText: 'Xóa đã chọn',
+      cancelText: 'Hủy',
+      variant: 'danger',
+    })
+    if (!confirmed) return
 
     try {
       setLoading(true)

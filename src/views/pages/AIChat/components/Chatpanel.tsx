@@ -60,6 +60,7 @@ export default function ChatPanel({ chat, open, view, onViewChange, onClose, onN
         <>
           <ChatMessageList
             messages={chat.messages}
+            scope={chat.scope}
             loading={chat.loadingMessages}
             sending={chat.sending}
             onRetry={chat.retryMessage}

@@ -175,8 +175,8 @@ export const extractApiErrorInfo = (error: unknown): ErrorContextPayload => {
         status: 503,
         code: 'NETWORK.UNAVAILABLE',
         title: 'Không thể kết nối tới máy chủ',
-        message: 'Không thể kết nối tới máy chủ hệ thống. Vui lòng kiểm tra kết nối mạng hoặc trạng thái dịch vụ Backend.',
-        detail: path ? `Không thể gửi yêu cầu ${method || 'HTTP'} ${path}.` : undefined,
+        message: 'Không thể kết nối tới máy chủ hệ thống. Vui lòng kiểm tra kết nối mạng hoặc trạng thái hệ thống.',
+        detail: path ? ' Không thể gửi yêu cầu ': undefined ,
         path,
         method,
         timestamp: Date.now(),
@@ -199,9 +199,10 @@ export const extractApiErrorInfo = (error: unknown): ErrorContextPayload => {
 
   const validationMsg = extractFirstValidationError(data?.errors)
 
+  const rawStr = typeof rawData === 'string' ? (rawData as string) : ''
   const rawStringBody =
-    typeof rawData === 'string' && rawData.trim().length > 0 && rawData.trim().length < 500
-      ? rawData.trim()
+    rawStr.trim().length > 0 && rawStr.trim().length < 500
+      ? rawStr.trim()
       : undefined
 
   const candidates = [
@@ -231,6 +232,26 @@ export const extractApiErrorInfo = (error: unknown): ErrorContextPayload => {
 
   if (!primaryMessage) {
     primaryMessage = getDefaultErrorMessage(status)
+  }
+
+  // Với lỗi 403, ẩn chi tiết mã quyền / mã vai trò nội bộ (vd: USER.VIEW, SUPER_ADMIN...) khỏi giao diện người dùng
+  if (status === 403) {
+    primaryMessage = primaryMessage
+      .replace(/\s*\((?:thiếu quyền|yêu cầu quyền|yêu cầu vai trò)\s*:[^)]*\)/gi, '')
+      .trim()
+
+    if (!primaryMessage) {
+      primaryMessage = DEFAULT_MESSAGES[403]
+    }
+
+    if (
+      detail &&
+      /(?:chưa được cấp quyền|dành cho các vai trò|yêu cầu một trong các|thiếu quyền|yêu cầu quyền|yêu cầu vai trò)/i.test(
+        detail,
+      )
+    ) {
+      detail = 'Vui lòng liên hệ quản trị viên nếu bạn cần được hỗ trợ.'
+    }
   }
 
   if (detail && detail === primaryMessage) {

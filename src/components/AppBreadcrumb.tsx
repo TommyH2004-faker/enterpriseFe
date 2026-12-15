@@ -35,18 +35,18 @@ const AppBreadcrumb = () => {
   const breadcrumbs = getBreadcrumbs(currentLocation)
 
   return (
-    <div className="d-flex align-items-center gap-2">
+    <div className="d-flex align-items-center gap-2 min-w-0 w-100">
       <CButton
         color="light"
         size="sm"
-        className="border d-inline-flex align-items-center justify-content-center px-2"
+        className="border d-inline-flex align-items-center justify-content-center px-2 flex-shrink-0"
         title="Quay lại trang trước"
         aria-label="Quay lại trang trước"
         onClick={() => navigate(-1)}
       >
         <CIcon icon={cilArrowLeft} />
       </CButton>
-      <CBreadcrumb className="my-0">
+      <CBreadcrumb className="my-0 min-w-0 flex-wrap">
       {/* Dùng onClick + navigate thay vì href để tránh full page reload */}
       <CBreadcrumbItem
         onClick={() => navigate('/dashboard')}

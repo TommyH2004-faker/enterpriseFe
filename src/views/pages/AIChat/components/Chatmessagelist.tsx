@@ -1,6 +1,6 @@
 import { CSpinner } from '@coreui/react'
 import { useEffect, useRef } from 'react'
-import { ChatMessage } from 'src/types/Aichat'
+import { AIChatScope, ChatMessage } from 'src/types/Aichat'
 import ChatWelcome from './Chatwelcome'
 import ChatMessageItem from './Chatmessageitem'
 import ChatLoading from './Chatloading'
@@ -8,6 +8,7 @@ import ChatLoading from './Chatloading'
 
 interface Props {
   messages: ChatMessage[]
+  scope?: AIChatScope
   loading: boolean
   sending: boolean
   onRetry: (messageId: string) => void
@@ -17,6 +18,7 @@ interface Props {
 
 export default function ChatMessageList({
   messages,
+  scope,
   loading,
   sending,
   onRetry,
@@ -40,7 +42,7 @@ export default function ChatMessageList({
   if (messages.length === 0 && !sending) {
     return (
       <div className="aicw-list">
-        <ChatWelcome onPick={onPickSuggestion} disabled={sending} />
+        <ChatWelcome scope={scope} onPick={onPickSuggestion} disabled={sending} />
       </div>
     )
   }

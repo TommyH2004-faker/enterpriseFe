@@ -1,6 +1,6 @@
 .noti-menu {
-  width: 400px;
-  max-width: 94vw;
+  width: min(400px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
   padding: 0 !important;
   border: 1px solid var(--cui-border-color);
   border-radius: 14px;
@@ -11,6 +11,8 @@
 /* ---------- Header ---------- */
 .noti-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   align-items: center;
   justify-content: space-between;
   padding: 14px 16px 8px;
@@ -46,8 +48,14 @@
 .noti-tabs {
   display: flex;
   gap: 6px;
-  padding: 0 16px 10px;
+  padding: 0 12px 10px;
   border-bottom: 1px solid var(--cui-border-color);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.noti-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .noti-tab {
@@ -56,7 +64,9 @@
   gap: 6px;
   border: 0;
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 6px 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: transparent;
   color: var(--cui-secondary-color);
   font-size: 13px;

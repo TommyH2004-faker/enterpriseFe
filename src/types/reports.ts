@@ -1,9 +1,7 @@
 export type ReportTabKey =
   | 'projects'
   | 'employees'
-  | 'timeline'
   | 'departments'
-  | 'custom'
 
 export type CustomReportGroupBy =
   | 'project'

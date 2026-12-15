@@ -1,4 +1,4 @@
-import React from "react";
+import React from 'react'
 import {
   CButton,
   CCol,
@@ -10,32 +10,34 @@ import {
   CTableHead,
   CTableHeaderCell,
   CTableRow,
-} from "@coreui/react";
-import CIconComponent from "@coreui/icons-react";
-import { cilBuilding, cilPencil, cilPeople, cilTrash } from "@coreui/icons";
-import { DepartmentResponse } from "../../types/Department";
-import { authStorage } from "../../services/authStorage";
+} from '@coreui/react'
+import CIconComponent from '@coreui/icons-react'
+import { cilBuilding, cilPencil, cilPeople, cilTrash, cilUser } from '@coreui/icons'
+import { DepartmentResponse } from '../../types/Department'
+import { authStorage } from '../../services/authStorage'
 
 const colors = [
-  "#321FDB",
-  "#2ED8B6",
-  "#FFC107",
-  "#E55353",
-  "#54A3FF",
-  "#8A1515",
-];
+  '#321FDB',
+  '#2ED8B6',
+  '#FFC107',
+  '#E55353',
+  '#54A3FF',
+  '#8A1515',
+]
+
 interface Props {
-  departments: DepartmentResponse[];
-  viewMode: "list" | "grid";
-  selectedIds: Set<string>;
-  loading: boolean;
-  onSelectAll: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  onSelect: (id: string) => void;
-  onEdit: (department: DepartmentResponse) => void;
-  onDelete: (id: string) => void;
-  onViewMembers: (department: DepartmentResponse) => void;
+  departments: DepartmentResponse[]
+  viewMode: 'list' | 'grid'
+  selectedIds: Set<string>
+  loading: boolean
+  onSelectAll: (event: React.ChangeEvent<HTMLInputElement>) => void
+  onSelect: (id: string) => void
+  onEdit: (department: DepartmentResponse) => void
+  onDelete: (id: string) => void
+  onViewMembers: (department: DepartmentResponse) => void
 }
-const formatDate = (date: string) => new Date(date).toLocaleDateString("vi-VN");
+
+const formatDate = (date: string) => new Date(date).toLocaleDateString('vi-VN')
 
 const DepartmentContent: React.FC<Props> = ({
   departments,
@@ -49,16 +51,16 @@ const DepartmentContent: React.FC<Props> = ({
   onViewMembers,
 }) => {
   const canEdit =
-    authStorage.hasPermission("DEPARTMENT.UPDATE") || authStorage.isAdmin();
+    authStorage.hasPermission('DEPARTMENT.UPDATE') || authStorage.isAdmin()
   const canDelete =
-    authStorage.hasPermission("DEPARTMENT.DELETE") || authStorage.isAdmin();
+    authStorage.hasPermission('DEPARTMENT.DELETE') || authStorage.isAdmin()
 
-  return viewMode === "list" ? (
+  return viewMode === 'list' ? (
     <div className="table-responsive">
       <CTable hover className="mb-0 align-middle border-top">
         <CTableHead>
           <CTableRow className="bg-light">
-            <CTableHeaderCell className="ps-4" style={{ width: "48px" }}>
+            <CTableHeaderCell className="ps-4" style={{ width: '48px' }}>
               <CFormCheck
                 onChange={onSelectAll}
                 checked={
@@ -69,6 +71,7 @@ const DepartmentContent: React.FC<Props> = ({
             </CTableHeaderCell>
             <CTableHeaderCell>Tên phòng ban</CTableHeaderCell>
             <CTableHeaderCell>Mã phòng</CTableHeaderCell>
+            <CTableHeaderCell>Trưởng phòng</CTableHeaderCell>
             <CTableHeaderCell>Trạng thái</CTableHeaderCell>
             <CTableHeaderCell>Mô tả</CTableHeaderCell>
             <CTableHeaderCell>Ngày tạo</CTableHeaderCell>
@@ -81,8 +84,8 @@ const DepartmentContent: React.FC<Props> = ({
           {departments.map((department, index) => (
             <CTableRow
               key={department.id}
-              style={{ height: "60px" }}
-              className={selectedIds.has(department.id) ? "table-active" : ""}
+              style={{ height: '60px' }}
+              className={selectedIds.has(department.id) ? 'table-active' : ''}
             >
               <CTableDataCell className="ps-4">
                 <CFormCheck
@@ -93,45 +96,76 @@ const DepartmentContent: React.FC<Props> = ({
               <CTableDataCell>
                 <div className="d-flex align-items-center gap-2">
                   <div
-                    className="d-flex align-items-center justify-content-center rounded"
+                    className="d-flex align-items-center justify-content-center rounded flex-shrink-0"
                     style={{
-                      width: "32px",
-                      height: "32px",
+                      width: '32px',
+                      height: '32px',
                       background: `${colors[index % colors.length]}20`,
                       color: colors[index % colors.length],
                     }}
                   >
                     <CIconComponent icon={cilBuilding} />
                   </div>
-                  <span className="fw-semibold text-dark">
-                    {department.name}
-                  </span>
+                  <div>
+                    <div className="fw-semibold text-dark">{department.name}</div>
+                    {typeof department.memberCount === 'number' && (
+                      <div className="text-muted" style={{ fontSize: '11.5px' }}>
+                        {department.memberCount} thành viên
+                      </div>
+                    )}
+                  </div>
                 </div>
               </CTableDataCell>
               <CTableDataCell>
-                <span className="badge bg-light text-dark">
+                <span className="badge bg-light text-dark border">
                   {department.code}
                 </span>
               </CTableDataCell>
               <CTableDataCell>
+                {department.managerName ? (
+                  <div className="d-flex align-items-center gap-2">
+                    <span
+                      className="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                      style={{ width: '28px', height: '28px' }}
+                    >
+                      <CIconComponent icon={cilUser} size="sm" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="fw-semibold text-dark small text-truncate">
+                        {department.managerName}
+                      </div>
+                      {department.managerEmail && (
+                        <div className="text-muted text-truncate" style={{ fontSize: '11px' }}>
+                          {department.managerEmail}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <span className="badge bg-light text-secondary border fw-normal">
+                    Chưa bổ nhiệm
+                  </span>
+                )}
+              </CTableDataCell>
+              <CTableDataCell>
                 <span
-                  className={`badge ${department.isActive ? "bg-success" : "bg-secondary"}`}
+                  className={`badge ${department.isActive ? 'bg-success' : 'bg-secondary'}`}
                 >
-                  {department.isActive ? "Hoạt động" : "Không hoạt động"}
+                  {department.isActive ? 'Hoạt động' : 'Không hoạt động'}
                 </span>
               </CTableDataCell>
               <CTableDataCell>
                 <span
                   className="text-muted text-truncate d-block"
-                  style={{ maxWidth: "250px" }}
+                  style={{ maxWidth: '220px' }}
                 >
-                  {department.description || "N/A"}
+                  {department.description || 'N/A'}
                 </span>
               </CTableDataCell>
-              <CTableDataCell className="text-muted small">
+              <CTableDataCell className="text-muted small text-nowrap">
                 {formatDate(department.createdAt)}
               </CTableDataCell>
-              <CTableDataCell className="pe-4 text-end">
+              <CTableDataCell className="pe-4 text-end text-nowrap">
                 <CButton
                   color="light"
                   size="sm"
@@ -179,11 +213,11 @@ const DepartmentContent: React.FC<Props> = ({
         {departments.map((department, index) => (
           <CCol sm={6} lg={4} xl={3} key={department.id}>
             <div
-              className="bg-white border rounded-3 h-100"
+              className="bg-white border rounded-3 h-100 d-flex flex-column justify-content-between"
               style={{
-                borderColor: "#E8EAED",
-                maxWidth: "300px",
-                margin: "0 auto",
+                borderColor: '#E8EAED',
+                maxWidth: '320px',
+                margin: '0 auto',
               }}
             >
               <div className="p-4">
@@ -191,41 +225,47 @@ const DepartmentContent: React.FC<Props> = ({
                   <h6 className="fw-bold text-dark mb-0 text-truncate pe-2">
                     {department.name}
                   </h6>
-                  <span className="badge bg-light text-dark">
-                    {department.code}
+                  <span className="badge bg-light text-dark border">
+                    Mã phòng: {department.code}
                   </span>
                 </div>
-                <div className="text-center py-3 mb-3">
+                <div className="text-center py-2 mb-3">
                   <div
                     className="d-inline-flex align-items-center justify-content-center rounded-3"
                     style={{
-                      width: "56px",
-                      height: "56px",
+                      width: '52px',
+                      height: '52px',
                       background: `${colors[index % colors.length]}15`,
                       color: colors[index % colors.length],
                     }}
                   >
                     <CIconComponent
                       icon={cilBuilding}
-                      style={{ width: "28px", height: "28px" }}
+                      style={{ width: '26px', height: '26px' }}
                     />
                   </div>
                 </div>
-                <div className="mb-3 pb-3 border-bottom">
-                  <div className="text-muted mb-2 small">TRẠNG THÁI</div>
+                <div className="mb-3 pb-2 border-bottom">
+                  <div className="text-muted mb-1 small">TRƯỞNG PHÒNG</div>
+                  <div className="fw-semibold text-dark small text-truncate">
+                    {department.managerName || 'Chưa bổ nhiệm'}
+                  </div>
+                </div>
+                <div className="mb-3 pb-2 border-bottom d-flex justify-content-between align-items-center">
+                  <span className="text-muted small">TRẠNG THÁI</span>
                   <span
-                    className={`badge ${department.isActive ? "bg-success" : "bg-secondary"}`}
+                    className={`badge ${department.isActive ? 'bg-success' : 'bg-secondary'}`}
                   >
-                    {department.isActive ? "Hoạt động" : "Không hoạt động"}
+                    {department.isActive ? 'Hoạt động' : 'Không hoạt động'}
                   </span>
                 </div>
-                <div className="mb-3 pb-3 border-bottom">
-                  <div className="text-muted mb-2 small">MÔ TẢ</div>
+                <div className="mb-3 pb-2 border-bottom">
+                  <div className="text-muted mb-1 small">MÔ TẢ</div>
                   <p className="text-dark mb-0 text-truncate small">
-                    {department.description || "Chưa có mô tả"}
+                    {department.description || 'Chưa có mô tả'}
                   </p>
                 </div>
-                <div className="mb-4 text-muted small">
+                <div className="text-muted small">
                   Ngày tạo: {formatDate(department.createdAt)}
                 </div>
               </div>
@@ -274,7 +314,7 @@ const DepartmentContent: React.FC<Props> = ({
         ))}
       </CRow>
     </div>
-  );
-};
+  )
+}
 
-export default DepartmentContent;
+export default DepartmentContent

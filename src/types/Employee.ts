@@ -25,6 +25,7 @@ export interface EmployeeResponse {
   departmentId: string
   departmentName: string
   positionId: string
+  positionCode?: string
   positionName: string
   positionLevelName: string
   joinedDate: string
@@ -74,3 +75,32 @@ export interface EmployeeFilters {
   positionId?: string
   includeInactive?: boolean
 }
+
+export interface PagedEmployeeFilters extends EmployeeFilters {
+  pageNumber?: number
+  pageSize?: number
+}
+
+export interface PagedListResponse<T> {
+  items: T[]
+  pageNumber: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+  hasPreviousPage?: boolean
+  hasNextPage?: boolean
+}
+
+export interface BulkImportErrorDto {
+  rowNumber: number
+  identifier: string
+  reason: string
+}
+
+export interface BulkImportResultDto {
+  totalRows: number
+  successCount: number
+  failedCount: number
+  errors: BulkImportErrorDto[]
+}
+

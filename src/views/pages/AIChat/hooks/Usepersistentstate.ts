@@ -1,17 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-/** useState có lưu vào localStorage (JSON). Lỗi storage được bỏ qua. */
+function readStorageValue<T>(key: string, initial: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw === null ? initial : (JSON.parse(raw) as T)
+  } catch {
+    return initial
+  }
+}
+
+/** useState có lưu vào localStorage (JSON) và tự đồng bộ lại khi tên key đổi theo tài khoản. */
 export function usePersistentState<T>(key: string, initial: T) {
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const raw = localStorage.getItem(key)
-      return raw === null ? initial : (JSON.parse(raw) as T)
-    } catch {
-      return initial
-    }
-  })
+  const [value, setValue] = useState<T>(() => readStorageValue(key, initial))
+  const prevKeyRef = useRef(key)
+  const initialRef = useRef(initial)
+  initialRef.current = initial
 
   useEffect(() => {
+    if (prevKeyRef.current !== key) {
+      prevKeyRef.current = key
+      setValue(readStorageValue(key, initialRef.current))
+      return
+    }
+
     try {
       localStorage.setItem(key, JSON.stringify(value))
     } catch {

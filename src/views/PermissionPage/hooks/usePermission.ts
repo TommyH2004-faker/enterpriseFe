@@ -1,120 +1,159 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import axiosClient from 'src/api/axiosClient'
-import { Permission, PermissionForm } from 'src/types/permission'
+import {
+  getModuleMeta,
+  getModuleSortOrder,
+  getPermissionMeta,
+} from 'src/constants/rbacMetadata'
+import { Permission } from 'src/types/permission'
+
+export interface EnrichedPermission extends Permission {
+  vnLabel: string
+  vnDescription: string
+  vnModuleKey: string
+  vnModuleLabel: string
+}
+
+export interface PermissionModuleGroup {
+  key: string
+  label: string
+  description: string
+  order: number
+  permissions: EnrichedPermission[]
+}
 
 export const usePermission = () => {
-  const [permissions, setPermissions] = useState<Permission[]>([])
+  const [allPermissions, setAllPermissions] = useState<Permission[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [pageNumber, setPageNumber] = useState(1)
-  const [pageSize] = useState(10)
-
-  const [totalCount, setTotalCount] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
-
   const [search, setSearch] = useState('')
+  const [moduleFilter, setModuleFilter] = useState<string>('ALL')
 
- const fetchPermissions = useCallback(async () => {
-  try {
-    setLoading(true)
-    setError(null)
+  const fetchPermissions = useCallback(async () => {
+    try {
+      setLoading(true)
+      setError(null)
 
-    console.log('Fetching permissions:', {
-      pageNumber,
-      pageSize,
-      search,
-    })
-
-    const response = await axiosClient.get(
-      '/api/v1/permissions',
-      {
+      const response = await axiosClient.get('/api/v1/permissions', {
         params: {
-          pageNumber: pageNumber,
-          pageSize: pageSize,
-          search: search || undefined,
+          pageNumber: 1,
+          pageSize: 200,
           sortBy: 'Module',
           sortDescending: false,
         },
-      },
-    )
+      })
 
-    const data = response.data?.data ?? response.data
-
-    console.log('Permission response:', data)
-
-    setPermissions(data?.items ?? [])
-    setTotalCount(data?.totalCount ?? 0)
-    setTotalPages(data?.totalPages ?? 0)
-  } catch (err: any) {
-    setError(
-      err?.response?.data?.message ??
-        'Không thể tải danh sách permission',
-    )
-  } finally {
-    setLoading(false)
-  }
-}, [pageNumber, pageSize, search])
+      const data = response.data?.data ?? response.data
+      const items: Permission[] = data?.items ?? []
+      setAllPermissions(items)
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.message ??
+          'Không thể tải danh mục quyền hệ thống.',
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
-    fetchPermissions()
+    void fetchPermissions()
   }, [fetchPermissions])
 
-  const createPermission = async (data: PermissionForm) => {
-    const response = await axiosClient.post(
-      '/api/v1/permissions',
-      data,
+  const enrichedPermissions = useMemo<EnrichedPermission[]>(() => {
+    return allPermissions
+      .map((permission) => {
+        const meta = getPermissionMeta(permission)
+        return {
+          ...permission,
+          vnLabel: meta.label,
+          vnDescription: meta.description,
+          vnModuleKey: meta.module,
+          vnModuleLabel: meta.moduleLabel,
+        }
+      })
+      .sort((a, b) => {
+        const orderDiff =
+          getModuleSortOrder(a.vnModuleKey) - getModuleSortOrder(b.vnModuleKey)
+        if (orderDiff !== 0) return orderDiff
+        return a.vnLabel.localeCompare(b.vnLabel, 'vi')
+      })
+  }, [allPermissions])
+
+  const moduleOptions = useMemo(() => {
+    const map = new Map<string, { key: string; label: string; count: number }>()
+    for (const item of enrichedPermissions) {
+      const existing = map.get(item.vnModuleKey)
+      if (existing) {
+        existing.count += 1
+      } else {
+        const meta = getModuleMeta(item.vnModuleKey)
+        map.set(item.vnModuleKey, {
+          key: item.vnModuleKey,
+          label: meta.label,
+          count: 1,
+        })
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => getModuleSortOrder(a.key) - getModuleSortOrder(b.key),
     )
-   
+  }, [enrichedPermissions])
 
-    await fetchPermissions()
+  const filteredPermissions = useMemo(() => {
+    const keyword = search.trim().toLowerCase()
 
-    return response.data
-  }
+    return enrichedPermissions.filter((item) => {
+      if (moduleFilter !== 'ALL' && item.vnModuleKey !== moduleFilter) {
+        return false
+      }
 
-  const updatePermission = async (
-    id: string,
-    data: PermissionForm,
-  ) => {
-    const response = await axiosClient.put(
-      `/api/v1/permissions/${id}`,
-      data,
-    )
+      if (!keyword) return true
 
-    await fetchPermissions()
+      return (
+        item.vnLabel.toLowerCase().includes(keyword) ||
+        item.vnDescription.toLowerCase().includes(keyword) ||
+        item.vnModuleLabel.toLowerCase().includes(keyword)
+      )
+    })
+  }, [enrichedPermissions, moduleFilter, search])
 
-    return response.data
-  }
+  const groupedModules = useMemo<PermissionModuleGroup[]>(() => {
+    const map = new Map<string, PermissionModuleGroup>()
 
-  const deletePermission = async (id: string) => {
-    await axiosClient.delete(
-      `/api/v1/permissions/${id}`,
-    )
+    for (const item of filteredPermissions) {
+      const existing = map.get(item.vnModuleKey)
+      if (existing) {
+        existing.permissions.push(item)
+      } else {
+        const meta = getModuleMeta(item.vnModuleKey)
+        map.set(item.vnModuleKey, {
+          key: item.vnModuleKey,
+          label: meta.label,
+          description: meta.description,
+          order: meta.order,
+          permissions: [item],
+        })
+      }
+    }
 
-    setPermissions((prev) =>
-      prev.filter((permission) => permission.id !== id),
-    )
-
-    setTotalCount((prev) => Math.max(0, prev - 1))
-  }
+    return Array.from(map.values()).sort((a, b) => a.order - b.order)
+  }, [filteredPermissions])
 
   return {
-    permissions,
+    groupedModules,
+    totalCount: filteredPermissions.length,
+    totalSystemPermissions: enrichedPermissions.length,
+    totalSystemModules: moduleOptions.length,
+    moduleOptions,
     loading,
     error,
 
-    pageNumber,
-    pageSize,
-    totalCount,
-    totalPages,
-
     search,
     setSearch,
-    setPageNumber,
-
-    createPermission,
-    updatePermission,
-    deletePermission,
+    moduleFilter,
+    setModuleFilter,
 
     refreshPermissions: fetchPermissions,
   }

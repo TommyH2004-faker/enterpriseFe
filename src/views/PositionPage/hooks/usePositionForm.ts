@@ -68,7 +68,7 @@ export const usePositionForm = (
         const data: UpdatePositionDTO = {
           id: editingPosition.id,
           code: form.code.trim().toUpperCase(),
-          name: form.name.trim(),
+          name: editingPosition.name,
           description: form.description.trim(),
           isActive: form.isActive,
         }

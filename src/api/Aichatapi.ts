@@ -3,7 +3,15 @@ import { isAxiosError } from 'axios'
 
 import axiosClient from './axiosClient'
 import { aiChatConfig } from './Aichat.config'
-import { AIChatApiResponse, ChatMessage, ChatSource, Conversation, SendMessageResult } from 'src/types/Aichat'
+import {
+  AIChatApiResponse,
+  AIChatScope,
+  AIChatScopeLevel,
+  ChatMessage,
+  ChatSource,
+  Conversation,
+  SendMessageResult,
+} from 'src/types/Aichat'
 
 const base = aiChatConfig.apiPrefix
 export const DEFAULT_TITLE = 'Cuộc trò chuyện mới'
@@ -41,10 +49,14 @@ export function toAIChatError(error: unknown): AIChatError {
       return new AIChatError('Không kết nối được tới máy chủ. Kiểm tra mạng hoặc Backend.', status)
     }
     if (status === 429) {
-      return new AIChatError('Bạn gửi quá nhiều yêu cầu. Hãy chờ một chút rồi thử lại.', status)
+      const message = firstErrorText(data?.errors) || data?.message
+      return new AIChatError(
+        message || 'Bạn gửi quá nhiều yêu cầu. Hãy chờ một chút rồi thử lại.',
+        status,
+      )
     }
     const text = firstErrorText(data?.errors) || data?.message
-    if (text) return new AIChatError(text, status)
+    if (text) return new AIChatError(text, status ? Number(status) : undefined)
     if (status === 404) return new AIChatError('Không tìm thấy dữ liệu yêu cầu.', status)
     return new AIChatError('Máy chủ gặp lỗi. Hãy thử lại sau.', status)
   }
@@ -146,6 +158,20 @@ async function call<T>(request: () => Promise<AxiosResponse<unknown>>): Promise<
 }
 
 export const aiChatApi = {
+  getScope: async (): Promise<AIChatScope> => {
+    const raw = await call<unknown>(() => axiosClient.get(`${base}/scope`))
+    const o = isObj(raw) ? raw : {}
+    const levelRaw = str(pick(o, 'scopeLevel', 'ScopeLevel'), 'employee') as AIChatScopeLevel
+    return {
+      scopeLevel: levelRaw,
+      roleLabel: str(pick(o, 'roleLabel', 'RoleLabel'), 'Nhân viên'),
+      scopeSummary: str(pick(o, 'scopeSummary', 'ScopeSummary')),
+      allowedProjectsCount: Number(pick(o, 'allowedProjectsCount', 'AllowedProjectsCount') ?? 0),
+      managedProjectsCount: Number(pick(o, 'managedProjectsCount', 'ManagedProjectsCount') ?? 0),
+      managedDepartmentsCount: Number(pick(o, 'managedDepartmentsCount', 'ManagedDepartmentsCount') ?? 0),
+    }
+  },
+
   createConversation: async (title?: string): Promise<Conversation> =>
     normalizeConversation(
       await call<unknown>(() => axiosClient.post(`${base}/conversations`, title ? { title } : {})),

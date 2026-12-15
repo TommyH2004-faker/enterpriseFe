@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './components/Aichatwidget.css'
 import { usePersistentState } from './hooks/Usepersistentstate'
 import { aiChatConfig } from 'src/api/Aichat.config'
@@ -31,6 +31,18 @@ export default function AIChatPage() {
   })
 
   const close = useCallback(() => setOpen(false), [setOpen])
+
+  useEffect(() => {
+    const handleLogout = () => {
+      setOpen(false)
+      setHasOpened(false)
+      setUnread(false)
+      setView('chat')
+    }
+
+    window.addEventListener('auth:logout', handleLogout)
+    return () => window.removeEventListener('auth:logout', handleLogout)
+  }, [setOpen])
 
   const toggle = () => {
     if (open) {

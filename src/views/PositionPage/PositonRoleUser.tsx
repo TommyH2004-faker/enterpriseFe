@@ -1,9 +1,12 @@
 import React, { useState } from 'react'
-import {
-  CCard,
-} from '@coreui/react'
-
-
+import { Navigate, useLocation } from 'react-router-dom'
+import { CCard } from '@coreui/react'
+import toast from 'react-hot-toast'
+import AppPagination from 'src/components/common/AppPagination'
+import ToastAlert from 'src/components/ToastAlert'
+import { useClientPagination } from 'src/hooks/usePagination'
+import { authStorage } from 'src/services/authStorage'
+import { saveLastErrorContext, type ErrorContextPayload } from 'src/utils/errorContext'
 import { usePositionFilters } from './hooks/usePositionFilters'
 import { usePositionForm } from './hooks/usePositionForm'
 import { usePositionStatistics } from './hooks/usePositionStatistics'
@@ -12,20 +15,10 @@ import PositionPageHeader from './components/PositionPageHeader'
 import PositionStatistics from './components/PositionStatistics'
 import PositionTableHeader from './components/PositionTableHeader'
 import PositionTable from './components/PositionTable'
-import PositionTableFooter from './components/PositionTableFooter'
 import PositionFormModal from './components/PositionFormModal'
 import PositionDeleteModal from './components/PositionDeleteModal'
-import toast from 'react-hot-toast'
-import ToastAlert from 'src/components/ToastAlert'
 
-// Components
-
-
-const PositionRoleUser = () => {
-  // =========================
-  // HOOKS - Data & Business Logic
-  // =========================
-
+const PositionRoleUserInner = () => {
   const {
     positions,
     loading,
@@ -43,6 +36,7 @@ const PositionRoleUser = () => {
     filteredPositions,
   } = usePositionFilters(positions)
 
+  const pagination = useClientPagination(filteredPositions, 10)
   const stats = usePositionStatistics(positions)
 
   const {
@@ -56,14 +50,10 @@ const PositionRoleUser = () => {
     closeModal,
     handleSubmit,
   } = usePositionForm(
-    () => {}, // onSubmitSuccess callback
+    () => {},
     createPosition as any,
-    updatePosition as any
+    updatePosition as any,
   )
-
-  // =========================
-  // Delete Modal State
-  // =========================
 
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [selectedPosition, setSelectedPosition] = useState<any>(null)
@@ -86,30 +76,23 @@ const PositionRoleUser = () => {
     try {
       await deletePosition(selectedPosition.id)
       closeDeleteModal()
-    } catch {
-      toast.error('Không thể xóa chức vụ. Do có nhân viên đang gắn với chức vụ này.')
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.errors?.[0]?.description ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Không thể xóa chức vụ. Vui lòng thử lại.'
+      toast.error(msg)
     }
   }
 
-  // =========================
-  // RENDER
-  // =========================
-
   return (
     <div className="role-user-page">
-      {/* Page Header */}
       <PositionPageHeader onAddClick={openCreateModal} />
-
-      {/* Error Alert */}
       <ToastAlert message={error} />
-
-      {/* Statistics Cards */}
       <PositionStatistics stats={stats} />
 
-      {/* Data Table Card */}
-      <CCard className="border-0 shadow-sm">
-        
-        {/* Table Header - Search & Filter */}
+      <CCard className="border-0 shadow-sm overflow-hidden">
         <PositionTableHeader
           search={search}
           statusFilter={statusFilter}
@@ -117,26 +100,27 @@ const PositionRoleUser = () => {
           onStatusFilterChange={setStatusFilter}
         />
 
-        {/* Table Body */}
         <PositionTable
-          positions={filteredPositions}
+          positions={pagination.pagedItems}
           loading={loading}
           onEdit={openEditModal}
           onDelete={openDeleteModal}
         />
 
-        {/* Table Footer */}
-        {!loading && filteredPositions.length > 0 && (
-          <PositionTableFooter
-            filteredCount={filteredPositions.length}
-            totalCount={positions.length}
-            show={true}
+        {!loading && (
+          <AppPagination
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalCount={pagination.totalCount}
+            totalPages={pagination.totalPages}
+            unitLabel="chức vụ"
+            loading={loading}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
           />
         )}
-
       </CCard>
 
-      {/* Create / Update Modal */}
       <PositionFormModal
         visible={showModal}
         loading={loading}
@@ -145,12 +129,9 @@ const PositionRoleUser = () => {
         formError={formError}
         onClose={closeModal}
         onSubmit={handleSubmit}
-        onFormChange={(updates) =>
-          setForm({ ...form, ...updates })
-        }
+        onFormChange={(updates) => setForm({ ...form, ...updates })}
       />
 
-      {/* Delete Confirmation Modal */}
       <PositionDeleteModal
         visible={showDeleteModal}
         loading={loading}
@@ -160,6 +141,25 @@ const PositionRoleUser = () => {
       />
     </div>
   )
+}
+
+const PositionRoleUser: React.FC = () => {
+  const location = useLocation()
+  const canAccess = authStorage.isAdmin() || authStorage.hasPermission('POSITION.VIEW')
+  if (!canAccess) {
+    const payload: ErrorContextPayload = {
+      status: 403,
+      code: 'Auth.Forbidden',
+      title: 'Bạn không có quyền truy cập trang này',
+      message: 'Tài khoản của bạn không có quyền truy cập trang này.',
+      detail: 'Vui lòng liên hệ quản trị viên nếu bạn cần được hỗ trợ.',
+      path: `${location.pathname}${location.search}`,
+      timestamp: Date.now(),
+    }
+    saveLastErrorContext(payload)
+    return <Navigate to="/403" replace state={payload} />
+  }
+  return <PositionRoleUserInner />
 }
 
 export default PositionRoleUser

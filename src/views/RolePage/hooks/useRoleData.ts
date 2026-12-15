@@ -18,6 +18,7 @@ export interface UseRoleDataReturn {
 
   // Actions
   setPageNumber: (page: number) => void
+  setPageSize: (size: number) => void
   setSearch: (search: string) => void
   setSortBy: (field: string) => void
   setSortDescending: (descending: boolean) => void
@@ -47,10 +48,15 @@ export const useRoleData = (): UseRoleDataReturn => {
   const [pagination, setPagination] = useState<RoleListResponse | null>(null)
 
   const [pageNumber, setPageNumber] = useState<number>(ROLE_DEFAULTS.PAGE_NUMBER)
-  const [pageSize] = useState<number>(ROLE_DEFAULTS.PAGE_SIZE)
+  const [pageSize, setPageSizeState] = useState<number>(ROLE_DEFAULTS.PAGE_SIZE)
   const [search, setSearch] = useState<string>('')
   const [sortBy, setSortBy] = useState<string>(ROLE_DEFAULTS.SORT_BY)
   const [sortDescending, setSortDescending] = useState<boolean>(ROLE_DEFAULTS.SORT_DESCENDING)
+
+  const setPageSize = useCallback((size: number) => {
+    setPageSizeState(size)
+    setPageNumber(ROLE_DEFAULTS.PAGE_NUMBER)
+  }, [])
 
   // =========================================================
   // LOAD DATA
@@ -138,6 +144,7 @@ export const useRoleData = (): UseRoleDataReturn => {
     totalRoles: pagination?.totalCount ?? 0,
 
     setPageNumber,
+    setPageSize,
     setSearch,
     setSortBy,
     setSortDescending,

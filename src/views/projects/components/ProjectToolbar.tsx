@@ -43,7 +43,7 @@ const ProjectToolbar: React.FC<Props> = ({
         <div className="d-flex flex-wrap gap-2 align-items-center">
           <div
             className="flex-grow-1"
-            style={{ minWidth: 260 }}
+            style={{ minWidth: 'min(100%, 220px)', flex: '1 1 220px' }}
           >
             <CFormInput
               value={search}

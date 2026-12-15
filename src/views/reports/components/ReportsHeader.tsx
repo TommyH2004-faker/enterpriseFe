@@ -67,7 +67,7 @@ const ReportsHeader: React.FC<ReportsHeaderProps> = ({
           ) : (
             <CIcon icon={cilCloudDownload} className="me-2" />
           )}
-          Export Excel
+          Xuất Excel
         </CButton>
 
         <CButton
@@ -77,7 +77,7 @@ const ReportsHeader: React.FC<ReportsHeaderProps> = ({
           onClick={onExportPdf}
         >
           <CIcon icon={cilFile} className="me-2" />
-          Export PDF
+          Xuất PDF
         </CButton>
       </div>
     </div>

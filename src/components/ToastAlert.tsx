@@ -14,9 +14,9 @@ const ToastAlert: React.FC<ToastAlertProps> = ({
   useEffect(() => {
     if (!message) return
 
-    if (type === 'success') toast.success(message)
-    else if (type === 'loading') toast.loading(message)
-    else toast.error(message)
+    if (type === 'success') toast.success(message, { id: `alert-success-${message}` })
+    else if (type === 'loading') toast.loading(message, { id: `alert-loading-${message}` })
+    else toast.error(message, { id: `alert-error-${message}` })
   }, [message, type])
 
   return null

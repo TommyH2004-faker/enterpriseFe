@@ -31,13 +31,16 @@ export interface MyProfile {
 }
 
 export interface UpdateMyProfileRequest {
-  username: string
-  email: string
-  firstName: string
-  lastName: string
-  phoneNumber: string | null
-  gender: number
-  dateOfBirth: string | null
+  username?: string
+  email?: string
+  fullName?: string
+  firstName?: string
+  lastName?: string
+  phoneNumber?: string | null
+  gender?: number
+  dateOfBirth?: string | null
+  clearDateOfBirth?: boolean
+  clearPhoneNumber?: boolean
 }
 
 export interface ChangePasswordRequest {

@@ -1,6 +1,7 @@
 import CIcon from '@coreui/icons-react'
 import { cilTrash } from '@coreui/icons'
 import { CSpinner } from '@coreui/react'
+import { confirmToast } from 'src/utils/confirmToast'
 import { Conversation } from 'src/types/Aichat'
 import { formatSidebarTime } from './chatformat'
 
@@ -23,8 +24,15 @@ export default function ChatConversationList({
   onSelect,
   onDelete,
 }: Props) {
-  const handleDelete = (c: Conversation) => {
-    if (window.confirm(`Xóa hội thoại "${c.title}"? Thao tác này không hoàn tác được.`)) {
+  const handleDelete = async (c: Conversation) => {
+    const confirmed = await confirmToast({
+      title: `Xóa hội thoại "${c.title}"?`,
+      description: 'Thao tác này sẽ xóa vĩnh viễn lịch sử hội thoại AI và không thể hoàn tác.',
+      confirmText: 'Xóa hội thoại',
+      cancelText: 'Hủy',
+      variant: 'danger',
+    })
+    if (confirmed) {
       onDelete(c.id)
     }
   }

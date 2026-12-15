@@ -81,10 +81,18 @@ const PositionFormModal: React.FC<PositionFormModalProps> = ({
           <CFormInput
             value={form.name}
             placeholder={POSITION_MESSAGES.PLACEHOLDER_NAME}
-            onChange={(e) =>
+            disabled={Boolean(editingPosition)}
+            readOnly={Boolean(editingPosition)}
+            onChange={(e) => {
+              if (editingPosition) return
               onFormChange({ name: e.target.value })
-            }
+            }}
           />
+          {editingPosition && (
+            <div className="form-text text-muted small mt-1">
+              Tên chức vụ được khóa cứng để đảm bảo nghiệp vụ quản lý và phân quyền phòng ban.
+            </div>
+          )}
         </div>
 
         {/* Description */}

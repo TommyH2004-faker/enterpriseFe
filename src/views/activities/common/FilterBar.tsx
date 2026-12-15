@@ -29,9 +29,12 @@ export default function FilterBar({
   children,
 }: Props) {
   return (
-    <div className="d-flex flex-wrap align-items-center gap-3">
+    <div className="d-flex flex-wrap align-items-center gap-2 gap-md-3">
       {/* Search Input */}
-      <CInputGroup className="flex-grow-1" style={{ minWidth: '250px', maxWidth: '400px' }}>
+      <CInputGroup
+        className="flex-grow-1"
+        style={{ minWidth: 'min(100%, 240px)', maxWidth: '400px' }}
+      >
         <CInputGroupText><CIcon icon={cilSearch} /></CInputGroupText>
         <CFormInput
           value={value.search}
@@ -42,21 +45,23 @@ export default function FilterBar({
       </CInputGroup>
 
       {/* Date Range */}
-      <CInputGroup style={{ width: 'auto' }}>
+      <div className="d-flex flex-wrap flex-sm-nowrap align-items-center gap-1 flex-grow-1 flex-sm-grow-0">
         <CFormInput
           type="date"
           value={value.fromDate}
           max={value.toDate || undefined}
+          style={{ minWidth: '140px', flex: '1 1 140px' }}
           onChange={(e) => onChange({ fromDate: e.target.value })}
         />
-        <CInputGroupText className="bg-light text-body-secondary px-2">-</CInputGroupText>
+        <span className="text-body-secondary px-1 d-none d-sm-inline">-</span>
         <CFormInput
           type="date"
           value={value.toDate}
           min={value.fromDate || undefined}
+          style={{ minWidth: '140px', flex: '1 1 140px' }}
           onChange={(e) => onChange({ toDate: e.target.value })}
         />
-      </CInputGroup>
+      </div>
 
       {/* Selects from children */}
       <div className="d-flex flex-wrap gap-2 flex-grow-1">

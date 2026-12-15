@@ -81,9 +81,12 @@ const ProjectEditDrawer: React.FC<Props> = ({
   onPriorityChange,
 }) => {
   return (
-    <COffcanvas placement="end" 
-    visible={visible} 
-    onHide={onClose} >
+    <COffcanvas
+      placement="end"
+      visible={visible}
+      onHide={onClose}
+      style={{ width: 'min(500px, 100vw)' }}
+    >
     <COffcanvasHeader>
         <COffcanvasTitle>
         Chỉnh sửa dự án
@@ -202,19 +205,19 @@ const ProjectEditDrawer: React.FC<Props> = ({
             }
           >
             <option value="Low">
-              Low
+              Thấp
             </option>
 
             <option value="Medium">
-              Medium
+              Trung bình
             </option>
 
             <option value="High">
-              High
+              Cao
             </option>
 
             <option value="Critical">
-              Critical
+              Khẩn cấp
             </option>
           </CFormSelect>
         </div>

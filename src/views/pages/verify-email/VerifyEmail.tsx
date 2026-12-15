@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { CButton, CCard, CCardBody, CSpinner } from '@coreui/react'
+import { CButton, CCard, CCardBody, CFormInput, CSpinner } from '@coreui/react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { MailCheck, RefreshCw } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { authApi, getErrorMessage, getHttpErrorMessage } from '../../../api/authApi'
 import ToastAlert from 'src/components/ToastAlert'
+import AuthBrandPanel from '../login/AuthBrandPanel'
+import '../login/Login.scss'
 
 type VerificationState = 'loading' | 'error'
 
@@ -11,6 +15,15 @@ const VerifyEmail: React.FC = () => {
   const [searchParams] = useSearchParams()
   const [state, setState] = useState<VerificationState>('loading')
   const [errorMessage, setErrorMessage] = useState('')
+  const [emailInput, setEmailInput] = useState(() => searchParams.get('email')?.trim() || '')
+  const [resending, setResending] = useState(false)
+  const [countdown, setCountdown] = useState(0)
+
+  useEffect(() => {
+    if (countdown <= 0) return
+    const timer = window.setTimeout(() => setCountdown((c) => c - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [countdown])
 
   useEffect(() => {
     const email = searchParams.get('email')
@@ -51,28 +64,96 @@ const VerifyEmail: React.FC = () => {
     }
   }, [navigate, searchParams])
 
+  const handleResend = async () => {
+    const target = emailInput.trim()
+    if (!target) {
+      toast.error('Vui lòng nhập email đã đăng ký để gửi lại liên kết kích hoạt.')
+      return
+    }
+    try {
+      setResending(true)
+      const res = await authApi.resendVerification(target)
+      if (!res.isSuccess) {
+        toast.error(getErrorMessage(res.errors, res.message || 'Không thể gửi lại email xác thực.'))
+        return
+      }
+      toast.success(`Đã gửi lại liên kết kích hoạt tới ${target}. Vui lòng kiểm tra hộp thư.`)
+      setCountdown(60)
+    } catch (error) {
+      toast.error(getHttpErrorMessage(error, 'Không thể gửi lại email xác thực.'))
+    } finally {
+      setResending(false)
+    }
+  }
+
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center bg-light p-4">
-      <CCard className="shadow-sm border-0" style={{ width: '100%', maxWidth: '480px' }}>
-        <CCardBody className="p-4 p-md-5 text-center">
-          {state === 'loading' ? (
-            <>
-              <CSpinner color="primary" className="mb-4" />
-              <h2 className="fw-bold text-dark mb-2">Đang kích hoạt tài khoản</h2>
-              <p className="text-muted mb-0">Vui lòng chờ trong giây lát.</p>
-            </>
-          ) : (
-            <>
-              <ToastAlert message={`Kích hoạt thất bại: ${errorMessage}`} />
-              <Link to="/login" className="text-decoration-none">
-              <CButton color="primary">
-                Quay lại đăng nhập
-              </CButton>
-            </Link>
-            </>
-          )}
-        </CCardBody>
-      </CCard>
+    <div className="auth-page">
+      <AuthBrandPanel />
+
+      <main className="auth-form-panel">
+        <CCard className="auth-card">
+          <CCardBody className="auth-card-body text-center">
+            <div className="auth-icon-badge mb-3" aria-hidden="true">
+              <MailCheck size={22} />
+            </div>
+            {state === 'loading' ? (
+              <>
+                <div className="mb-3">
+                  <CSpinner color="primary" />
+                </div>
+                <h2 className="auth-form-title">Đang kích hoạt tài khoản</h2>
+                <p className="auth-form-subtitle">Vui lòng chờ trong giây lát.</p>
+              </>
+            ) : (
+              <>
+                <ToastAlert message={`Kích hoạt thất bại: ${errorMessage}`} />
+                <div className="mt-3 text-start">
+                  <label htmlFor="resend-verify-email" className="auth-label">
+                    Email nhận lại liên kết kích hoạt
+                  </label>
+                  <CFormInput
+                    id="resend-verify-email"
+                    type="email"
+                    value={emailInput}
+                    placeholder="email@company.com"
+                    disabled={resending}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                  />
+                </div>
+                <div className="d-grid gap-2 mt-3">
+                  <CButton
+                    type="button"
+                    color="light"
+                    className="auth-secondary-btn w-100 d-inline-flex align-items-center justify-content-center gap-2"
+                    disabled={resending || countdown > 0}
+                    onClick={() => void handleResend()}
+                  >
+                    {resending ? (
+                      <>
+                        <CSpinner size="sm" />
+                        <span>Đang gửi lại...</span>
+                      </>
+                    ) : countdown > 0 ? (
+                      <span>Gửi lại sau {countdown}s</span>
+                    ) : (
+                      <>
+                        <RefreshCw size={15} />
+                        <span>Gửi lại email xác thực</span>
+                      </>
+                    )}
+                  </CButton>
+
+                  <Link to="/login" className="text-decoration-none">
+                    <CButton color="primary" className="auth-primary-btn w-100">
+                      Quay lại đăng nhập
+                    </CButton>
+                  </Link>
+                </div>
+              </>
+            )}
+          </CCardBody>
+        </CCard>
+      </main>
     </div>
   )
 }

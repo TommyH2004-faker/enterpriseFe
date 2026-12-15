@@ -192,25 +192,6 @@ const ErrorStatusPage: React.FC<ErrorStatusPageProps> = ({
             </div>
           ) : null}
 
-          {(resolvedCode || resolvedPath || resolvedTraceId) && (
-            <div className="d-flex flex-wrap gap-2 mt-3 pt-2 border-top border-secondary border-opacity-25">
-              {resolvedCode ? (
-                <CBadge color="secondary" className="fw-normal px-2 py-1">
-                  Mã lỗi: {resolvedCode}
-                </CBadge>
-              ) : null}
-              {resolvedPath ? (
-                <CBadge color="light" textColor="dark" className="fw-normal border px-2 py-1">
-                  Đường dẫn: {resolvedPath}
-                </CBadge>
-              ) : null}
-              {resolvedTraceId ? (
-                <CBadge color="light" textColor="dark" className="fw-normal border px-2 py-1">
-                  Trace ID: {resolvedTraceId}
-                </CBadge>
-              ) : null}
-            </div>
-          )}
         </div>
 
         {/* Các nút điều hướng */}

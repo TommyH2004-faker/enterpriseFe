@@ -13,24 +13,28 @@ const ReportsKpiCards: React.FC<ReportsKpiCardsProps> = ({ kpi }) => {
       value: kpi.exportableReportsCount,
       sub: `${kpi.totalProjects} dự án · ${kpi.totalTasks} công việc`,
       color: 'primary',
+      badge: 'Sẵn sàng',
     },
     {
-      label: 'On track',
+      label: 'Dự án đúng tiến độ',
       value: kpi.onTrackProjects,
-      sub: `Hoàn thành chung: ${kpi.overallCompletionRate}%`,
+      sub: `Tỷ lệ hoàn thành chung: ${kpi.overallCompletionRate}%`,
       color: 'success',
+      badge: 'Ổn định',
     },
     {
-      label: 'At risk',
+      label: 'Dự án có nguy cơ trễ',
       value: kpi.atRiskProjects,
       sub: `${kpi.inProgressTasks} việc đang thực hiện`,
       color: 'warning',
+      badge: 'Cần theo dõi',
     },
     {
-      label: 'Behind',
+      label: 'Dự án đang trễ tiến độ',
       value: kpi.behindProjects,
       sub: `${kpi.overdueTasks} việc quá hạn`,
       color: 'danger',
+      badge: 'Cần xử lý',
     },
   ]
 
@@ -50,7 +54,7 @@ const ReportsKpiCards: React.FC<ReportsKpiCardsProps> = ({ kpi }) => {
                 <div className="text-muted small mt-1">{item.sub}</div>
               </div>
               <CBadge color={item.color} shape="rounded-pill">
-                Live
+                {item.badge}
               </CBadge>
             </CCardBody>
           </CCard>

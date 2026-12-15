@@ -14,11 +14,13 @@ export interface DashboardSummaryDto {
   totalProjects: number
   totalTasks: number
   completedTasks: number
+  tasksCompletedLast28Days: number
   inProgressTasks: number
   overdueTasks: number
   tasksDueToday: number
   tasksByStatus: DashboardTaskStatusDto[]
   tasksByPriority: DashboardTaskPriorityDto[]
+  isPersonalTaskScope?: boolean
 }
 
 export interface DashboardWeeklyTrendDto {
@@ -28,13 +30,10 @@ export interface DashboardWeeklyTrendDto {
   endDate: string
   tasksCreated: number
   tasksCompleted: number
-  tasksInProgress: number
-  completionRate: number
 }
 
 export interface DashboardWeeklyTrendResponse {
   totalTasksCreated: number
   totalTasksCompleted: number
-  averageCompletionRate: number
   weeks: DashboardWeeklyTrendDto[]
 }

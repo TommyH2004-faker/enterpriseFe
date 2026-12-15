@@ -56,7 +56,32 @@ export interface ProjectMemberResponse {
   name: string
   email: string
   role: string
+  projectRole?: string
   department: string
+  isProjectManager?: boolean
+  isDepartmentManager?: boolean
+  isMandatoryMember?: boolean
+}
+
+export interface IncompleteTaskSummary {
+  id: string
+  title: string
+  status: string
+  dueDate?: string | null
+}
+
+export interface MemberRemovalCheckResponse {
+  canRemove: boolean
+  blockReason?: string | null
+  incompleteTaskCount: number
+  completedTaskCount: number
+  suggestedAssigneeUserId?: string | null
+  incompleteTasks: IncompleteTaskSummary[]
+}
+
+export interface RemoveProjectMemberPayload {
+  taskAction?: 'Reassign' | 'Unassign' | null
+  reassignToUserId?: string | null
 }
 
 export interface CreateTaskParams {
@@ -183,6 +208,11 @@ export const projectService = {
     await axiosClient.post(`${BASE_URL}/${projectId}/start`)
   },
 
+  /** POST /api/v1/projects/{projectId}/request-activation — Thành viên báo PM kích hoạt (chỉ 1 lần) */
+  async requestActivation(projectId: string): Promise<void> {
+    await axiosClient.post(`${BASE_URL}/${projectId}/request-activation`)
+  },
+
   /** POST /api/v1/projects/{projectId}/hold — BẮT BUỘC có lý do */
   async hold(projectId: string, reason: string): Promise<void> {
     await axiosClient.post(`${BASE_URL}/${projectId}/hold`, { reason })
@@ -191,6 +221,11 @@ export const projectService = {
   /** POST /api/v1/projects/{projectId}/resume */
   async resume(projectId: string): Promise<void> {
     await axiosClient.post(`${BASE_URL}/${projectId}/resume`)
+  },
+
+  /** POST /api/v1/projects/{projectId}/planning — Đưa dự án về trạng thái Đang lên kế hoạch (Planning) */
+  async returnToPlanning(projectId: string, reason?: string): Promise<void> {
+    await axiosClient.post(`${BASE_URL}/${projectId}/planning`, reason ? { reason } : {})
   },
 
   /** POST /api/v1/projects/{projectId}/complete */
@@ -238,9 +273,35 @@ export const projectService = {
     await axiosClient.post(`${BASE_URL}/${projectId}/members`, body)
   },
 
+  /** GET /api/v1/projects/{projectId}/members/{userId}/removal-check */
+  async getMemberRemovalCheck(
+    projectId: string,
+    userId: string,
+  ): Promise<MemberRemovalCheckResponse> {
+    const response = await axiosClient.get<Envelope<MemberRemovalCheckResponse>>(
+      `${BASE_URL}/${projectId}/members/${userId}/removal-check`,
+    )
+    return unwrap(response.data)
+  },
+
   /** DELETE /api/v1/projects/{projectId}/members/{userId} */
-  async removeProjectMember(projectId: string, userId: string): Promise<void> {
-    await axiosClient.delete(`${BASE_URL}/${projectId}/members/${userId}`)
+  async removeProjectMember(
+    projectId: string,
+    userId: string,
+    payload?: RemoveProjectMemberPayload,
+  ): Promise<void> {
+    await axiosClient.delete(`${BASE_URL}/${projectId}/members/${userId}`, {
+      params: {
+        taskAction: payload?.taskAction || undefined,
+        reassignToUserId: payload?.reassignToUserId || undefined,
+      },
+      data: payload
+        ? {
+            taskAction: payload.taskAction ?? null,
+            reassignToUserId: payload.reassignToUserId ?? null,
+          }
+        : undefined,
+    })
   },
 
   /** POST /api/v1/projects/{projectId}/change-manager (Admin only) */

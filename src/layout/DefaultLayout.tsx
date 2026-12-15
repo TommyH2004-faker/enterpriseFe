@@ -38,11 +38,11 @@ import AIChatPage from 'src/views/pages/AIChat/Aichatpage'
  */
 const DefaultLayout = () => {
   return (
-    <div>
+    <div className="app-layout-root">
       <AppSidebar />
-      <div className="wrapper d-flex flex-column min-vh-100">
+      <div className="wrapper d-flex flex-column min-vh-100 min-w-0">
         <AppHeader />
-        <div className="body flex-grow-1">
+        <div className="body flex-grow-1 min-w-0">
           <AppContent />
         </div>
         <AppFooter />

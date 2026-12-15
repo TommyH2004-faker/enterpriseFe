@@ -37,7 +37,8 @@ export const useUserFilters = (
         roleFilter === 'all' ||
         user.roles?.some(
           (role) =>
-            role.id === roleFilter,
+            role.id === roleFilter ||
+            role.code?.toUpperCase() === roleFilter.toUpperCase(),
         )
 
       return (

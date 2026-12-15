@@ -14,6 +14,8 @@ import {
   CTableRow,
 } from '@coreui/react'
 import { CChartBar } from '@coreui/react-chartjs'
+import AppPagination from 'src/components/common/AppPagination'
+import { useClientPagination } from 'src/hooks/usePagination'
 import {
   CustomReportDisplayMode,
   CustomReportGroupBy,
@@ -60,7 +62,8 @@ const CustomReportCard: React.FC<CustomReportCardProps> = ({
   onGroupByChange,
   onDisplayModeChange,
 }) => {
-  const displayedRows = expanded ? rows : rows.slice(0, 5)
+  const pagination = useClientPagination(rows, expanded ? 10 : 5)
+  const displayedRows = pagination.pagedItems
 
   return (
     <CCard className="shadow-sm border-0 h-100">
@@ -216,6 +219,21 @@ const CustomReportCard: React.FC<CustomReportCardProps> = ({
               )}
             </CTableBody>
           </CTable>
+        )}
+
+        {rows.length > 0 && (
+          <AppPagination
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalCount={pagination.totalCount}
+            totalPages={pagination.totalPages}
+            unitLabel="nhóm"
+            compact={!expanded}
+            pageSizeOptions={[5, 10, 20, 50]}
+            className="px-0 pb-0 mt-2"
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
         )}
       </CCardBody>
     </CCard>

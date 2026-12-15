@@ -50,7 +50,7 @@ const FeaturePage: React.FC<FeaturePageProps> = ({ title, subtitle, actions = []
     <div className="py-2">
       <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
-          <h1 className="h3 fw-bold mb-1 text-light">{title}</h1>
+          <h1 className="h3 fw-bold mb-1 text-body">{title}</h1>
           <div className="text-muted">{subtitle}</div>
         </div>
         {actions.length > 0 && (
@@ -69,7 +69,7 @@ const FeaturePage: React.FC<FeaturePageProps> = ({ title, subtitle, actions = []
           {stats.map((stat) => (
             <CCol xs={12} sm={6} xl={stats.length > 4 ? 3 : 4} key={stat.label}>
               <CCard className="h-100 shadow-sm border-0">
-                <CCardBody className="p-4">
+                <CCardBody className="p-3 p-md-4">
                   <div className="d-flex justify-content-between align-items-start mb-3">
                     <div className={`bg-${colorClassMap[stat.color ?? 'primary']} bg-opacity-10 text-${colorClassMap[stat.color ?? 'primary']} rounded d-inline-flex align-items-center justify-content-center`} style={{ width: '48px', height: '48px' }}>
                       <strong>{stat.label.charAt(0)}</strong>
@@ -90,20 +90,20 @@ const FeaturePage: React.FC<FeaturePageProps> = ({ title, subtitle, actions = []
           {sections.map((section) => (
             <CCol xs={12} lg={6} key={section.title}>
               <CCard className="h-100 shadow-sm border-0">
-                <CCardHeader className="bg-white border-bottom-0 pt-4 px-4 pb-0">
-                  <div className="fw-bold text-light">{section.title}</div>
+                <CCardHeader className="bg-transparent border-bottom-0 pt-3 pt-md-4 px-3 px-md-4 pb-0">
+                  <div className="fw-bold text-body">{section.title}</div>
                   {section.subtitle && <div className="text-muted small mt-1">{section.subtitle}</div>}
                 </CCardHeader>
-                <CCardBody className="p-4">
+                <CCardBody className="p-3 p-md-4">
                   <div className="d-grid gap-3">
                     {section.items.map((item) => (
-                      <div key={item.label} className="d-flex justify-content-between align-items-start gap-3 pb-3 border-bottom">
+                      <div key={item.label} className="d-flex justify-content-between align-items-start gap-3 pb-3 border-bottom flex-wrap">
                         <div>
-                          <div className="fw-semibold text-light">{item.label}</div>
+                          <div className="fw-semibold text-body">{item.label}</div>
                           {item.meta && <div className="text-muted small">{item.meta}</div>}
                         </div>
                         <div className="text-end">
-                          <div className="fw-semibold text-light">{item.value}</div>
+                          <div className="fw-semibold text-body">{item.value}</div>
                           {item.badge && <CBadge color={item.badgeColor ?? 'secondary'} shape="rounded-pill">{item.badge}</CBadge>}
                         </div>
                       </div>

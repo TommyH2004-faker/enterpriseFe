@@ -49,9 +49,11 @@ const LANGUAGE_STORAGE_KEY = 'app_language'
 const THEME_STORAGE_KEY = 'coreui-free-react-admin-template-theme'
 
 const getSavedLanguage = (): AppLanguage => {
+  // Hiện tại giao diện toàn hệ thống thống nhất tiếng Việt; giữ hàm đọc cấu hình để bật lại đa ngôn ngữ sau
   try {
     const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY)
-    return saved === 'en' ? 'en' : 'vi'
+    void saved
+    return 'vi'
   } catch {
     return 'vi'
   }
@@ -59,25 +61,25 @@ const getSavedLanguage = (): AppLanguage => {
 
 const COPY = {
   vi: {
-    pageTitle: 'Cài đặt Hệ thống',
+    pageTitle: 'Hồ sơ & Cài đặt cá nhân',
     pageSubtitle: 'Quản lý hồ sơ cá nhân, mật khẩu, thông báo và giao diện hiển thị',
     tabs: {
       profile: 'Hồ sơ & Mật khẩu',
       notifications: 'Thông báo',
-      appearance: 'Giao diện & Ngôn ngữ',
+      appearance: 'Giao diện',
     },
-    appearanceTitle: 'Giao diện & Ngôn ngữ',
-    themeLabel: 'Chế độ hiển thị (Theme)',
+    appearanceTitle: 'Giao diện hiển thị',
+    themeLabel: 'Chế độ hiển thị',
     themeHint: 'Thay đổi chế độ sáng/tối áp dụng ngay trên toàn bộ ứng dụng và đồng bộ với thanh tiêu đề.',
     themes: {
-      light: { title: 'Sáng (Light)', desc: 'Giao diện sáng rõ ban ngày' },
-      dark: { title: 'Tối (Dark)', desc: 'Giảm mỏi mắt trong môi trường tối' },
-      auto: { title: 'Tự động (Auto)', desc: 'Theo cài đặt hệ điều hành' },
+      light: { title: 'Giao diện sáng', desc: 'Giao diện sáng rõ ban ngày' },
+      dark: { title: 'Giao diện tối', desc: 'Giảm mỏi mắt trong môi trường tối' },
+      auto: { title: 'Theo thiết bị', desc: 'Theo cài đặt hệ điều hành' },
     },
     languageLabel: 'Ngôn ngữ hiển thị',
     languageHint: 'Lựa chọn ngôn ngữ được lưu trên trình duyệt và áp dụng cho ngôn ngữ giao diện cài đặt.',
-    saveAppearance: 'Lưu tùy chọn giao diện & ngôn ngữ',
-    savedAppearanceToast: 'Đã lưu cài đặt giao diện và ngôn ngữ!',
+    saveAppearance: 'Lưu tùy chọn giao diện',
+    savedAppearanceToast: 'Đã lưu cài đặt giao diện!',
   },
   en: {
     pageTitle: 'System Settings',
@@ -154,6 +156,10 @@ const Settings: React.FC = () => {
     document.documentElement.lang = nextLang
     window.dispatchEvent(new CustomEvent('app:language-changed', { detail: nextLang }))
   }
+  // Giữ tham chiếu phục vụ tính năng i18n khi bật lại UI chọn ngôn ngữ
+  void handleLanguageChange
+  void cilGlobeAlt
+  void CFormSelect
 
   const handleSaveAppearance = () => {
     setColorMode(selectedTheme)
@@ -451,7 +457,8 @@ const Settings: React.FC = () => {
                     </CRow>
                   </div>
 
-                  {/* Chọn Ngôn ngữ */}
+                  {/* Tạm ẩn UI chọn "Ngôn ngữ hiển thị" vì hiện tại chỉ dịch trang Cài đặt trong khi các màn khác vẫn dùng tiếng Việt.
+                      Giữ nguyên code i18n phía trên để bật lại khối dưới đây khi hoàn thiện đa ngôn ngữ toàn hệ thống:
                   <div className="mb-4 pt-3 border-top">
                     <CFormLabel
                       htmlFor="settingsLanguageSelect"
@@ -471,6 +478,7 @@ const Settings: React.FC = () => {
                       <option value="en">English (Tiếng Anh)</option>
                     </CFormSelect>
                   </div>
+                  */}
 
                   <CButton color="primary" type="submit" className="fw-medium px-4">
                     {t.saveAppearance}

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePersistentState } from './Usepersistentstate'
-import { aiChatConfig } from 'src/api/Aichat.config'
-import { ChatMessage, Conversation } from 'src/types/Aichat'
+import { getAIChatActiveConversationKey, getFallbackClientScope } from 'src/api/Aichat.config'
+import { AIChatScope, ChatMessage, Conversation } from 'src/types/Aichat'
 import { aiChatApi, DEFAULT_TITLE, toAIChatError } from 'src/api/Aichatapi'
+import { authStorage } from 'src/services/authStorage'
 
 
 interface Options {
@@ -20,12 +21,16 @@ const truncate = (text: string, max: number) =>
  * vẫn giữ nguyên state khi người dùng chuyển trang.
  */
 export function useAIChat({ enabled, onAnswer }: Options) {
+  const [currentUserId, setCurrentUserId] = useState<string>(() => authStorage.getCurrentUserId())
+  const activeConvKey = getAIChatActiveConversationKey(currentUserId)
+
   const [activeId, setActiveId] = usePersistentState<string | null>(
-    aiChatConfig.storageKeys.activeConversation,
+    activeConvKey,
     null,
   )
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [scope, setScope] = useState<AIChatScope>(() => getFallbackClientScope())
   const [loadingList, setLoadingList] = useState(false)
   const [loadingMessages, setLoadingMessages] = useState(false)
   const [sending, setSending] = useState(false)
@@ -39,10 +44,50 @@ export function useAIChat({ enabled, onAnswer }: Options) {
   // Hội thoại vừa tạo trong lúc gửi: không tải lại tin nhắn để khỏi mất tin đang hiển thị
   const skipLoadRef = useRef<string | null>(null)
 
+  useEffect(() => {
+    const syncAuthIdentity = () => {
+      const nextUserId = authStorage.getCurrentUserId()
+      setCurrentUserId((prev) => {
+        if (prev !== nextUserId) {
+          listLoadedRef.current = false
+          skipLoadRef.current = null
+          setConversations([])
+          setMessages([])
+          setScope(getFallbackClientScope())
+          setError(null)
+        }
+        return nextUserId
+      })
+    }
+
+    const handleLogout = () => {
+      listLoadedRef.current = false
+      skipLoadRef.current = null
+      setCurrentUserId('')
+      setActiveId(null)
+      setConversations([])
+      setMessages([])
+      setScope(getFallbackClientScope())
+      setError(null)
+    }
+
+    window.addEventListener('auth:token-updated', syncAuthIdentity)
+    window.addEventListener('auth:logout', handleLogout)
+    return () => {
+      window.removeEventListener('auth:token-updated', syncAuthIdentity)
+      window.removeEventListener('auth:logout', handleLogout)
+    }
+  }, [setActiveId])
+
   const loadConversations = useCallback(async () => {
     setLoadingList(true)
     try {
-      setConversations(await aiChatApi.getConversations())
+      const [convList, serverScope] = await Promise.all([
+        aiChatApi.getConversations(),
+        aiChatApi.getScope().catch(() => getFallbackClientScope()),
+      ])
+      setConversations(convList)
+      setScope(serverScope)
     } catch (e) {
       setError(toAIChatError(e).message)
     } finally {
@@ -200,6 +245,7 @@ export function useAIChat({ enabled, onAnswer }: Options) {
     activeTitle,
     conversations,
     messages,
+    scope,
     loadingList,
     loadingMessages,
     sending,

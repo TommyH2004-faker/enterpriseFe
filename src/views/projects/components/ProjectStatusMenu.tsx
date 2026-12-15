@@ -9,6 +9,7 @@ import {
   CDropdownToggle,
 } from '@coreui/react'
 import { ProjectStatus } from 'src/types/ProjectType/project'
+import { getProjectStatusLabel } from 'src/utils/projectPriority'
 
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
   onStart: () => void
   onHold: () => void
   onResume: () => void
+  onReturnToPlanning?: () => void
   onComplete: () => void
   onCancel: () => void
   onReopen: () => void
@@ -33,6 +35,7 @@ const ProjectStatusMenu: React.FC<Props> = ({
   onStart,
   onHold,
   onResume,
+  onReturnToPlanning,
   onComplete,
   onCancel,
   onReopen,
@@ -43,7 +46,7 @@ const ProjectStatusMenu: React.FC<Props> = ({
         color="light"
         disabled={loading}
       >
-        {status}
+        {getProjectStatusLabel(status)}
       </CDropdownToggle>
 
       <CDropdownMenu>

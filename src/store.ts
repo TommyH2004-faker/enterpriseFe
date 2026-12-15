@@ -15,8 +15,13 @@ import { legacy_createStore as createStore } from 'redux'
  * @property {boolean} sidebarShow - Controls sidebar visibility (true = visible, false = hidden)
  * @property {string} theme - Current theme mode ('light', 'dark', or 'auto')
  */
+const getInitialSidebarShow = (): boolean => {
+  if (typeof window === 'undefined') return true
+  return window.innerWidth >= 992
+}
+
 const initialState = {
-  sidebarShow: true,
+  sidebarShow: getInitialSidebarShow(),
   sidebarUnfoldable: false,
   theme: 'light',
 }

@@ -11,7 +11,14 @@ import {
   CDropdownMenu,
   CDropdownToggle,
 } from '@coreui/react'
-import { cilAccountLogout, cilEnvelopeOpen, cilFile, cilTask, cilUser } from '@coreui/icons'
+import {
+  cilAccountLogout,
+  cilEnvelopeOpen,
+  cilFile,
+  cilSettings,
+  cilTask,
+  cilUser,
+} from '@coreui/icons'
 import CIcon from '@coreui/icons-react'
 
 import { headerService, NotificationData } from 'src/services/headerService'
@@ -45,9 +52,23 @@ const AppHeaderDropdown = () => {
 
     const unsubscribe = profileService.subscribeProfileChanged(setMe)
 
+    const handleLogoutEvent = () => {
+      setMe(null)
+      setProjectCount(0)
+      setNotifications({
+        updates: 0,
+        messages: 0,
+        tasks: 0,
+        comments: 0,
+      })
+    }
+
+    window.addEventListener('auth:logout', handleLogoutEvent)
+
     return () => {
       cancelled = true
       unsubscribe()
+      window.removeEventListener('auth:logout', handleLogoutEvent)
     }
   }, [])
 
@@ -117,28 +138,27 @@ const AppHeaderDropdown = () => {
 
       <CDropdownMenu className="pt-0 dropdown-menu-end">
         <CDropdownHeader className="bg-body-secondary fw-semibold mb-2">
-          {displayName || 'Account'}
+          {displayName || 'Tài khoản'}
         </CDropdownHeader>
 
         <CDropdownItem
-          onClick={() => handleNavigate('/messages', 'messages')}
+          onClick={() => handleNavigate('/settings', 'profile')}
           style={{ cursor: 'pointer' }}
         >
-          <CIcon icon={cilEnvelopeOpen} className="me-2" />
-          Messages
-          {!loading && notifications.messages > 0 && (
-            <CBadge color="success" className="ms-2">
-              {notifications.messages}
-            </CBadge>
-          )}
+          <CIcon icon={cilUser} className="me-2" />
+          Hồ sơ cá nhân
         </CDropdownItem>
+
+
+        <CDropdownDivider />
+
 
         <CDropdownItem
           onClick={() => handleNavigate('/tasks', 'tasks')}
           style={{ cursor: 'pointer' }}
         >
           <CIcon icon={cilTask} className="me-2" />
-          Tasks
+          Công việc
           {!loading && notifications.tasks > 0 && (
             <CBadge color="danger" className="ms-2">
               {notifications.tasks}
@@ -151,7 +171,7 @@ const AppHeaderDropdown = () => {
           style={{ cursor: 'pointer' }}
         >
           <CIcon icon={cilFile} className="me-2" />
-          Projects
+          Dự án
           <CBadge color="primary" className="ms-2">
             {projectCount}
           </CBadge>
@@ -164,7 +184,7 @@ const AppHeaderDropdown = () => {
           style={{ cursor: 'pointer', color: '#dc3545' }}
         >
           <CIcon icon={cilAccountLogout} className="me-2" />
-          Logout
+          Đăng xuất
         </CDropdownItem>
       </CDropdownMenu>
     </CDropdown>

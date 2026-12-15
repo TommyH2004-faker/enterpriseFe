@@ -18,6 +18,8 @@ export const attachmentService = {
     page?: number
     pageSize?: number
     keyword?: string
+    projectId?: string
+    taskId?: string
     contentType?: string
     sortBy?: 'UploadedAt' | 'OriginalFileName' | 'FileSize'
     sortDirection?: 'asc' | 'desc'
@@ -29,6 +31,8 @@ export const attachmentService = {
           page: params.page ?? 1,
           pageSize: params.pageSize ?? 20,
           keyword: params.keyword || undefined,
+          projectId: params.projectId || undefined,
+          taskId: params.taskId || undefined,
           contentType: params.contentType || undefined,
           sortBy: params.sortBy ?? 'UploadedAt',
           sortDirection: params.sortDirection ?? 'desc',

@@ -174,12 +174,14 @@ export function useTaskDetail({
       return true
     } catch (err: any) {
       console.error('Task detail action failed:', err)
-      setError(
-        err?.response?.data?.message ||
-          err?.response?.data?.error?.description ||
-          err?.message ||
-          'Thao tác không thành công. Vui lòng thử lại.',
-      )
+      if (!err?._toastShown) {
+        setError(
+          err?.response?.data?.message ||
+            err?.response?.data?.error?.description ||
+            err?.message ||
+            'Thao tác không thành công. Vui lòng thử lại.',
+        )
+      }
       return false
     } finally {
       setActionLoading(false)
@@ -187,16 +189,32 @@ export function useTaskDetail({
   }, [])
 
   const updateTask = useCallback(
-    async (payload: Parameters<typeof taskService.updateTask>[1]) => {
-      if (!taskId) return
-      await runAction(async () => {
+    async (payload: Parameters<typeof taskService.updateTask>[1]): Promise<{ version?: number }> => {
+      if (!taskId) return {}
+      setActionLoading(true)
+      setError(null)
+      try {
         const res = await taskService.updateTask(taskId, payload)
         showWarningToasts(res?.warnings)
-        await loadCoreData()
+        await loadCoreData({ silent: true })
         await notifyChanged()
-      })
+        return { version: res?.version }
+      } catch (err: any) {
+        console.error('Task detail update failed:', err)
+        if (err?.response?.status !== 409 && !err?._toastShown) {
+          setError(
+            err?.response?.data?.message ||
+              err?.response?.data?.error?.description ||
+              err?.message ||
+              'Thao tác không thành công. Vui lòng thử lại.',
+          )
+        }
+        throw err
+      } finally {
+        setActionLoading(false)
+      }
     },
-    [loadCoreData, notifyChanged, runAction, taskId],
+    [loadCoreData, notifyChanged, taskId],
   )
 
   const updateAssignees = useCallback(async () => {
@@ -218,15 +236,37 @@ export function useTaskDetail({
  
 
   const moveTask = useCallback(
-    async (columnId: string, position: number) => {
+    async (columnId: string, position: number, version?: number) => {
       if (!taskId) return
-      await runAction(async () => {
-        await taskService.moveTask(taskId, { columnId, position })
-        await loadCoreData()
+      setActionLoading(true)
+      setError(null)
+      try {
+        await taskService.moveTask(taskId, {
+          columnId,
+          position,
+          version: version ?? state.task?.version,
+        })
+        await loadCoreData({ silent: true })
         await notifyChanged()
-      })
+      } catch (err: any) {
+        console.error('Task detail move failed:', err)
+        if (err?.response?.status === 409) {
+          await loadCoreData({ silent: true })
+          await notifyChanged()
+        } else if (!err?._toastShown) {
+          setError(
+            err?.response?.data?.message ||
+              err?.response?.data?.error?.description ||
+              err?.message ||
+              'Thao tác không thành công. Vui lòng thử lại.',
+          )
+        }
+        throw err
+      } finally {
+        setActionLoading(false)
+      }
     },
-    [loadCoreData, notifyChanged, runAction, taskId],
+    [loadCoreData, notifyChanged, state.task?.version, taskId],
   )
 
   const createChecklist = useCallback(
@@ -376,12 +416,16 @@ export function useTaskDetail({
   )
 
   const createComment = useCallback(
-    async (content: string, parentCommentId?: string) => {
+    async (content: string, parentCommentId?: string, mentionedEmployeeIds?: string[]) => {
       if (!taskId) return
       await runAction(async () => {
         await commentService.createComment(taskId, {
           content,
           parentCommentId: parentCommentId ?? null,
+          mentionedEmployeeIds:
+            mentionedEmployeeIds && mentionedEmployeeIds.length > 0
+              ? mentionedEmployeeIds
+              : null,
         })
         const comments = await commentService.getTaskComments(taskId)
         setState((current) => ({ ...current, comments }))

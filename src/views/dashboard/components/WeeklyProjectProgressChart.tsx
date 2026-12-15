@@ -6,7 +6,6 @@ import {
   CCardBody,
   CCol,
   CFormInput,
-  CProgress,
   CRow,
   CSpinner,
 } from '@coreui/react'
@@ -20,7 +19,6 @@ import {
   cilFilter,
   cilPlus,
   cilReload,
-  cilSpeedometer,
 } from '@coreui/icons'
 import { DashboardWeeklyTrendResponse } from 'src/types/dashboard'
 import ChartEmpty from './ChartEmpty'
@@ -129,8 +127,6 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
     const labels = data.weeks.map((w) => w.weekLabel)
     const createdData = data.weeks.map((w) => w.tasksCreated)
     const completedData = data.weeks.map((w) => w.tasksCompleted)
-    const inProgressData = data.weeks.map((w) => w.tasksInProgress)
-
     return {
       labels,
       datasets: [
@@ -152,15 +148,6 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
           categoryPercentage: 0.65,
           data: createdData,
         },
-        {
-          label: 'Đang thực hiện',
-          backgroundColor: '#F59E0B',
-          hoverBackgroundColor: '#D97706',
-          borderRadius: 8,
-          barPercentage: 0.75,
-          categoryPercentage: 0.65,
-          data: inProgressData,
-        },
       ],
     }
   }, [data])
@@ -168,7 +155,7 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
   const maxTaskCount = useMemo(() => {
     if (!data?.weeks) return 10
     const max = Math.max(
-      ...data.weeks.flatMap((w) => [w.tasksCreated, w.tasksCompleted, w.tasksInProgress]),
+      ...data.weeks.flatMap((w) => [w.tasksCreated, w.tasksCompleted]),
       0,
     )
     return Math.max(max + 2, 5)
@@ -182,25 +169,25 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
         background: '#ffffff',
       }}
     >
-      <CCardBody className="p-4">
+      <CCardBody className="p-3 p-md-4">
         {/* ==================== 1. HEADER ROW ==================== */}
-        <div className="d-flex flex-column flex-lg-row align-items-start align-items-lg-center justify-content-between gap-3 mb-4">
+        <div className="d-flex flex-column flex-lg-row align-items-start align-items-lg-center justify-content-between gap-3 mb-4 min-w-0">
           {/* Title & Icon lớn rực rỡ */}
-          <div className="d-flex align-items-center gap-3">
+          <div className="d-flex align-items-center gap-3 min-w-0">
             <div
               className="d-flex align-items-center justify-content-center rounded-3 text-white flex-shrink-0"
               style={{
-                width: 56,
-                height: 56,
+                width: 48,
+                height: 48,
                 background: 'linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%)',
                 boxShadow: '0 8px 20px -4px rgba(79, 70, 229, 0.4)',
               }}
             >
-              <CIcon icon={cilBarChart} size="xxl" style={{ width: 30, height: 30 }} />
+              <CIcon icon={cilBarChart} size="xl" style={{ width: 26, height: 26 }} />
             </div>
-            <div>
-              <div className="d-flex align-items-center gap-2">
-                <h5 className="fw-bold mb-0 text-dark" style={{ fontSize: '1.25rem', letterSpacing: '-0.02em' }}>
+            <div className="min-w-0">
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <h5 className="fw-bold mb-0 text-dark" style={{ fontSize: '1.15rem', letterSpacing: '-0.02em' }}>
                   Tiến độ công việc theo thời gian
                 </h5>
                 <CBadge
@@ -211,20 +198,20 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
                 </CBadge>
               </div>
               <div className="text-muted small mt-1">
-                Theo dõi và so sánh số lượng công việc tạo mới, đã hoàn thành và đang thực hiện
+                Theo dõi số lượng công việc tạo mới và đã hoàn thành
               </div>
             </div>
           </div>
 
           {/* Quick Segmented Control / Presets */}
-          <div className="d-flex flex-wrap align-items-center gap-2">
+          <div className="d-flex align-items-center mw-100 min-w-0">
             <div
-              className="d-inline-flex p-1 bg-light rounded-pill border"
-              style={{ gap: '2px' }}
+              className="d-flex flex-nowrap overflow-x-auto mw-100 p-1 bg-light rounded-pill border"
+              style={{ gap: '2px', scrollbarWidth: 'none' }}
             >
               <button
                 type="button"
-                className={`btn btn-sm px-3 rounded-pill fw-semibold transition-all ${
+                className={`btn btn-sm px-3 rounded-pill fw-semibold text-nowrap flex-shrink-0 transition-all ${
                   activePreset === '4weeks'
                     ? 'bg-white text-primary shadow-sm'
                     : 'text-secondary border-0 bg-transparent'
@@ -236,7 +223,7 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
               </button>
               <button
                 type="button"
-                className={`btn btn-sm px-3 rounded-pill fw-semibold transition-all ${
+                className={`btn btn-sm px-3 rounded-pill fw-semibold text-nowrap flex-shrink-0 transition-all ${
                   activePreset === '7days'
                     ? 'bg-white text-primary shadow-sm'
                     : 'text-secondary border-0 bg-transparent'
@@ -248,7 +235,7 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
               </button>
               <button
                 type="button"
-                className={`btn btn-sm px-3 rounded-pill fw-semibold transition-all ${
+                className={`btn btn-sm px-3 rounded-pill fw-semibold text-nowrap flex-shrink-0 transition-all ${
                   activePreset === '30days'
                     ? 'bg-white text-primary shadow-sm'
                     : 'text-secondary border-0 bg-transparent'
@@ -260,7 +247,7 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
               </button>
               <button
                 type="button"
-                className={`btn btn-sm px-3 rounded-pill fw-semibold transition-all ${
+                className={`btn btn-sm px-3 rounded-pill fw-semibold text-nowrap flex-shrink-0 transition-all ${
                   activePreset === 'thisMonth'
                     ? 'bg-white text-primary shadow-sm'
                     : 'text-secondary border-0 bg-transparent'
@@ -272,7 +259,7 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
               </button>
               <button
                 type="button"
-                className={`btn btn-sm px-3 rounded-pill fw-semibold d-inline-flex align-items-center gap-1 transition-all ${
+                className={`btn btn-sm px-3 rounded-pill fw-semibold text-nowrap flex-shrink-0 d-inline-flex align-items-center gap-1 transition-all ${
                   activePreset === 'custom' || showDatePicker
                     ? 'bg-primary text-white shadow-sm'
                     : 'text-secondary border-0 bg-transparent'
@@ -359,11 +346,11 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
           </form>
         )}
 
-        {/* ==================== 3. THREE HERO KPI STAT CARDS ==================== */}
+        {/* ==================== 3. SUMMARY KPI CARDS ==================== */}
         {data && (
           <CRow className="g-3 mb-4">
             {/* Card 1: Tạo mới */}
-            <CCol xs={12} md={4}>
+            <CCol xs={12} md={6}>
               <div
                 className="p-3 rounded-3 d-flex align-items-center justify-content-between border"
                 style={{
@@ -399,7 +386,7 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
             </CCol>
 
             {/* Card 2: Hoàn thành */}
-            <CCol xs={12} md={4}>
+            <CCol xs={12} md={6}>
               <div
                 className="p-3 rounded-3 d-flex align-items-center justify-content-between border"
                 style={{
@@ -434,50 +421,6 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
               </div>
             </CCol>
 
-            {/* Card 3: Tỷ lệ hoàn thành */}
-            <CCol xs={12} md={4}>
-              <div
-                className="p-3 rounded-3 d-flex align-items-center justify-content-between border"
-                style={{
-                  background: 'linear-gradient(145deg, #ffffff 0%, #faf5ff 100%)',
-                  borderColor: '#e9d5ff',
-                }}
-              >
-                <div className="d-flex align-items-center gap-3">
-                  <div
-                    className="d-flex align-items-center justify-content-center rounded-3"
-                    style={{
-                      width: 48,
-                      height: 48,
-                      background: 'rgba(124, 58, 237, 0.12)',
-                      color: '#7c3aed',
-                    }}
-                  >
-                    <CIcon icon={cilSpeedometer} size="xl" style={{ width: 24, height: 24 }} />
-                  </div>
-                  <div>
-                    <div className="text-muted small fw-semibold text-uppercase" style={{ letterSpacing: '0.04em' }}>
-                      Hiệu suất hoàn thành
-                    </div>
-                    <div className="fw-bold text-primary" style={{ fontSize: '1.6rem', lineHeight: 1.2 }}>
-                      {data.averageCompletionRate}%
-                    </div>
-                  </div>
-                </div>
-                <CBadge
-                  color={
-                    data.averageCompletionRate >= 80
-                      ? 'success'
-                      : data.averageCompletionRate >= 50
-                      ? 'info'
-                      : 'warning'
-                  }
-                  className="px-2 py-1 rounded-pill"
-                >
-                  {data.averageCompletionRate >= 80 ? 'Xuất sắc' : data.averageCompletionRate >= 50 ? 'Khá' : 'Cần cải thiện'}
-                </CBadge>
-              </div>
-            </CCol>
           </CRow>
         )}
 
@@ -534,16 +477,6 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
                       intersect: false,
                       padding: 12,
                       cornerRadius: 8,
-                      callbacks: {
-                        afterBody: (context: any) => {
-                          const index = context[0]?.dataIndex
-                          if (index !== undefined && data?.weeks[index]) {
-                            const w = data.weeks[index]
-                            return `\nTỷ lệ hoàn thành: ${w.completionRate}%`
-                          }
-                          return ''
-                        },
-                      },
                     },
                   },
                   scales: {
@@ -554,7 +487,7 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
                       ticks: {
                         font: {
                           size: 11,
-                          weight: '600',
+                          weight: 600,
                         },
                         color: '#64748b',
                       },
@@ -605,22 +538,10 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
                         borderColor: '#e2e8f0',
                       }}
                     >
-                      <div className="d-flex justify-content-between align-items-center mb-2">
+                      <div className="d-flex align-items-center mb-2">
                         <span className="fw-bold text-dark small text-truncate d-inline-flex align-items-center" title={week.weekLabel}>
                           <CIcon icon={cilCalendar} size="sm" className="text-primary me-1 flex-shrink-0" />
                           {week.weekLabel}
-                        </span>
-                        <span
-                          className={`badge rounded-pill ${
-                            week.completionRate >= 80
-                              ? 'bg-success text-white'
-                              : week.completionRate >= 50
-                              ? 'bg-info text-dark'
-                              : 'bg-warning text-dark'
-                          }`}
-                          style={{ fontSize: '0.75rem' }}
-                        >
-                          {week.completionRate}%
                         </span>
                       </div>
 
@@ -631,23 +552,7 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
                         <span>
                           Xong: <strong className="text-success">{week.tasksCompleted}</strong>
                         </span>
-                        <span>
-                          Làm: <strong className="text-warning">{week.tasksInProgress}</strong>
-                        </span>
                       </div>
-
-                      <CProgress
-                        value={week.completionRate}
-                        color={
-                          week.completionRate >= 80
-                            ? 'success'
-                            : week.completionRate >= 50
-                            ? 'info'
-                            : 'warning'
-                        }
-                        height={6}
-                        className="rounded-pill"
-                      />
                     </div>
                   </CCol>
                 ))}

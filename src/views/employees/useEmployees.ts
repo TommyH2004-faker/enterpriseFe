@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
+import { authStorage } from '../../services/authStorage'
 import { departmentService } from '../../services/departmentService'
 import { employeeService } from '../../services/employeeService'
 import { DepartmentResponse } from '../../types/Department'
@@ -50,9 +51,18 @@ const getErrorMessage = (error: unknown) => {
 }
 
 export const useEmployees = () => {
+  const isAdmin = authStorage.isAdmin()
+  const canCreate = isAdmin || authStorage.hasPermission('EMPLOYEE.CREATE')
+  const canUpdate = isAdmin || authStorage.hasPermission('EMPLOYEE.UPDATE')
+  const canDelete = isAdmin || authStorage.hasPermission('EMPLOYEE.DELETE')
+  const canManageEmployees = canCreate || canUpdate || canDelete
+  const canViewPositionTab = isAdmin || authStorage.hasPermission('POSITION.VIEW')
+
   const [departments, setDepartments] = useState<DepartmentResponse[]>([])
   const [positions, setPositions] = useState<PositionResponse[]>([])
   const [employees, setEmployees] = useState<EmployeeResponse[]>([])
+  const [myDepartmentName, setMyDepartmentName] = useState<string>('')
+  const [derivedPositions, setDerivedPositions] = useState<PositionResponse[]>([])
   const [pendingAccounts, setPendingAccounts] = useState<PendingAccountResponse[]>([])
   const [pendingAccountsLoading, setPendingAccountsLoading] = useState(false)
   const [departmentsLoading, setDepartmentsLoading] = useState(false)
@@ -60,29 +70,100 @@ export const useEmployees = () => {
   const [positionsError, setPositionsError] = useState('')
   const [employeesLoading, setEmployeesLoading] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [search, setSearch] = useState('')
-  const [departmentId, setDepartmentId] = useState('')
-  const [positionId, setPositionId] = useState('')
-  const [includeInactive, setIncludeInactive] = useState(false)
+  const [search, setSearchState] = useState('')
+  const [departmentId, setDepartmentIdState] = useState('')
+  const [positionId, setPositionIdState] = useState('')
+  const [includeInactive, setIncludeInactiveState] = useState(false)
+  const [pageNumber, setPageNumber] = useState(1)
+  const [pageSize, setPageSizeState] = useState(10)
+  const [totalCount, setTotalCount] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+
+  const setSearch = useCallback((val: string) => {
+    setSearchState(val)
+    setPageNumber(1)
+  }, [])
+
+  const setDepartmentId = useCallback((val: string) => {
+    setDepartmentIdState(val)
+    setPageNumber(1)
+  }, [])
+
+  const setPositionId = useCallback((val: string) => {
+    setPositionIdState(val)
+    setPageNumber(1)
+  }, [])
+
+  const setIncludeInactive = useCallback((val: boolean) => {
+    setIncludeInactiveState(val)
+    setPageNumber(1)
+  }, [])
+
+  const setPageSize = useCallback((size: number) => {
+    setPageSizeState(size)
+    setPageNumber(1)
+  }, [])
 
   const loadEmployees = useCallback(async () => {
     try {
       setEmployeesLoading(true)
-      const data = await employeeService.getEmployees({
+      const data = await employeeService.getPagedEmployees({
+        pageNumber,
+        pageSize,
         search: search || undefined,
-        departmentId: departmentId || undefined,
+        departmentId: canManageEmployees ? departmentId || undefined : undefined,
         positionId: positionId || undefined,
-        includeInactive,
+        includeInactive: canManageEmployees ? includeInactive : false,
       })
-      setEmployees(data)
+      const loadedItems = data.items ?? []
+      setEmployees(loadedItems)
+      setTotalCount(data.totalCount ?? 0)
+      setTotalPages(Math.max(1, data.totalPages ?? 1))
+
+      if (!canManageEmployees && loadedItems.length > 0 && loadedItems[0].departmentName) {
+        setMyDepartmentName(loadedItems[0].departmentName)
+      }
+
+      if (!canViewPositionTab && loadedItems.length > 0) {
+        setDerivedPositions((prev) => {
+          const map = new Map<string, PositionResponse>()
+          prev.forEach((p) => map.set(p.id, p))
+          loadedItems.forEach((emp) => {
+            if (emp.positionId && emp.positionName && !map.has(emp.positionId)) {
+              map.set(emp.positionId, {
+                id: emp.positionId,
+                code: emp.positionCode || '',
+                name: emp.positionName,
+                description: '',
+                level: 0,
+                levelName: '',
+                isActive: true,
+                employeeCount: 1,
+                createdDate: '',
+              })
+            }
+          })
+          return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+        })
+      }
     } catch (error) {
       toast.error(getErrorMessage(error))
     } finally {
       setEmployeesLoading(false)
     }
-  }, [departmentId, includeInactive, positionId, search])
+  }, [
+    canManageEmployees,
+    canViewPositionTab,
+    departmentId,
+    includeInactive,
+    pageNumber,
+    pageSize,
+    positionId,
+    search,
+  ])
 
   const loadDepartments = useCallback(async () => {
+    if (!canManageEmployees) return
     try {
       setDepartmentsLoading(true)
       const response = await departmentService.getAllDepartments(
@@ -100,9 +181,10 @@ export const useEmployees = () => {
     } finally {
       setDepartmentsLoading(false)
     }
-  }, [])
+  }, [canManageEmployees])
 
   const loadPositions = useCallback(async () => {
+    if (!canViewPositionTab) return
     try {
       setPositionsLoading(true)
       setPositionsError('')
@@ -110,13 +192,16 @@ export const useEmployees = () => {
     } catch (error) {
       const message = getErrorMessage(error)
       setPositionsError(message)
-      toast.error(`Không tải được danh sách chức vụ: ${message}`)
+      if (canManageEmployees) {
+        toast.error(`Không tải được danh sách chức vụ: ${message}`)
+      }
     } finally {
       setPositionsLoading(false)
     }
-  }, [])
+  }, [canManageEmployees, canViewPositionTab])
 
   const loadPendingAccounts = useCallback(async () => {
+    if (!canCreate) return
     try {
       setPendingAccountsLoading(true)
       const data = await employeeService.getPendingAccounts({ skipAuthRedirect403: true })
@@ -126,7 +211,7 @@ export const useEmployees = () => {
     } finally {
       setPendingAccountsLoading(false)
     }
-  }, [])
+  }, [canCreate])
 
   useEffect(() => {
     void loadEmployees()
@@ -135,6 +220,11 @@ export const useEmployees = () => {
   useEffect(() => {
     void Promise.all([loadDepartments(), loadPositions(), loadPendingAccounts()])
   }, [loadDepartments, loadPositions, loadPendingAccounts])
+
+  const effectivePositions = useMemo(
+    () => (canViewPositionTab ? positions : derivedPositions),
+    [canViewPositionTab, derivedPositions, positions],
+  )
 
   const createEmployee = async (
     formData: CreateEmployeeRequest,
@@ -172,7 +262,7 @@ export const useEmployees = () => {
             'Tạo nhân viên thành công. Tài khoản và mật khẩu sẽ được gửi qua email.',
         )
       }
-      await Promise.all([loadEmployees(), loadPendingAccounts()])
+      await Promise.all([loadEmployees(), loadPendingAccounts(), loadDepartments()])
       return response.data
     } catch (error) {
       toast.error(getErrorMessage(error))
@@ -210,8 +300,8 @@ export const useEmployees = () => {
         joinedDate: formData.joinedDate || null,
         isActive: formData.isActive,
       })
-      toast.success(response.message || 'Cập nhật nhân viên thành công')
-      await loadEmployees()
+      toast.success(response.message || 'Cập nhật nhân viên & đồng bộ phòng ban thành công')
+      await Promise.all([loadEmployees(), loadDepartments()])
       return true
     } catch (error) {
       toast.error(getErrorMessage(error))
@@ -226,7 +316,12 @@ export const useEmployees = () => {
       setLoading(true)
       const response = await employeeService.deleteEmployee(id)
       toast.success(response.message || 'Đã xóa nhân viên và tài khoản liên kết thành công')
-      await Promise.all([loadEmployees(), loadPendingAccounts()])
+      if (employees.length === 1 && pageNumber > 1) {
+        setPageNumber((prev) => Math.max(1, prev - 1))
+      } else {
+        await loadEmployees()
+      }
+      await loadPendingAccounts()
       return true
     } catch (error) {
       toast.error(getErrorMessage(error))
@@ -237,8 +332,14 @@ export const useEmployees = () => {
   }
 
   return {
+    canCreate,
+    canUpdate,
+    canDelete,
+    canManageEmployees,
+    canViewPositionTab,
+    myDepartmentName,
     departments,
-    positions,
+    positions: effectivePositions,
     employees,
     pendingAccounts,
     pendingAccountsLoading,
@@ -251,6 +352,12 @@ export const useEmployees = () => {
     departmentId,
     positionId,
     includeInactive,
+    pageNumber,
+    pageSize,
+    totalCount,
+    totalPages,
+    setPageNumber,
+    setPageSize,
     loadEmployees,
     loadPendingAccounts,
     setSearch,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HubConnection, HubConnectionState } from '@microsoft/signalr'
-import { authStorage } from 'src/services/authStorage'
+import { resolveFreshAccessToken } from 'src/hooks/useNotificationConnection'
 import {
   ChatService,
   ConversationDetail,
@@ -576,6 +576,37 @@ const deleteConversation = async (
     }
   }
 
+  const editMessage = async (messageId: string, content: string): Promise<boolean> => {
+    const trimmed = content.trim()
+    if (!trimmed) return false
+    try {
+      await service.editMessage(messageId, trimmed)
+      const editedAt = new Date().toISOString()
+      setMessages((current) =>
+        current.map((m) => (m.id === messageId ? { ...m, content: trimmed, editedAt } : m)),
+      )
+      return true
+    } catch (e) {
+      setError(errorText(e, 'Không thể chỉnh sửa tin nhắn.'))
+      return false
+    }
+  }
+
+  const deleteMessage = async (messageId: string): Promise<boolean> => {
+    try {
+      await service.deleteMessage(messageId)
+      setMessages((current) =>
+        current.map((m) =>
+          m.id === messageId ? { ...m, isDeleted: true, content: null, attachments: [] } : m,
+        ),
+      )
+      return true
+    } catch (e) {
+      setError(errorText(e, 'Không thể thu hồi tin nhắn.'))
+      return false
+    }
+  }
+
  
 const uploadAttachment = (
   file: File,
@@ -701,11 +732,24 @@ const uploadAttachment = (
   useEffect(() => {
     const connection =
       service.createConnection(
-        authStorage.getAccessToken() || '',
+        () => resolveFreshAccessToken(),
       )
 
     connectionRef.current =
       connection
+
+    const handleLogout = () => {
+      activeIdRef.current = null
+      setActive(null)
+      setConversations([])
+      setMessages([])
+      setReplyTo(null)
+      if (connection.state !== HubConnectionState.Disconnected) {
+        void connection.stop()
+      }
+    }
+
+    window.addEventListener('auth:logout', handleLogout)
 
     /* -------------------------------------------------------
        Conversation events
@@ -1289,6 +1333,8 @@ const uploadAttachment = (
         onReconnected,
       )
 
+      window.removeEventListener('auth:logout', handleLogout)
+
       void connection.stop()
 
       connectionRef.current = null
@@ -1300,6 +1346,12 @@ const uploadAttachment = (
     loadConversations,
     upsertConversation,
   ])
+
+  const closeActiveConversation = useCallback(() => {
+    activeIdRef.current = null
+    setActive(null)
+    setReplyTo(null)
+  }, [])
 
   /* =========================================================
      RETURN
@@ -1316,6 +1368,7 @@ return {
 
   conversations,
   active,
+  closeActiveConversation,
   messages,
 
   query,
@@ -1349,6 +1402,8 @@ return {
 
   // Tin nhắn
   sendMessage,
+  editMessage,
+  deleteMessage,
   replyTo,
   setReplyTo,
   uploadAttachment,

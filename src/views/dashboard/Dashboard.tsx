@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { CAlert, CCol, CRow } from '@coreui/react'
+import { CAlert, CBadge, CCol, CRow } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
-import { cilChartLine, cilInfo } from '@coreui/icons'
+import { cilInfo } from '@coreui/icons'
 import { getHttpErrorMessage } from 'src/api/authApi'
 import { authStorage } from 'src/services/authStorage'
 import { dashboardService } from 'src/services/dashboardService'
@@ -16,19 +16,14 @@ import type {
   NotificationDto,
   SystemNotificationDto,
 } from 'src/types/notifications'
-import type {
-  DashboardSummaryDto,
-  DashboardWeeklyTrendResponse,
-} from 'src/types/dashboard'
+import type { DashboardSummaryDto } from 'src/types/dashboard'
 
+import AdminOnboardingChecklist from './components/AdminOnboardingChecklist'
 import DashboardError from './components/DashboardError'
 import DashboardHeader from './components/DashboardHeader'
 import DashboardLoading from './components/DashboardLoading'
 import DashboardStats from './components/DashboardStats'
-import DashboardSummaryCard from './components/DashboardSummaryCard'
-import TaskPriorityChart from './components/TaskPriorityChart'
 import TaskStatusChart from './components/TaskStatusChart'
-import WeeklyProjectProgressChart from './components/WeeklyProjectProgressChart'
 import RecentActivityList from './components/RecentActivityList'
 import RecentNotifications from './components/RecentNotifications'
 
@@ -39,13 +34,6 @@ const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
-
-  const [fromDate, setFromDate] = useState<string | undefined>(undefined)
-  const [toDate, setToDate] = useState<string | undefined>(undefined)
-
-  const [weeklyTrend, setWeeklyTrend] = useState<DashboardWeeklyTrendResponse | null>(null)
-  const [weeklyLoading, setWeeklyLoading] = useState(true)
-  const [weeklyError, setWeeklyError] = useState<string | null>(null)
 
   const [activities, setActivities] = useState<ActivityLogListItem[]>([])
   const [activitiesLoading, setActivitiesLoading] = useState(true)
@@ -58,11 +46,6 @@ const Dashboard: React.FC = () => {
   const [notificationsLoading, setNotificationsLoading] = useState(true)
   const [notificationsError, setNotificationsError] = useState<string | null>(null)
   const [isPendingOnboarding, setIsPendingOnboarding] = useState(false)
-
-  const handleDateRangeChange = (from?: string, to?: string) => {
-    setFromDate(from)
-    setToDate(to)
-  }
 
   useEffect(() => {
     let ignore = false
@@ -81,7 +64,6 @@ const Dashboard: React.FC = () => {
     }
   }, [reloadKey])
 
-  // Tải dữ liệu tổng quan Dashboard (chỉ tải khi mount hoặc người dùng bấm Thử lại)
   useEffect(() => {
     let ignore = false
 
@@ -112,42 +94,6 @@ const Dashboard: React.FC = () => {
       ignore = true
     }
   }, [reloadKey])
-
-  // Tải dữ liệu tiến độ công việc theo thời gian (chỉ reload riêng biểu đồ khi đổi date)
-  useEffect(() => {
-    let ignore = false
-
-    const loadWeeklyTrend = async () => {
-      setWeeklyLoading(true)
-      setWeeklyError(null)
-
-      try {
-        const trendData = await dashboardService.getWeeklyTrend(
-          fromDate && toDate ? undefined : 4,
-          fromDate,
-          toDate,
-        )
-        if (!ignore) setWeeklyTrend(trendData)
-      } catch (err) {
-        if (ignore) return
-
-        setWeeklyTrend(null)
-        setWeeklyError(
-          getHttpErrorMessage(err, '') ||
-            (err instanceof Error && err.message) ||
-            'Không thể tải dữ liệu tiến độ công việc.',
-        )
-      } finally {
-        if (!ignore) setWeeklyLoading(false)
-      }
-    }
-
-    void loadWeeklyTrend()
-
-    return () => {
-      ignore = true
-    }
-  }, [reloadKey, fromDate, toDate])
 
   useEffect(() => {
     let ignore = false
@@ -220,7 +166,7 @@ const Dashboard: React.FC = () => {
     return () => {
       ignore = true
     }
-  }, [reloadKey])
+  }, [reloadKey, isAdmin])
 
   const handleRetry = () => {
     setReloadKey((key) => key + 1)
@@ -241,15 +187,13 @@ const Dashboard: React.FC = () => {
         </CAlert>
       )}
 
-      {!isPendingOnboarding && summary && summary.totalProjects === 0 && !authStorage.isAdmin() && (
+      {!isPendingOnboarding && summary && summary.totalProjects === 0 && !isAdmin && (
         <CAlert color="info" className="mb-4 shadow-sm border-info d-flex align-items-center gap-3">
           <CIcon icon={cilInfo} className="text-info flex-shrink-0" size="xl" />
           <div>
-            <div className="fw-bold mb-1">
-              Bạn chưa tham gia vào dự án nào
-            </div>
+            <div className="fw-bold mb-1">Bạn chưa tham gia vào dự án nào</div>
             <div className="small">
-              Hệ thống bảo mật phân quyền theo phạm vi dữ liệu (Data Scoping). Biểu đồ tiến độ và thống kê công việc sẽ tự động xuất hiện tại đây ngay khi Quản lý dự án hoặc Quản trị viên thêm bạn vào một Dự án (trong tab Thành viên của Dự án) hoặc giao công việc cho bạn.
+              Hệ thống tự động hiển thị dữ liệu theo phạm vi dự án và công việc của bạn. Số liệu sẽ xuất hiện tại đây ngay khi Quản lý dự án hoặc Quản trị viên thêm bạn vào Dự án và phân công công việc.
             </div>
           </div>
         </CAlert>
@@ -257,40 +201,32 @@ const Dashboard: React.FC = () => {
 
       {loading && <DashboardLoading />}
 
-      {!loading && error && (
-        <DashboardError message={error} onRetry={handleRetry} />
-      )}
+      {!loading && error && <DashboardError message={error} onRetry={handleRetry} />}
 
       {!loading && !error && summary && (
         <>
+          {isAdmin && <AdminOnboardingChecklist summary={summary} />}
+
+          <div className="d-flex justify-content-end mb-2">
+            <CBadge color={summary.isPersonalTaskScope ? 'info' : 'secondary'} className="fw-normal px-2 py-1">
+              {isAdmin
+                ? 'Phạm vi số liệu: Toàn doanh nghiệp'
+                : summary.isPersonalTaskScope
+                  ? 'Phạm vi số liệu: Công việc giao trực tiếp cho bạn'
+                  : 'Phạm vi số liệu: Các dự án bạn quản lý & tham gia'}
+            </CBadge>
+          </div>
+
           <DashboardStats summary={summary} />
 
-          <CRow className="g-4 mb-4">
-            <CCol lg={6}>
-              <TaskStatusChart data={summary.tasksByStatus ?? []} />
-            </CCol>
-
-            <CCol lg={6}>
-              <TaskPriorityChart data={summary.tasksByPriority ?? []} />
-            </CCol>
-          </CRow>
-
-          <CRow className="g-4 mb-4">
-            <CCol xs={12}>
-              <WeeklyProjectProgressChart
-                data={weeklyTrend}
-                loading={weeklyLoading}
-                error={weeklyError}
-                fromDate={fromDate}
-                toDate={toDate}
-                onDateRangeChange={handleDateRangeChange}
-                onRetry={handleRetry}
-              />
-            </CCol>
-          </CRow>
-
           <CRow className="g-4 mb-4 align-items-stretch">
-            <CCol lg={6} className="d-flex">
+            <CCol lg={4} className="d-flex">
+              <div className="w-100">
+                <TaskStatusChart data={summary.tasksByStatus ?? []} />
+              </div>
+            </CCol>
+
+            <CCol lg={4} className="d-flex">
               <RecentActivityList
                 items={activities}
                 loading={activitiesLoading}
@@ -299,7 +235,7 @@ const Dashboard: React.FC = () => {
               />
             </CCol>
 
-            <CCol lg={6} className="d-flex">
+            <CCol lg={4} className="d-flex">
               <RecentNotifications
                 isAdmin={isAdmin}
                 items={notifications}
@@ -311,8 +247,6 @@ const Dashboard: React.FC = () => {
               />
             </CCol>
           </CRow>
-
-          <DashboardSummaryCard summary={summary} />
         </>
       )}
     </div>

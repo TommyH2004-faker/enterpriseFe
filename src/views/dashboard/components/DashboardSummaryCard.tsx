@@ -20,7 +20,7 @@ const DashboardSummaryCard: React.FC<Props> = ({ summary }) => {
 
   return (
     <CCard className="shadow-sm border-0">
-      <CCardBody className="p-4">
+      <CCardBody className="p-3 p-md-4">
         <div className="d-flex flex-wrap gap-3 align-items-center justify-content-between">
           <div>
             <div className="fw-bold mb-1">Tóm tắt nhanh</div>
@@ -28,9 +28,9 @@ const DashboardSummaryCard: React.FC<Props> = ({ summary }) => {
               Tính trên tổng {totalTasks.toLocaleString('vi-VN')} công việc hiện có
             </div>
           </div>
-          <div className="d-flex gap-3 flex-wrap">
+          <div className="d-flex gap-3 flex-wrap flex-grow-1" style={{ maxWidth: '720px' }}>
             {items.map((item) => (
-              <div key={item.label} style={{ minWidth: '180px' }}>
+              <div key={item.label} style={{ flex: '1 1 160px', minWidth: 'min(100%, 160px)' }}>
                 <div className="d-flex justify-content-between small mb-1">
                   <span>{item.label}</span>
                   <strong>{item.value}%</strong>

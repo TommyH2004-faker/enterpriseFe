@@ -12,8 +12,8 @@ import AuditStats from './components/AuditStats'
 import FilterBar from '../activities/common/FilterBar'
 import FilterSelect from '../activities/common/FilterSelect'
 import AuditTable from './components/AuditTable'
-import LogPagination from '../activities/common/LogPagination'
 import AuditDetailPanel from './components/AuditDetailPanel'
+import AppPagination from 'src/components/common/AppPagination'
 
 
 const PAGE_SIZE = 10
@@ -30,11 +30,12 @@ const INITIAL_FILTERS: AuditFilters = {
 export default function AuditLogsPage() {
   const { draft, applied, patch, apply, reset } = useFilters<AuditFilters>(INITIAL_FILTERS)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const list = useAsync(
-    () => auditLogService.getAuditLogs({ page, pageSize: PAGE_SIZE, ...applied }),
-    [applied, page],
+    () => auditLogService.getAuditLogs({ page, pageSize, ...applied }),
+    [applied, page, pageSize],
   )
   const stats = useAsync(
     () => auditLogService.getAuditLogStats({ fromDate: applied.fromDate, toDate: applied.toDate }),
@@ -55,7 +56,7 @@ export default function AuditLogsPage() {
     <div className="d-flex align-items-start gap-3">
       <div className="flex-grow-1 min-w-0">
         <PageHeader
-          title="Nhật ký kiểm toán (Audit Logs)"
+          title="Nhật ký kiểm toán"
           subtitle="Theo dõi và truy vết các thay đổi quan trọng trong hệ thống"
         />
 
@@ -87,12 +88,19 @@ export default function AuditLogsPage() {
               />
             </div>
 
-            <LogPagination
+            <AppPagination
               page={page}
-              totalPages={list.data?.totalPages ?? 1}
-              pageSize={PAGE_SIZE}
+              pageSize={pageSize}
               totalCount={list.data?.totalCount ?? 0}
-              onChange={setPage}
+              totalPages={list.data?.totalPages ?? 1}
+              unitLabel="bản ghi kiểm toán"
+              loading={list.loading}
+              className="px-0 pb-0 mt-3"
+              onPageChange={setPage}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize)
+                setPage(1)
+              }}
             />
           </CCardBody>
         </CCard>

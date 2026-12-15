@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   CButton,
   CCard,
@@ -7,6 +7,7 @@ import {
 } from '@coreui/react'
 import {
   Outlet,
+  useLocation,
   useNavigate,
   useParams,
 } from 'react-router-dom'
@@ -17,16 +18,20 @@ import ProjectDetailTabs from './components/ProjectDetailTabs'
 
 import ProjectDeleteModal from '../projects/components/ProjectDeleteModal'
 import ProjectEditDrawer from '../projects/components/ProjectEditDrawer'
+import ProjectStatusModal from '../projects/components/ProjectStatusModal'
 
 import { useProjectActions } from '../projects/hooks/useProjectActions'
 import { projectService } from 'src/services/projectService'
+import { useProjectRealtime } from 'src/hooks/useProjectRealtime'
 
 import type {
   ProjectPriority,
   ProjectPriorityLabel,
 } from 'src/types/ProjectType/project'
 import toast from 'react-hot-toast'
+import { confirmToast } from 'src/utils/confirmToast'
 import { useProjectPermissions } from '../projects/hooks/useProjectPermissions'
+import { toProjectPriorityLabel } from 'src/utils/projectPriority'
 import ErrorStatusPage from 'src/components/ErrorStatusPage'
 
 /**
@@ -69,6 +74,8 @@ const ProjectDetailInner: React.FC<{
   projectId: string
 }> = ({ projectId }) => {
   const navigate = useNavigate()
+  const location = useLocation()
+  const mountedRef = useRef(false)
 
   const {
     project,
@@ -78,12 +85,16 @@ const ProjectDetailInner: React.FC<{
     error,
     errorInfo,
     refetch,
+    silentRefetch,
   } = useProjectDetail(projectId)
 
 
 
   const [showEdit, setShowEdit] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [showStatusModal, setShowStatusModal] = useState(false)
+  const [requestingActivation, setRequestingActivation] = useState(false)
+  const [localActivationRequested, setLocalActivationRequested] = useState(false)
 
   const [formLoading, setFormLoading] = useState(false)
 
@@ -111,6 +122,30 @@ const ProjectDetailInner: React.FC<{
 
   const actions = useProjectActions()
   const permissions = useProjectPermissions()
+
+  // Tự động làm mới tiến độ khi người dùng chuyển từ tab Kanban/Công việc quay về tab Tổng quan
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true
+      return
+    }
+    const normalizedPath = location.pathname.replace(/\/+$/, '').toLowerCase()
+    const baseProjectPath = `/projects/${projectId}`.toLowerCase()
+    if (
+      normalizedPath === baseProjectPath ||
+      normalizedPath === `${baseProjectPath}/overview`
+    ) {
+      void silentRefetch()
+    }
+  }, [location.pathname, projectId, silentRefetch])
+
+  useProjectRealtime({
+    projectId,
+    onProjectChanged: () => {
+      // Mọi thay đổi dự án, thành viên, hoặc tạo/kéo/duyệt công việc đều đồng bộ ngầm tiến độ mà không làm nháy UI Kanban
+      void silentRefetch()
+    },
+  })
 
   // =========================================================
   // Loading
@@ -208,11 +243,8 @@ const ProjectDetailInner: React.FC<{
      *
      * Nếu API không trả priority thì mặc định Medium.
      */
-    const priority: ProjectPriority =
-      project.priority ?? 2
-
     setEditPriority(
-      PRIORITY_LABEL_MAP[priority] ?? 'Medium',
+      toProjectPriorityLabel(project.priority),
     )
 
     setEditErrors({})
@@ -305,6 +337,74 @@ const ProjectDetailInner: React.FC<{
   }
 
   // =========================================================
+  // Status / Complete project
+  // =========================================================
+
+  const allowedSet = new Set(
+    (project.allowedActions ?? []).map((a) => String(a).trim().toLowerCase()),
+  )
+  const canStartProject = allowedSet.has('start')
+  const canReturnToPlanning = allowedSet.has('planning')
+  const canManageStatus = ['start', 'planning', 'complete', 'hold', 'resume', 'cancel', 'reopen'].some((a) =>
+    allowedSet.has(a),
+  )
+  const canEditProject = permissions.can(project, 'edit')
+
+  const runDetailStatusAction = async (
+    action: () => Promise<{
+      success: boolean
+      error: string | null
+      errorCode?: string | null
+    }>,
+  ) => {
+    const result = await action()
+    if (result.success) {
+      setShowStatusModal(false)
+      toast.success('Cập nhật trạng thái dự án thành công.')
+      await refetch()
+    } else if (result.error) {
+      toast.error(result.error)
+    }
+  }
+
+  const handleCompleteProjectInDetail = async () => {
+    const result = await actions.complete(project.id, false)
+    if (result.success) {
+      setShowStatusModal(false)
+      toast.success('Đã hoàn thành dự án thành công.')
+      await refetch()
+      return
+    }
+
+    if (result.errorCode === 'Project.IncompleteTasksExist') {
+      const match = result.error?.match(/(\d+)/)
+      const countText = match ? `${match[1]} công việc` : 'một số công việc'
+      const confirmed = await confirmToast({
+        title: `Dự án "${project.name}" vẫn còn ${countText} chưa hoàn thành`,
+        description: 'Bạn vẫn muốn đánh dấu hoàn thành dự án này ngay bây giờ?',
+        confirmText: 'Vẫn hoàn thành',
+        cancelText: 'Hủy',
+        variant: 'warning',
+      })
+      if (!confirmed) return
+
+      const forcedResult = await actions.complete(project.id, true)
+      if (forcedResult.success) {
+        setShowStatusModal(false)
+        toast.success('Đã hoàn thành dự án thành công.')
+        await refetch()
+      } else if (forcedResult.error) {
+        toast.error(forcedResult.error)
+      }
+      return
+    }
+
+    if (result.error) {
+      toast.error(result.error)
+    }
+  }
+
+  // =========================================================
   // Render
   // =========================================================
 
@@ -316,9 +416,12 @@ const ProjectDetailInner: React.FC<{
 
       <ProjectDetailHeader
         project={project}
+        canEdit={canEditProject}
+        canManageStatus={canManageStatus}
         onBack={handleBack}
         onOpenKanban={handleKanban}
         onEdit={handleEditOpen}
+        onStatus={() => setShowStatusModal(true)}
       />
 
       {/* =====================================================
@@ -327,12 +430,61 @@ const ProjectDetailInner: React.FC<{
 
    
 
+      {project.hasInvalidManager && canManageStatus && (
+        <div className="alert alert-warning border-warning d-flex align-items-start gap-2 mb-3 py-2 px-3 small">
+          <span className="fw-semibold">Cảnh báo PM hiện không còn hợp lệ:</span>
+          <span>
+            Quản lý dự án hiện tại đã chuyển phòng ban, ngừng hoạt động hoặc không còn chức vụ quản lý trong phòng ban chủ quản.
+            Quản trị viên và Trưởng phòng chủ quản vẫn có thể điều hành dự án; vui lòng chuyển giao PM hợp lệ mới.
+          </span>
+        </div>
+      )}
+
       {/* =====================================================
           Project Detail Tabs
       ===================================================== */}
 
       <ProjectDetailTabs
         projectId={projectId}
+        isPlanning={String(project.status).toLowerCase() === 'planning'}
+        canActivate={canStartProject}
+        activating={actions.loading}
+        hasActivationRequest={Boolean(project.hasActivationRequest || localActivationRequested)}
+        requestingActivation={requestingActivation}
+        showSettings={canEditProject || canManageStatus || permissions.can(project, 'delete')}
+        onQuickActivate={() => {
+          void (async () => {
+            const res = await actions.start(project.id)
+            if (res.success) {
+              toast.success('Đã kích hoạt dự án sang Đang hoạt động và gửi thông báo cho toàn bộ thành viên!')
+              await refetch()
+            } else if (res.error) {
+              toast.error(res.error)
+            }
+          })()
+        }}
+        onRequestActivation={() => {
+          void (async () => {
+            try {
+              setRequestingActivation(true)
+              await projectService.requestActivation(project.id)
+              setLocalActivationRequested(true)
+              toast.success('Đã gửi thông báo đề xuất kích hoạt dự án tới Quản lý dự án!')
+              await refetch()
+            } catch (err: any) {
+              const msg =
+                err?.response?.data?.message ||
+                err?.response?.data?.error?.description ||
+                'Không thể gửi yêu cầu kích hoạt dự án.'
+              if (err?.response?.status === 409) {
+                setLocalActivationRequested(true)
+              }
+              toast.error(msg)
+            } finally {
+              setRequestingActivation(false)
+            }
+          })()
+        }}
       />
 
       {/* =====================================================
@@ -347,9 +499,12 @@ const ProjectDetailInner: React.FC<{
           loading,
           error,
           refetch,
-          onEdit: handleEditOpen,
-          onDelete: () =>
-            setShowDeleteModal(true),
+          onEdit: canEditProject ? handleEditOpen : undefined,
+          onChangeManager: () => navigate(`/projects/${project.id}/members`),
+          onLifecycle: canManageStatus ? () => setShowStatusModal(true) : undefined,
+          onDelete: permissions.can(project, 'delete')
+            ? () => setShowDeleteModal(true)
+            : undefined,
         }}
       />
 
@@ -418,6 +573,28 @@ const ProjectDetailInner: React.FC<{
           }
         />
       )}
+
+      <ProjectStatusModal
+        visible={showStatusModal}
+        projectName={project.name}
+        projectCode={project.code}
+        currentStatus={project.status as any}
+        allowedActions={project.allowedActions}
+        progress={progress?.overallProgress ?? 0}
+        loading={actions.loading}
+        onClose={() => setShowStatusModal(false)}
+        onStart={() => void runDetailStatusAction(() => actions.start(project.id))}
+        onHold={(reason) => void runDetailStatusAction(() => actions.hold(project.id, reason))}
+        onResume={() => void runDetailStatusAction(() => actions.resume(project.id))}
+        onReturnToPlanning={
+          canReturnToPlanning
+            ? () => void runDetailStatusAction(() => actions.returnToPlanning(project.id))
+            : undefined
+        }
+        onComplete={() => void handleCompleteProjectInDetail()}
+        onCancel={(reason) => void runDetailStatusAction(() => actions.cancel(project.id, reason))}
+        onReopen={() => void runDetailStatusAction(() => actions.reopen(project.id))}
+      />
     </div>
   )
 }

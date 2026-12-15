@@ -1,8 +1,7 @@
 import React from 'react'
 import {
-  CBadge,
+  CAlert,
   CButton,
-
   CModal,
   CModalBody,
   CModalFooter,
@@ -10,12 +9,11 @@ import {
   CModalTitle,
   CSpinner,
 } from '@coreui/react'
-import { cilTrash } from '@coreui/icons'
+import { cilTrash, cilWarning } from '@coreui/icons'
+import CIcon from '@coreui/icons-react'
+import { getRoleDescription, getRoleDisplayName } from 'src/constants/rbacMetadata'
 import type { Role } from 'src/types/role'
 import { ROLE_MESSAGES } from '../contants/RoleConstants'
-import CIcon from '@coreui/icons-react'
-import ToastAlert from 'src/components/ToastAlert'
-
 
 interface RoleDeleteModalProps {
   visible: boolean
@@ -25,9 +23,6 @@ interface RoleDeleteModalProps {
   onConfirm: () => Promise<void>
 }
 
-/**
- * Component modal để xác nhận xóa Role
- */
 const RoleDeleteModal: React.FC<RoleDeleteModalProps> = ({
   visible,
   loading,
@@ -35,51 +30,46 @@ const RoleDeleteModal: React.FC<RoleDeleteModalProps> = ({
   onClose,
   onConfirm,
 }) => {
+  const userCount = selectedRole?.userCount ?? 0
+
   return (
-    <CModal
-      visible={visible}
-      onClose={onClose}
-      alignment="center"
-    >
+    <CModal visible={visible} onClose={onClose} alignment="center">
       <CModalHeader>
-        <CModalTitle>
-          {ROLE_MESSAGES.MODAL_TITLE_DELETE}
-        </CModalTitle>
+        <CModalTitle>{ROLE_MESSAGES.MODAL_TITLE_DELETE}</CModalTitle>
       </CModalHeader>
 
       <CModalBody>
-        <p className="mb-3">
-          {ROLE_MESSAGES.DELETE_CONFIRM_MSG}
-        </p>
+        <p className="mb-3">{ROLE_MESSAGES.DELETE_CONFIRM_MSG}</p>
 
         {selectedRole && (
-          <div className="border rounded p-3 bg-body-tertiary">
-            <div className="mb-2">
-              <span className="text-body-secondary">
-                {ROLE_MESSAGES.DELETE_LABEL_CODE}
-              </span>{' '}
-              <CBadge color="secondary">
-                {selectedRole.code}
-              </CBadge>
-            </div>
-
+          <div className="border rounded p-3 bg-body-tertiary mb-3">
             <div className="mb-2">
               <span className="text-body-secondary">
                 {ROLE_MESSAGES.DELETE_LABEL_NAME}
               </span>{' '}
-              <strong>{selectedRole.displayName}</strong>
+              <strong>{getRoleDisplayName(selectedRole)}</strong>
+            </div>
+
+            <div className="mb-2">
+              <span className="text-body-secondary">
+                {ROLE_MESSAGES.DELETE_LABEL_DESC}
+              </span>{' '}
+              <span>{getRoleDescription(selectedRole)}</span>
             </div>
 
             <div>
               <span className="text-body-secondary">
-                {ROLE_MESSAGES.DELETE_LABEL_DESC}
+                {ROLE_MESSAGES.DELETE_LABEL_USERS}
               </span>{' '}
-              {selectedRole.description}
+              <strong>{userCount}</strong>
             </div>
           </div>
         )}
 
-        <ToastAlert message={ROLE_MESSAGES.DELETE_WARNING} />
+        <CAlert color="warning" className="d-flex align-items-start gap-2 small mb-0">
+          <CIcon icon={cilWarning} className="mt-1 flex-shrink-0" />
+          <span>{ROLE_MESSAGES.DELETE_WARNING}</span>
+        </CAlert>
       </CModalBody>
 
       <CModalFooter>
@@ -95,7 +85,7 @@ const RoleDeleteModal: React.FC<RoleDeleteModalProps> = ({
         <CButton
           color="danger"
           onClick={onConfirm}
-          disabled={loading}
+          disabled={loading || userCount > 0}
         >
           {loading ? (
             <>

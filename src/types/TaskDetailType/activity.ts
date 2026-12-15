@@ -4,6 +4,7 @@ import { DateTimeString, Guid } from "../task"
 export interface TaskActivityResponse {
   id: Guid
   employeeId: Guid
+  actorName?: string | null
   activityType: number
   entityId: Guid
   title: string

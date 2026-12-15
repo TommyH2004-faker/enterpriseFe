@@ -1,11 +1,11 @@
 import React from 'react'
 import {
+  CAlert,
   CButton,
   CForm,
   CFormInput,
   CFormLabel,
   CFormTextarea,
-
   CModal,
   CModalBody,
   CModalFooter,
@@ -13,31 +13,24 @@ import {
   CModalTitle,
   CSpinner,
 } from '@coreui/react'
-import { cilCheck } from '@coreui/icons'
-import type { Role } from 'src/types/role'
-import { ROLE_MESSAGES, ROLE_VALIDATION } from '../contants/RoleConstants'
+import { cilCheck, cilInfo } from '@coreui/icons'
 import CIcon from '@coreui/icons-react'
 import ToastAlert from 'src/components/ToastAlert'
-
+import type { Role } from 'src/types/role'
+import { ROLE_MESSAGES, ROLE_VALIDATION } from '../contants/RoleConstants'
+import type { RoleFormState } from '../hooks/useRoleForm'
 
 interface RoleFormModalProps {
   visible: boolean
   loading: boolean
   editingRole: Role | null
-  form: {
-    code: string
-    displayName: string
-    description: string
-  }
+  form: RoleFormState
   error: string | null
   onClose: () => void
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => Promise<void>
-  onFormChange: (form: any) => void
+  onFormChange: (form: RoleFormState) => void
 }
 
-/**
- * Component modal để tạo hoặc cập nhật Role
- */
 const RoleFormModal: React.FC<RoleFormModalProps> = ({
   visible,
   loading,
@@ -67,32 +60,15 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({
         <CModalBody>
           <ToastAlert message={error} />
 
-          {/* CODE */}
-          <div className="mb-3">
-            <CFormLabel>
-              {ROLE_MESSAGES.LABEL_CODE}
-              <span className="text-danger"> *</span>
-            </CFormLabel>
+          {!editingRole && (
+            <CAlert color="info" className="d-flex align-items-start gap-2 small py-2">
+              <CIcon icon={cilInfo} className="mt-1 flex-shrink-0" />
+              <span>
+                Vai trò mới tạo mặc định chưa có quyền nào. Sau khi tạo xong, bạn có thể chọn chính xác các chức năng được phép ở mục <strong>Thiết lập quyền</strong>.
+              </span>
+            </CAlert>
+          )}
 
-            <CFormInput
-              value={form.code}
-              onChange={(e) =>
-                onFormChange({
-                  ...form,
-                  code: e.target.value,
-                })
-              }
-              placeholder={ROLE_MESSAGES.PLACEHOLDER_CODE}
-              disabled={loading}
-              style={{ textTransform: 'uppercase' }}
-            />
-
-            <div className="form-text">
-              {ROLE_MESSAGES.HELPER_CODE}
-            </div>
-          </div>
-
-          {/* DISPLAY NAME */}
           <div className="mb-3">
             <CFormLabel>
               {ROLE_MESSAGES.LABEL_NAME}
@@ -109,10 +85,10 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({
               }
               placeholder={ROLE_MESSAGES.PLACEHOLDER_NAME}
               disabled={loading}
+              maxLength={ROLE_VALIDATION.NAME_MAX}
             />
           </div>
 
-          {/* DESCRIPTION */}
           <div className="mb-0">
             <CFormLabel>
               {ROLE_MESSAGES.LABEL_DESCRIPTION}
@@ -149,11 +125,7 @@ const RoleFormModal: React.FC<RoleFormModalProps> = ({
             {ROLE_MESSAGES.BTN_CANCEL}
           </CButton>
 
-          <CButton
-            color="primary"
-            type="submit"
-            disabled={loading}
-          >
+          <CButton color="primary" type="submit" disabled={loading}>
             {loading ? (
               <>
                 <CSpinner size="sm" className="me-2" />

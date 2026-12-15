@@ -40,9 +40,9 @@ export default function EmployeeInfoCard({
     <CCard className="profile-section-card mt-4">
       <CCardHeader className="profile-section-header">
         <div>
-          <h6>Thông tin nhân viên</h6>
+          <h6>Thông tin phòng ban & chức vụ</h6>
           <p className="text-body-secondary mb-0">
-            Các thông tin do hệ thống quản lý, không chỉnh sửa tại đây.
+            Thông tin tổ chức do Quản trị viên / Trưởng phòng phân công, không chỉnh sửa tại đây.
           </p>
         </div>
 
@@ -58,38 +58,7 @@ export default function EmployeeInfoCard({
               label="Mã nhân viên"
               value={employee.employeeCode ?? ''}
               readOnly
-            />
-          </CCol>
-
-          <CCol md={6}>
-            <CFormInput
-              label="Họ tên"
-              value={employee.fullName ?? ''}
-              readOnly
-            />
-          </CCol>
-
-          <CCol md={6}>
-            <CFormInput
-              label="Phòng ban"
-              value={employee.departmentName ?? 'Chưa phân công'}
-              readOnly
-            />
-          </CCol>
-
-          <CCol md={6}>
-            <CFormInput
-              label="Chức vụ"
-              value={employee.positionName ?? 'Chưa phân công'}
-              readOnly
-            />
-          </CCol>
-
-          <CCol md={6}>
-            <CFormInput
-              label="Email nhân viên"
-              value={employee.email ?? ''}
-              readOnly
+              disabled
             />
           </CCol>
 
@@ -98,6 +67,25 @@ export default function EmployeeInfoCard({
               label="Ngày vào làm"
               value={formatDate(employee.joinedDate)}
               readOnly
+              disabled
+            />
+          </CCol>
+
+          <CCol md={6}>
+            <CFormInput
+              label="Phòng ban"
+              value={employee.departmentName ?? 'Chưa phân công'}
+              readOnly
+              disabled
+            />
+          </CCol>
+
+          <CCol md={6}>
+            <CFormInput
+              label="Chức vụ"
+              value={employee.positionName ?? 'Chưa phân công'}
+              readOnly
+              disabled
             />
           </CCol>
         </CRow>

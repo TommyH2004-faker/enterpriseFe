@@ -70,9 +70,8 @@ const ProjectDeleteModal: React.FC<Props> = ({
           {projectName}
         </p>
 
-        <p className="text-danger">
-          Thao tác này có thể ảnh hưởng đến
-          dữ liệu liên quan.
+        <p className="text-body-secondary small">
+          Dự án sẽ được chuyển vào <strong>Thùng rác</strong> và tạm ẩn khỏi danh sách hoạt động. Bạn vẫn có thể khôi phục lại dự án cùng toàn bộ công việc từ Thùng rác khi cần.
         </p>
 
         <CFormInput

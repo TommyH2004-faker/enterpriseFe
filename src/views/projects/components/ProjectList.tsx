@@ -11,7 +11,8 @@ import {
   CTableHeaderCell,
   CTableRow,
 } from '@coreui/react'
-import { ProjectStatus, ProjectSummary } from 'src/types/ProjectType/project'
+import { ProjectSummary } from 'src/types/ProjectType/project'
+import { getProjectStatusColor, getProjectStatusLabel } from 'src/utils/projectPriority'
 import ProjectCardMenu from './ProjectCardMenu'
 
 interface Props {
@@ -21,23 +22,6 @@ interface Props {
   onStatus: (project: ProjectSummary) => void
   onSettings: (id: string) => void
   onDelete: (project: ProjectSummary) => void
-}
-
-const getStatusColor = (status: ProjectStatus) => {
-  switch (status) {
-    case 'Planning':
-      return 'secondary'
-    case 'Active':
-      return 'success'
-    case 'OnHold':
-      return 'warning'
-    case 'Completed':
-      return 'info'
-    case 'Cancelled':
-      return 'danger'
-    default:
-      return 'secondary'
-  }
 }
 
 const ProjectList: React.FC<Props> = ({
@@ -78,7 +62,14 @@ const ProjectList: React.FC<Props> = ({
             <CTableDataCell>{project.managerName || '-'}</CTableDataCell>
 
             <CTableDataCell>
-              <CBadge color={getStatusColor(project.status)}>{project.status}</CBadge>
+              <div className="d-flex align-items-center gap-1">
+                <CBadge color={getProjectStatusColor(project.status)}>
+                  {getProjectStatusLabel(project.status)}
+                </CBadge>
+                {project.isOverdue && (
+                  <CBadge color="danger">Quá hạn</CBadge>
+                )}
+              </div>
             </CTableDataCell>
 
             <CTableDataCell>{project.progress ?? 0}%</CTableDataCell>
@@ -90,6 +81,11 @@ const ProjectList: React.FC<Props> = ({
                 </CButton>
                 <ProjectCardMenu
                   project={project}
+                  canUpdate={(project.allowedActions ?? []).some((a) =>
+                    ['start', 'complete', 'hold', 'resume', 'cancel', 'reopen'].includes(
+                      String(a).trim().toLowerCase(),
+                    ),
+                  )}
                   onView={() => onOpen(project.id)}
                   onEdit={() => onEdit(project)}
                   onStatus={() => onStatus(project)}

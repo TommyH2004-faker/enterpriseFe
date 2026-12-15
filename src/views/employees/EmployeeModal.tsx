@@ -90,7 +90,7 @@ const EmployeeModal: React.FC<Props> = ({
               {pendingAccounts.map((acc) => (
                 <option key={acc.userId} value={acc.userId}>
                   {acc.fullName || acc.username} ({acc.email}) —{' '}
-                  {acc.isEmailVerified ? 'Đã xác thực OTP' : 'Chưa xác thực OTP'}
+                  {acc.isEmailVerified ? 'Đã xác thực email' : 'Chưa xác thực email'}
                 </option>
               ))}
             </CFormSelect>
@@ -121,6 +121,12 @@ const EmployeeModal: React.FC<Props> = ({
               disabled={isEditing}
               onChange={(event) => onChange('fullName', event.target.value)}
             />
+            {isEditing && (
+              <div className="form-text">
+                Họ và tên được đồng bộ theo tài khoản đăng nhập; quản trị viên có thể chỉnh tại mục
+                Quản lý người dùng.
+              </div>
+            )}
           </CCol>
         </CRow>
         <CRow>

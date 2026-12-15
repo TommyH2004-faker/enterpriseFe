@@ -1,30 +1,29 @@
-
 import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CBadge, CButton, CCol, CFormInput, CModal, CModalBody, CModalFooter, CModalHeader, CModalTitle, CRow, CSpinner } from '@coreui/react'
-import CIcon from '@coreui/icons-react'
-import { cilTask, cilFolder, cilViewColumn, cilArrowRight, cilWarning, cilCheckCircle, cilLockLocked } from '@coreui/icons'
+import { CButton, CCol, CFormInput, CModal, CModalBody, CRow, CSpinner } from '@coreui/react'
+import { RotateCcw } from 'lucide-react'
 import toast from 'react-hot-toast'
-import taskService from 'src/services/taskService'
-import { authStorage } from 'src/services/authStorage'
-
-import { useTaskDetail } from '../hooks/useTaskDetail'
+import ToastAlert from 'src/components/ToastAlert'
 import {
   PROJECT_REALTIME_CHANGED_EVENT,
   ProjectRealtimePayload,
 } from 'src/hooks/useNotificationConnection'
+import { authStorage } from 'src/services/authStorage'
+import taskService from 'src/services/taskService'
+import { UpdateTaskRequest } from 'src/types/task'
+import { confirmToast } from 'src/utils/confirmToast'
+import { mapProjectMemberToAssigneeOption } from 'src/utils/taskAssigneePermissions'
+import { useTaskDetail } from '../hooks/useTaskDetail'
 import { ActivitySection } from './ActivitySection'
 import { AttachmentSection } from './AttachmentSection'
 import { ChecklistSection } from './ChecklistSection'
 import { CommentSection } from './CommentSection'
-import { LabelSection } from './LabelSection'
-import { TaskAssigneesSection, type TaskAssigneeOption } from './TaskAssigneesSection'
-import { TaskDetailOverview } from './TaskDetailOverview'
-import { TaskWatcherSection } from './TaskWatcherSection'
-import ToastAlert from 'src/components/ToastAlert'
-import { TaskMoveSection, type TaskMoveColumn } from './TaskMoveSection'
 import { TaskAIAssistantModal } from './TaskAIAssistantModal'
-import { UpdateTaskRequest } from 'src/types/task'
+import type { TaskAssigneeOption } from './TaskAssigneesSection'
+import { TaskDetailModalHeader, TaskReviewGatewayBanner } from './TaskDetailModalHeader'
+import { TaskDetailOverview } from './TaskDetailOverview'
+import { TaskDetailRightSidebar, TaskRejectReviewModal } from './TaskDetailRightSidebar'
+import type { TaskMoveColumn } from './TaskMoveSection'
 
 export interface TaskDetailModalProps {
   visible: boolean
@@ -33,6 +32,8 @@ export interface TaskDetailModalProps {
   columns: TaskMoveColumn[]
   members: TaskAssigneeOption[]
   initialAssigneeIds?: string[]
+  isProjectReadOnly?: boolean
+  isProjectPlanning?: boolean
   onClose: () => void
   onNavigateToKanban?: () => void
   onChanged?: () => void | Promise<void>
@@ -48,9 +49,6 @@ const EMPTY_DRAFT: UpdateTaskRequest = {
 
 const normalizePriority = (priority: string | number): number => {
   switch (String(priority).toLowerCase()) {
-    case '1':
-    case 'low':
-      return 1
     case '2':
     case 'medium':
       return 2
@@ -62,24 +60,61 @@ const normalizePriority = (priority: string | number): number => {
   }
 }
 
-const toDateOnly = (value?: string | null) => (value ? value.slice(0, 10) : '')
-
-const sameIds = (a: string[], b: string[]) =>
-  [...a].sort().join(',') === [...b].sort().join(',')
+const sameIds = (a: string[], b: string[]) => [...a].sort().join(',') === [...b].sort().join(',')
 
 export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
-  visible, taskId, projectId, columns, members, initialAssigneeIds, onClose, onNavigateToKanban, onChanged,
+  visible,
+  taskId,
+  projectId,
+  columns,
+  members,
+  initialAssigneeIds,
+  isProjectReadOnly = false,
+  isProjectPlanning = false,
+  onClose,
+  onNavigateToKanban,
+  onChanged,
 }) => {
   const navigate = useNavigate()
   const {
-    task, checklists, comments, attachments, projectLabels, taskLabels, projectMembers, activities,
-    assigneeIds, assigneeInitialized, loading, actionLoading, error,
+    task,
+    checklists,
+    comments,
+    attachments,
+    projectLabels,
+    taskLabels,
+    projectMembers,
+    activities,
+    assigneeIds,
+    assigneeInitialized,
+    loading,
+    actionLoading,
+    error,
+    refresh,
     silentRefresh,
-    updateTask, updateAssignees, updateAssigneeSelection, moveTask,
-    createChecklist, updateChecklist, deleteChecklist, completeChecklist,
-    createChecklistItem, updateChecklistItem, deleteChecklistItem, completeChecklistItem, changeChecklistItemOrder,
-    createComment, updateComment, deleteComment, uploadAttachment, deleteAttachment,
-    createProjectLabel, updateLabel, deleteLabel, assignTaskLabel, removeTaskLabel,
+    updateTask,
+    updateAssignees,
+    updateAssigneeSelection,
+    moveTask,
+    createChecklist,
+    updateChecklist,
+    deleteChecklist,
+    completeChecklist,
+    createChecklistItem,
+    updateChecklistItem,
+    deleteChecklistItem,
+    completeChecklistItem,
+    changeChecklistItemOrder,
+    createComment,
+    updateComment,
+    deleteComment,
+    uploadAttachment,
+    deleteAttachment,
+    createProjectLabel,
+    updateLabel,
+    deleteLabel,
+    assignTaskLabel,
+    removeTaskLabel,
   } = useTaskDetail({
     taskId: visible ? taskId : null,
     projectId: visible ? projectId : null,
@@ -88,11 +123,15 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   })
 
   const availableMembers = React.useMemo(() => {
-    if (members && members.length > 0) return members
-    return (projectMembers || []).map((m: any) => ({
-      id: m.id || m.userId || m.employeeId,
-      name: m.name || m.fullName || m.email || 'Thành viên',
-    }))
+    if (projectMembers && projectMembers.length > 0) {
+      return projectMembers
+        .map((m: any) => mapProjectMemberToAssigneeOption(m))
+        .filter((m): m is NonNullable<typeof m> => m !== null)
+    }
+    if (members && members.length > 0) {
+      return members
+    }
+    return []
   }, [members, projectMembers])
 
   const [draft, setDraft] = useState<UpdateTaskRequest>(EMPTY_DRAFT)
@@ -101,38 +140,51 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   const [rejectReason, setRejectReason] = useState('')
   const [aiModalVisible, setAiModalVisible] = useState(false)
 
-  // Danh sách assignee đã lưu ở server (dùng để biết có thay đổi chưa lưu hay không)
   const savedAssigneeIds = useRef<string[]>([])
+  const loadedTaskIdRef = useRef<string | null>(null)
+  const loadedVersionRef = useRef<number | undefined>(undefined)
+  const isDraftDirtyRef = useRef(false)
 
-  // Nạp draft khi task thay đổi
+  const markDraftChange = (updater: (curr: UpdateTaskRequest) => UpdateTaskRequest) => {
+    isDraftDirtyRef.current = true
+    setDraft(updater)
+  }
+
   useEffect(() => {
     if (!task) return
-    setDraft({
-      title: task.title,
-      description: task.description,
-      priority: normalizePriority(task.priority),
-      startDate: task.startDate,
-      dueDate: task.dueDate,
-    })
+    const isNewTask = loadedTaskIdRef.current !== task.id
+    // Chỉ đồng bộ draft và loadedVersion khi mở task mới hoặc form không có thay đổi chưa lưu.
+    // Tuyệt đối không để SignalR silentRefresh ghi đè bản nháp hoặc thay đổi loadedVersion khi đang sửa dở.
+    if (isNewTask || !isDraftDirtyRef.current) {
+      loadedTaskIdRef.current = task.id
+      loadedVersionRef.current = task.version
+      isDraftDirtyRef.current = false
+      setDraft({
+        title: task.title,
+        description: task.description,
+        priority: normalizePriority(task.priority),
+        startDate: task.startDate,
+        dueDate: task.dueDate,
+      })
+    }
   }, [task])
 
-  // Ghi nhận danh sách assignee gốc khi vừa nạp xong
   useEffect(() => {
     if (assigneeInitialized) {
       savedAssigneeIds.current = [...assigneeIds]
     }
-    // Chỉ chạy khi nạp xong / đổi task, không chạy khi người dùng đang chọn
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assigneeInitialized, task?.id])
 
-  // Reset khi đóng modal
   useEffect(() => {
     if (!visible) {
       savedAssigneeIds.current = []
+      loadedTaskIdRef.current = null
+      loadedVersionRef.current = undefined
+      isDraftDirtyRef.current = false
     }
   }, [visible])
 
-  // Đồng bộ Realtime ngay trong cửa sổ chi tiết khi đồng nghiệp bình luận / sửa checklist / sửa task
   useEffect(() => {
     if (!visible || !taskId || !projectId) return
     let timer: number | null = null
@@ -158,34 +210,56 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
   const isAssigneeDirty = () =>
     assigneeInitialized && !sameIds(assigneeIds, savedAssigneeIds.current)
 
-  /** Lưu thông tin task từ một draft cụ thể (luôn dùng giá trị mới nhất, không dùng state cũ). */
   const saveTask = async (source: UpdateTaskRequest): Promise<boolean> => {
     const title = source.title?.trim() ?? ''
     if (!title) {
       toast.error('Tiêu đề không được để trống.')
       return false
     }
-
     if (source.startDate && source.dueDate && source.dueDate < source.startDate) {
       toast.error('Hạn kết thúc phải sau ngày bắt đầu.')
       return false
     }
 
     try {
-      await updateTask({
+      const versionToSend = loadedVersionRef.current ?? task?.version ?? 1
+      const result = await updateTask({
         title,
         description: source.description,
         priority: source.priority ?? 1,
         startDate: source.startDate ?? null,
         dueDate: source.dueDate ?? null,
+        version: versionToSend,
       })
+      if (typeof result?.version === 'number' && result.version > 0) {
+        loadedVersionRef.current = result.version
+      }
+      isDraftDirtyRef.current = false
       return true
     } catch (err: any) {
-      toast.error(
-        err?.response?.data?.message ||
-          err?.response?.data?.error?.description ||
-          'Không thể cập nhật công việc.',
-      )
+      if (err?.response?.status === 409) {
+        // Giữ nguyên bản nháp (draft) và hỏi người dùng trước khi tải lại
+        const shouldReload = await confirmToast({
+          title: 'Dữ liệu công việc vừa được người khác cập nhật',
+          description:
+            'Bản bạn đang sửa đã cũ hơn dữ liệu mới nhất trên hệ thống. Bạn có muốn tải lại bản mới nhất (bản nháp hiện tại sẽ bị thay thế) không?',
+          confirmText: 'Tải lại bản mới nhất',
+          cancelText: 'Giữ bản nháp để sao chép',
+          variant: 'warning',
+        })
+        if (shouldReload) {
+          isDraftDirtyRef.current = false
+          await refresh()
+        }
+        return false
+      }
+      if (!err?._toastShown) {
+        toast.error(
+          err?.response?.data?.message ||
+            err?.response?.data?.error?.description ||
+            'Không thể cập nhật công việc.',
+        )
+      }
       return false
     }
   }
@@ -197,36 +271,75 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       toast.success('Đã cập nhật người thực hiện thành công')
       return true
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Không thể cập nhật người thực hiện.')
+      if (!err?._toastShown) {
+        toast.error(err?.response?.data?.message || 'Không thể cập nhật người thực hiện.')
+      }
       return false
     }
   }
 
-  const canEditTaskFields = task?.canManageSchedule ?? task?.canManageAssignees ?? false
+  const normalizedTaskProjectStatus = String(task?.projectStatus ?? '').trim().toLowerCase()
+  const effectiveProjectReadOnly =
+    Boolean(isProjectReadOnly) ||
+    normalizedTaskProjectStatus === 'onhold' ||
+    normalizedTaskProjectStatus === 'completed' ||
+    normalizedTaskProjectStatus === 'cancelled'
+  const effectiveProjectPlanning =
+    Boolean(isProjectPlanning) || normalizedTaskProjectStatus === 'planning'
+
+  const canEditTaskFields =
+    !effectiveProjectReadOnly && Boolean(task?.canManageSchedule ?? false)
   const canEditSchedule = canEditTaskFields
+  const canManageAssignees =
+    !effectiveProjectReadOnly && Boolean(task?.canManageAssignees ?? false)
+  const canExecuteTask =
+    !effectiveProjectReadOnly && Boolean(task?.canExecuteTask ?? true)
+  const canMoveTask =
+    !effectiveProjectReadOnly && Boolean(task?.canMoveTask ?? true)
 
   const currentUserId = authStorage.getCurrentUserId()?.toLowerCase() ?? ''
-  const isCurrentUserAssignee =
-    Boolean(currentUserId) &&
-    assigneeIds.some((id) => id.toLowerCase() === currentUserId)
   const isCurrentUserAdmin = authStorage.isAdmin()
-  const isCurrentUserReporter =
-    Boolean(currentUserId) &&
-    Boolean(task?.reporterId) &&
-    task!.reporterId.toLowerCase() === currentUserId
+  const isCurrentUserProjectManager =
+    Boolean(task?.isProjectManager) ||
+    (Boolean(currentUserId) &&
+      Boolean(task?.projectManagerId) &&
+      task!.projectManagerId!.toLowerCase() === currentUserId)
 
-  // Đồng bộ quy tắc chống tự duyệt: Reporter đồng thời là Assignee (không phải Admin/PM) sẽ không thấy nút phê duyệt
-  const canReviewApprove =
-    canEditTaskFields &&
-    !(isCurrentUserAssignee && isCurrentUserReporter && !isCurrentUserAdmin && !(task as any)?.isProjectManager)
+  // Chỉ Admin hoặc PM của dự án mới có quyền Phê duyệt / Từ chối / Mở lại (KHÔNG dùng Reporter)
+  const canReviewApprove = Boolean(
+    task?.canApproveReview ?? (isCurrentUserAdmin || isCurrentUserProjectManager),
+  )
 
-  /** Đổi 1 field rồi lưu ngay với draft mới nhất. */
+  const currentMemberRecord = React.useMemo(
+    () =>
+      (projectMembers || []).find((m: any) =>
+        [m.id, m.userId, m.employeeId]
+          .filter(Boolean)
+          .some((id) => String(id).toLowerCase() === currentUserId),
+      ),
+    [projectMembers, currentUserId],
+  )
+  const isCurrentUserViewerOnly =
+    !isCurrentUserAdmin &&
+    !canReviewApprove &&
+    String(currentMemberRecord?.projectRole ?? '').toLowerCase() === 'viewer'
+  const canCommentTask =
+    !effectiveProjectReadOnly && Boolean(task?.canComment ?? !isCurrentUserViewerOnly)
+  const canAssignTaskLabels = canExecuteTask && !isCurrentUserViewerOnly
+  const canCreateProjectLabelInModal =
+    !effectiveProjectReadOnly &&
+    !isCurrentUserViewerOnly &&
+    (isCurrentUserAdmin || authStorage.hasPermission('TASK.CREATE'))
+
   const patchAndSave = async (patch: Partial<UpdateTaskRequest>) => {
     if (!canEditTaskFields) {
-      toast.error('Chỉ Quản lý dự án, Người giao việc hoặc Quản trị viên mới có quyền chỉnh sửa thông tin công việc.')
+      toast.error(
+        'Chỉ Quản lý dự án, Người giao việc hoặc Quản trị viên mới có quyền chỉnh sửa thông tin công việc.',
+      )
       return
     }
     const next = { ...draft, ...patch }
+    isDraftDirtyRef.current = true
     setDraft(next)
     await saveTask(next)
   }
@@ -236,17 +349,14 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
       const taskOk = await saveTask(draft)
       if (!taskOk) return
     }
-
-    if (canEditTaskFields && isAssigneeDirty()) {
+    if (canManageAssignees && isAssigneeDirty()) {
       const assigneeOk = await handleSaveAssignees()
-      if (!assigneeOk) return // lỗi thì giữ modal mở để người dùng thấy
+      if (!assigneeOk) return
     }
-
     onClose()
   }
 
   const currentColumnName = columns.find((c) => c.id === task?.columnId)?.name || 'Board'
-
   const isReviewStatus =
     task?.status === 3 ||
     String(task?.status).toLowerCase() === 'review' ||
@@ -254,23 +364,86 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
     currentColumnName.toLowerCase().includes('duyệt')
 
   const isTaskDone =
-    task?.status === 4 ||
-    String(task?.status ?? '').toLowerCase() === 'done'
+    task?.status === 4 || String(task?.status ?? '').toLowerCase() === 'done'
+  const isChecklistLocked = isTaskDone || effectiveProjectReadOnly || !canExecuteTask
+  const checklistLockedMessage = effectiveProjectReadOnly
+    ? 'Dự án đang ở chế độ chỉ đọc nên không thể chỉnh sửa danh sách kiểm tra.'
+    : !canExecuteTask
+      ? 'Chỉ người được giao thực hiện, người tạo công việc hoặc quản lý dự án mới được chỉnh sửa danh sách kiểm tra.'
+      : undefined
+
+  const handleDeleteTaskInModal = async () => {
+    if (!task) return
+    const confirmed = await confirmToast({
+      title: 'Chuyển công việc vào Thùng rác?',
+      description: `Công việc "${task.title}" sẽ được chuyển vào Thùng rác và có thể khôi phục lại sau.`,
+      confirmText: 'Chuyển vào Thùng rác',
+      cancelText: 'Hủy',
+      variant: 'danger',
+    })
+    if (!confirmed) return
+    try {
+      await taskService.deleteTask(task.id)
+      toast.success('Đã chuyển công việc vào Thùng rác.')
+      await onChanged?.()
+      onClose()
+    } catch (err: any) {
+      if (!err?._toastShown) {
+        toast.error(
+          err?.response?.data?.message ||
+            err?.response?.data?.error?.description ||
+            'Không thể xóa công việc.',
+        )
+      }
+    }
+  }
 
   const handleApprove = async () => {
     if (!task) return
     try {
       setApprovalLoading(true)
-      await taskService.approveReview(task.id)
+      await taskService.approveReview(task.id, loadedVersionRef.current ?? task.version)
       toast.success('Phê duyệt thành công! Công việc đã chuyển sang Hoàn thành.')
+      isDraftDirtyRef.current = false
       await silentRefresh()
       await onChanged?.()
     } catch (err: any) {
-      toast.error(
-        err?.response?.data?.message ||
-          err?.response?.data?.error?.description ||
-          'Không thể phê duyệt công việc.',
-      )
+      if (err?.response?.status === 409) {
+        isDraftDirtyRef.current = false
+        await silentRefresh()
+        await onChanged?.()
+      } else if (!err?._toastShown) {
+        toast.error(
+          err?.response?.data?.message ||
+            err?.response?.data?.error?.description ||
+            'Không thể phê duyệt công việc.',
+        )
+      }
+    } finally {
+      setApprovalLoading(false)
+    }
+  }
+
+  const handleReopenTask = async () => {
+    if (!task || !canReviewApprove || effectiveProjectReadOnly) return
+    const inProgressCol = columns.find((col) => {
+      const t = String(col.columnType ?? '').toLowerCase()
+      const n = col.name.toLowerCase()
+      return t === 'inprogress' || t === '2' || n.includes('đang') || n.includes('progress')
+    })
+    if (!inProgressCol) {
+      toast.error('Không tìm thấy cột Đang thực hiện (In Progress) để mở lại công việc.')
+      return
+    }
+    try {
+      setApprovalLoading(true)
+      isDraftDirtyRef.current = false
+      await moveTask(inProgressCol.id, 0, loadedVersionRef.current ?? task.version)
+      toast.success('Đã mở lại công việc về trạng thái Đang thực hiện.')
+    } catch (err: any) {
+      if (!err?._toastShown) {
+        toast.error(err?.response?.data?.message || 'Không thể mở lại công việc.')
+      }
     } finally {
       setApprovalLoading(false)
     }
@@ -284,440 +457,235 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
     }
     try {
       setApprovalLoading(true)
-      await taskService.rejectReview(task.id, rejectReason.trim())
+      await taskService.rejectReview(task.id, rejectReason.trim(), loadedVersionRef.current ?? task.version)
       toast.success('Đã yêu cầu chỉnh sửa! Công việc đã quay về Đang thực hiện.')
       setRejectModalVisible(false)
       setRejectReason('')
+      isDraftDirtyRef.current = false
       await silentRefresh()
       await onChanged?.()
     } catch (err: any) {
-      toast.error(
-        err?.response?.data?.message ||
-          err?.response?.data?.error?.description ||
-          'Không thể yêu cầu chỉnh sửa.',
-      )
+      if (err?.response?.status === 409) {
+        setRejectModalVisible(false)
+        setRejectReason('')
+        isDraftDirtyRef.current = false
+        await silentRefresh()
+        await onChanged?.()
+      } else if (!err?._toastShown) {
+        toast.error(
+          err?.response?.data?.message ||
+            err?.response?.data?.error?.description ||
+            'Không thể yêu cầu chỉnh sửa.',
+        )
+      }
     } finally {
       setApprovalLoading(false)
     }
   }
 
+  const handleModalClose = React.useCallback(() => {
+    if (visible) {
+      onClose()
+    }
+  }, [onClose, visible])
+
   return (
     <>
-      <CModal visible={visible} onClose={onClose} size="xl" alignment="center" backdrop="static">
-      {task && (
-        <CModalHeader className="border-bottom-0 pb-0 pt-3 px-4">
-          <CModalTitle className="d-flex align-items-center w-100 gap-2 flex-wrap">
-            <div
-              className="p-2 rounded-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center"
-              style={{ width: 38, height: 38 }}
-            >
-              <CIcon icon={cilTask} />
-            </div>
-            <div className="flex-grow-1 min-w-0">
-              <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                <span className="badge bg-light text-secondary border font-monospace small">
-                  #{task.id ? task.id.slice(0, 6).toUpperCase() : 'N/A'}
-                </span>
-                {task.projectName && (
-                  <span className="badge bg-light text-dark border d-flex align-items-center gap-1 small">
-                    <CIcon icon={cilFolder} size="sm" className="text-primary" />
-                    {task.projectName}
-                  </span>
-                )}
-                <span className="text-muted small">trong cột</span>
-                <CBadge color="primary" shape="rounded-pill" className="px-2 py-1">
-                  {currentColumnName}
-                </CBadge>
-                {task.isOverdue && (
-                  <CBadge color="danger" shape="rounded-pill" className="px-2 py-1 d-flex align-items-center gap-1">
-                    <CIcon icon={cilWarning} size="sm" />
-                    Quá hạn {task.daysOverdue && task.daysOverdue > 0 ? `${task.daysOverdue} ngày` : ''}
-                  </CBadge>
-                )}
-                {task.isCompletedLate && (
-                  <CBadge color="warning" shape="rounded-pill" className="px-2 py-1 text-dark">
-                    Hoàn thành trễ {task.daysLate && task.daysLate > 0 ? `${task.daysLate} ngày` : ''}
-                  </CBadge>
-                )}
-              </div>
-            </div>
-            <div className="d-flex align-items-center gap-2 me-4">
-              <CButton
-                color="info"
-                variant="outline"
-                size="sm"
-                className="d-flex align-items-center gap-1 rounded-pill px-3 py-1 fw-semibold text-dark border-info"
-                onClick={() => setAiModalVisible(true)}
-                title="Sử dụng trí tuệ nhân tạo để phân rã checklist hoặc tóm tắt thảo luận"
-              >
-                <span>✨ Trợ lý AI</span>
-              </CButton>
-
-              {task.canAccessProject ? (
-                <CButton
-                  color="primary"
-                  variant="outline"
-                  size="sm"
-                  className="d-flex align-items-center gap-1 rounded-pill px-3 py-1 fw-semibold"
-                  onClick={() => {
-                    if (onNavigateToKanban) {
-                      onNavigateToKanban()
-                    } else {
-                      onClose()
-                      navigate(`/projects/${task.projectId}/kanban`)
-                    }
-                  }}
-                  title="Quay về bảng Kanban của dự án này"
-                >
-                  <CIcon icon={cilViewColumn} size="sm" />
-                  <span>Về bảng Kanban</span>
-                  <CIcon icon={cilArrowRight} size="sm" />
-                </CButton>
-              ) : (
-                <span
-                  className="badge bg-light text-secondary border px-2 py-1 small"
-                  title="Bạn chỉ được phân công công việc này và không có quyền truy cập tổng quan dự án."
-                >
-                  Chỉ xem công việc
-                </span>
-              )}
-            </div>
-          </CModalTitle>
-        </CModalHeader>
-      )}
-
-      <CModalBody className="p-4 pt-2">
-        {loading && (
-          <div className="d-flex justify-content-center py-5">
-            <CSpinner color="primary" />
-          </div>
+      <CModal visible={visible} onClose={handleModalClose} size="xl" alignment="center" backdrop="static">
+        {task && (
+          <TaskDetailModalHeader
+            task={task}
+            currentColumnName={currentColumnName}
+            onOpenAiAssistant={() => setAiModalVisible(true)}
+            onGoToKanban={() => {
+              if (onNavigateToKanban) onNavigateToKanban()
+              else {
+                onClose()
+                navigate(`/projects/${task.projectId}/kanban`)
+              }
+            }}
+            onDeleteTask={
+              task.canDeleteTask && !effectiveProjectReadOnly && !isTaskDone
+                ? () => void handleDeleteTaskInModal()
+                : undefined
+            }
+          />
         )}
-        {!loading && <ToastAlert message={error} />}
 
-        {!loading && task && (
-          <>
-            {/* Title (chỉ Admin/PM/Reporter được sửa) */}
-            <div className="mb-4">
-              <CFormInput
-                type="text"
-                value={draft.title ?? ''}
-                readOnly={!canEditTaskFields}
-                onChange={(e) => canEditTaskFields && setDraft((curr) => ({ ...curr, title: e.target.value }))}
-                onBlur={() => canEditTaskFields && void saveTask(draft)}
-                className={`border-0 fw-bold fs-4 px-2 py-1 bg-transparent text-dark shadow-none rounded ${canEditTaskFields ? 'hover-bg-light' : ''}`}
-                title={!canEditTaskFields ? 'Chỉ Quản lý dự án, Người giao việc hoặc Quản trị viên mới có quyền đổi tiêu đề' : undefined}
-                placeholder="Tiêu đề công việc..."
-              />
+        <CModalBody className="p-4 pt-2">
+          {loading && (
+            <div className="d-flex justify-content-center py-5">
+              <CSpinner color="primary" />
             </div>
+          )}
+          {!loading && <ToastAlert message={error} />}
 
-            {/* Review Approval Gateway Banner */}
-            {isReviewStatus && (
-              <div className="alert alert-warning d-flex align-items-center justify-content-between p-3 mb-4 rounded-3 shadow-sm border border-warning flex-wrap gap-2">
-                <div className="d-flex align-items-center gap-3">
-                  <div
-                    className="p-2 rounded-circle bg-warning bg-opacity-25 text-warning-emphasis d-flex align-items-center justify-content-center"
-                    style={{ width: 40, height: 40 }}
-                  >
-                    <CIcon icon={cilCheckCircle} size="lg" />
-                  </div>
-                  <div>
-                    <div className="fw-bold text-dark">Quy trình kiểm duyệt (Review Gateway)</div>
-                    <div className="small text-muted">
-                      Công việc đang chờ nghiệm thu. Chỉ Quản trị viên, Quản lý dự án hoặc Người giao việc (
-                      <strong>{task.reporterName || 'Reporter'}</strong>, không tự duyệt nếu là người thực hiện) mới có quyền Phê duyệt hoặc Yêu cầu sửa lại.
-                    </div>
-                  </div>
-                </div>
-                {canReviewApprove && (
-                  <div className="d-flex align-items-center gap-2">
-                    <CButton
-                      color="danger"
-                      variant="outline"
-                      size="sm"
-                      className="fw-semibold px-3"
-                      disabled={approvalLoading}
-                      onClick={() => setRejectModalVisible(true)}
-                    >
-                      Yêu cầu sửa lại
-                    </CButton>
-                    <CButton
-                      color="success"
-                      size="sm"
-                      className="fw-semibold text-white px-3"
-                      disabled={approvalLoading}
-                      onClick={handleApprove}
-                    >
-                      {approvalLoading ? (
-                        <CSpinner size="sm" className="me-1" />
-                      ) : (
-                        <CIcon icon={cilCheckCircle} className="me-1" />
-                      )}
-                      Phê duyệt Hoàn thành
-                    </CButton>
-                  </div>
-                )}
+          {!loading && task && (
+            <>
+              <div className="mb-4">
+                <CFormInput
+                  type="text"
+                  value={draft.title ?? ''}
+                  readOnly={!canEditTaskFields}
+                  onChange={(e) =>
+                    canEditTaskFields && markDraftChange((curr) => ({ ...curr, title: e.target.value }))
+                  }
+                  onBlur={() => canEditTaskFields && void saveTask(draft)}
+                  className={`border-0 fw-bold fs-4 px-2 py-1 bg-transparent text-dark shadow-none rounded ${
+                    canEditTaskFields ? 'hover-bg-light' : ''
+                  }`}
+                  title={
+                    !canEditTaskFields
+                      ? 'Chỉ Quản lý dự án, Người giao việc hoặc Quản trị viên mới có quyền đổi tiêu đề'
+                      : undefined
+                  }
+                  placeholder="Tiêu đề công việc..."
+                />
               </div>
-            )}
 
-            <CRow className="g-4">
-              {/* LEFT PANEL */}
-              <CCol xs={12} lg={8}>
-                <TaskDetailOverview
-                  task={task}
-                  draft={draft}
-                  canEdit={canEditTaskFields}
-                  onDraftChange={(patch) => canEditTaskFields && setDraft((curr) => ({ ...curr, ...patch }))}
-                  onSave={() => canEditTaskFields && void saveTask(draft)}
+              {isReviewStatus && (
+                <TaskReviewGatewayBanner
+                  canReviewApprove={canReviewApprove}
+                  approvalLoading={approvalLoading}
+                  onOpenReject={() => setRejectModalVisible(true)}
+                  onApprove={() => void handleApprove()}
                 />
+              )}
 
-                {/* S-Open: Ẩn DependencySection và WorkLogSection trên TaskDetailModal ở mức B (giữ nguyên BE/DB) */}
-
-                <ChecklistSection
-                  checklists={checklists}
-                  saving={actionLoading}
-                  readOnly={isTaskDone}
-                  onCreateChecklist={(val) => void createChecklist(val)}
-                  onUpdateChecklist={(id, val) => void updateChecklist(id, val)}
-                  onDeleteChecklist={(id) => void deleteChecklist(id)}
-                  onToggleChecklist={(id, checked) => void completeChecklist(id, checked)}
-                  onCreateItem={(cid, content, order) => void createChecklistItem(cid, content, order)}
-                  onUpdateItem={(id, content) => void updateChecklistItem(id, content)}
-                  onDeleteItem={(id) => void deleteChecklistItem(id)}
-                  onToggleItem={(id, checked) => void completeChecklistItem(id, checked)}
-                  onReorderItem={(id, order) => void changeChecklistItemOrder(id, order)}
-                />
-
-                <AttachmentSection
-                  taskId={task.id}
-                  attachments={attachments}
-                  saving={actionLoading}
-                  onUpload={(file) => void uploadAttachment(file)}
-                  onDelete={(id) => void deleteAttachment(id)}
-                />
-
-                <CommentSection
-                  comments={comments}
-                  saving={actionLoading}
-                  onCreate={(val, parentCommentId) => void createComment(val, parentCommentId)}
-                  onUpdate={(id, val) => void updateComment(id, val)}
-                  onDelete={(id) => void deleteComment(id)}
-                />
-
-                <ActivitySection activities={activities} />
-              </CCol>
-
-              {/* RIGHT PANEL */}
-              <CCol xs={12} lg={4}>
-                <div className="bg-light bg-opacity-50 p-3 rounded-3 border border-light d-flex flex-column gap-3">
-                  <TaskMoveSection
-                    columns={columns}
-                    currentColumnId={task.columnId}
-                    currentPosition={task.position}
-                    saving={actionLoading}
-                    onMove={(colId, pos) => void moveTask(colId, pos)}
-                  />
-
-                  {/* Priority */}
+              {isTaskDone && canReviewApprove && !effectiveProjectReadOnly && (
+                <div className="alert alert-success d-flex align-items-center justify-content-between p-3 mb-4 rounded-3 shadow-sm border border-success flex-wrap gap-2">
                   <div>
-                    <div className="d-flex align-items-center justify-content-between mb-1">
-                      <label
-                        className="text-uppercase text-muted fw-bold small mb-0 d-block"
-                        style={{ fontSize: '11px' }}
-                      >
-                        Mức độ ưu tiên
-                      </label>
-                      {!canEditTaskFields && (
-                        <span className="text-muted small d-flex align-items-center gap-1" style={{ fontSize: '10px' }}>
-                          <CIcon icon={cilLockLocked} size="sm" /> Khóa
-                        </span>
-                      )}
+                    <div className="fw-bold text-dark">Công việc đã hoàn thành</div>
+                    <div className="small text-muted">
+                      Nếu cần chỉnh sửa bổ sung hoặc xoá công việc, Quản lý dự án / Quản trị viên có thể mở lại về trạng thái Đang thực hiện.
                     </div>
-
-                    <select
-                      className={`form-select bg-white border-0 shadow-sm fw-semibold text-dark ${!canEditTaskFields ? 'bg-light text-muted opacity-75' : ''}`}
-                      value={draft.priority ?? 1}
-                      disabled={!canEditTaskFields}
-                      onChange={(e) => canEditTaskFields && void patchAndSave({ priority: Number(e.target.value) })}
-                    >
-                      <option value={1}>Thấp</option>
-                      <option value={2}>Trung bình</option>
-                      <option value={3}>Cao</option>
-                    </select>
                   </div>
+                  <CButton
+                    color="warning"
+                    size="sm"
+                    className="fw-semibold text-dark d-flex align-items-center gap-1 px-3"
+                    disabled={approvalLoading || actionLoading}
+                    onClick={() => void handleReopenTask()}
+                  >
+                    {approvalLoading ? <CSpinner size="sm" /> : <RotateCcw size={14} />}
+                    <span>Mở lại công việc</span>
+                  </CButton>
+                </div>
+              )}
 
-                  <TaskAssigneesSection
-                    members={availableMembers}
-                    selectedIds={assigneeIds}
-                    initialized={assigneeInitialized}
-                    saving={actionLoading}
-                    canEdit={task?.canManageAssignees ?? true}
-                    onChange={updateAssigneeSelection}
-                    onSave={async () => {
-                      await handleSaveAssignees()
-                    }}
+              <CRow className="g-4">
+                <CCol xs={12} lg={8}>
+                  <TaskDetailOverview
+                    task={task}
+                    draft={draft}
+                    canEdit={canEditTaskFields}
+                    onDraftChange={(patch) =>
+                      canEditTaskFields && markDraftChange((curr) => ({ ...curr, ...patch }))
+                    }
+                    onSave={() => canEditTaskFields && void saveTask(draft)}
                   />
 
-                  <TaskWatcherSection taskId={task.id} />
+                  <ChecklistSection
+                    checklists={checklists}
+                    saving={actionLoading}
+                    readOnly={isChecklistLocked}
+                    readOnlyMessage={checklistLockedMessage}
+                    onCreateChecklist={(val) => void createChecklist(val)}
+                    onUpdateChecklist={(id, val) => void updateChecklist(id, val)}
+                    onDeleteChecklist={(id) => void deleteChecklist(id)}
+                    onToggleChecklist={(id, checked) => void completeChecklist(id, checked)}
+                    onCreateItem={(cid, content, order) =>
+                      void createChecklistItem(cid, content, order)
+                    }
+                    onUpdateItem={(id, content) => void updateChecklistItem(id, content)}
+                    onDeleteItem={(id) => void deleteChecklistItem(id)}
+                    onToggleItem={(id, checked) => void completeChecklistItem(id, checked)}
+                    onReorderItem={(id, order) => void changeChecklistItemOrder(id, order)}
+                  />
 
-                  {/* Dates */}
-                  <div className="border-top pt-3">
-                    <div className="mb-2">
-                      <div className="d-flex align-items-center justify-content-between mb-1">
-                        <label
-                          className="text-uppercase text-muted fw-bold small mb-0"
-                          style={{ fontSize: '11px' }}
-                        >
-                          Ngày bắt đầu
-                        </label>
-                        {!canEditSchedule && (
-                          <span className="text-muted small d-flex align-items-center gap-1" style={{ fontSize: '10px' }}>
-                            <CIcon icon={cilLockLocked} size="sm" /> Khóa
-                          </span>
-                        )}
-                      </div>
-                      <CFormInput
-                        type="date"
-                        size="sm"
-                        value={toDateOnly(draft.startDate)}
-                        min={toDateOnly(task.projectStartDate)}
-                        max={
-                          task.projectEndDate && toDateOnly(task.projectEndDate) >= new Date().toISOString().slice(0, 10)
-                            ? toDateOnly(task.projectEndDate)
-                            : undefined
-                        }
-                        disabled={!canEditSchedule}
-                        onChange={(e) =>
-                          void patchAndSave({
-                            startDate: e.target.value ? `${e.target.value}T00:00:00Z` : null,
-                          })
-                        }
-                        className={`bg-white border-0 shadow-sm ${!canEditSchedule ? 'bg-light text-muted opacity-75' : ''}`}
-                        title={!canEditSchedule ? 'Chỉ Quản lý dự án hoặc Người giao việc mới có quyền thay đổi ngày bắt đầu' : undefined}
-                      />
-                    </div>
-                    <div>
-                      <div className="d-flex align-items-center justify-content-between mb-1">
-                        <label
-                          className="text-uppercase text-muted fw-bold small mb-0"
-                          style={{ fontSize: '11px' }}
-                        >
-                          Hạn kết thúc (Due Date)
-                        </label>
-                        {!canEditSchedule && (
-                          <span className="text-muted small d-flex align-items-center gap-1" style={{ fontSize: '10px' }}>
-                            <CIcon icon={cilLockLocked} size="sm" /> Khóa
-                          </span>
-                        )}
-                      </div>
-                      <CFormInput
-                        type="date"
-                        size="sm"
-                        value={toDateOnly(draft.dueDate)}
-                        min={toDateOnly(task.projectStartDate) || toDateOnly(draft.startDate)}
-                        max={
-                          task.projectEndDate && toDateOnly(task.projectEndDate) >= new Date().toISOString().slice(0, 10)
-                            ? toDateOnly(task.projectEndDate)
-                            : undefined
-                        }
-                        disabled={!canEditSchedule}
-                        onChange={(e) =>
-                          void patchAndSave({
-                            dueDate: e.target.value ? `${e.target.value}T00:00:00Z` : null,
-                          })
-                        }
-                        className={`bg-white border-0 shadow-sm ${task.isOverdue ? 'border border-danger text-danger fw-semibold' : ''} ${!canEditSchedule ? 'bg-light text-muted opacity-75' : ''}`}
-                        title={!canEditSchedule ? 'Chỉ Quản lý dự án hoặc Người giao việc mới có quyền thay đổi hạn chót' : undefined}
-                      />
-                      {!canEditSchedule && (
-                        <div className="text-muted small mt-1 d-flex align-items-center gap-1" style={{ fontSize: '10px' }}>
-                          <CIcon icon={cilLockLocked} size="sm" />
-                          Thời hạn do Quản lý hoặc Người giao việc thiết lập.
-                        </div>
-                      )}
-                      {task.isOverdue && (
-                        <div className="text-danger small mt-1 d-flex align-items-center gap-1" style={{ fontSize: '11px' }}>
-                          <CIcon icon={cilWarning} size="sm" />
-                          Công việc đã quá hạn {task.daysOverdue} ngày.
-                        </div>
-                      )}
-                      {task.projectEndDate && (
-                        <div className="text-muted small mt-1" style={{ fontSize: '10px' }}>
-                          Hạn chót dự án: {toDateOnly(task.projectEndDate)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  <AttachmentSection
+                    taskId={task.id}
+                    attachments={attachments}
+                    saving={actionLoading}
+                    readOnly={effectiveProjectReadOnly || !canExecuteTask}
+                    currentUserId={currentUserId}
+                    canManageAny={canReviewApprove}
+                    onUpload={(file) => void uploadAttachment(file)}
+                    onDelete={(id) => void deleteAttachment(id)}
+                  />
 
-                  <LabelSection
+                  <CommentSection
+                    comments={comments}
+                    projectMembers={projectMembers}
+                    saving={actionLoading}
+                    readOnly={effectiveProjectReadOnly || !canCommentTask}
+                    onCreate={(val, parentCommentId, mentionedEmployeeIds) =>
+                      void createComment(val, parentCommentId, mentionedEmployeeIds)
+                    }
+                    onUpdate={(id, val) => void updateComment(id, val)}
+                    onDelete={(id) => void deleteComment(id)}
+                  />
+
+                  <ActivitySection activities={activities} />
+                </CCol>
+
+                <CCol xs={12} lg={4}>
+                  <TaskDetailRightSidebar
+                    task={task}
+                    draft={draft}
+                    columns={columns}
+                    availableMembers={availableMembers}
+                    assigneeIds={assigneeIds}
+                    hasUnsavedAssignees={isAssigneeDirty()}
+                    assigneeInitialized={assigneeInitialized}
+                    actionLoading={actionLoading}
+                    canEditTaskFields={canEditTaskFields}
+                    canEditSchedule={canEditSchedule}
+                    canManageAssignees={canManageAssignees}
+                    canMoveTask={canMoveTask}
+                    isProjectManagerOrAdmin={canReviewApprove}
+                    isProjectReadOnly={effectiveProjectReadOnly}
+                    isProjectPlanning={effectiveProjectPlanning}
+                    canCreateProjectLabel={canCreateProjectLabelInModal}
+                    canAssignLabels={canAssignTaskLabels}
+                    canManageProjectLabels={!effectiveProjectReadOnly && canReviewApprove}
                     projectLabels={projectLabels}
                     taskLabels={taskLabels}
-                    saving={actionLoading}
-                    onAssign={(labelId) => void assignTaskLabel(labelId)}
-                    onRemove={(labelId) => void removeTaskLabel(labelId)}
-                    onCreateProjectLabel={(name, color, desc) => void createProjectLabel(name, color, desc)}
-                    onUpdateLabel={(id, name, color, desc) => void updateLabel(id, name, color, desc)}
+                    onMove={(colId, pos) => {
+                      isDraftDirtyRef.current = false
+                      void moveTask(colId, pos, loadedVersionRef.current ?? task.version).catch(() => {})
+                    }}
+                    onPatchAndSave={(patch) => void patchAndSave(patch)}
+                    onChangeAssigneeSelection={updateAssigneeSelection}
+                    onSaveAssignees={async () => {
+                      await handleSaveAssignees()
+                    }}
+                    onAssignLabel={(labelId) => void assignTaskLabel(labelId)}
+                    onRemoveLabel={(labelId) => void removeTaskLabel(labelId)}
+                    onCreateProjectLabel={(name, color, desc) =>
+                      void createProjectLabel(name, color, desc)
+                    }
+                    onUpdateLabel={(id, name, color, desc) =>
+                      void updateLabel(id, name, color, desc)
+                    }
                     onDeleteLabel={(id) => void deleteLabel(id)}
+                    onFinish={() => void handleFinish()}
                   />
-
-                  {/* Actions */}
-                  <div className="border-top pt-3 d-flex flex-column gap-2 mt-auto">
-                    <CButton
-                      color="primary"
-                      className="w-100 fw-semibold shadow-sm"
-                      disabled={actionLoading}
-                      onClick={() => void handleFinish()}
-                    >
-                      {actionLoading ? <CSpinner size="sm" /> : 'Hoàn tất & Đóng'}
-                    </CButton>
-                  </div>
-                </div>
-              </CCol>
-            </CRow>
-          </>
-        )}
-      </CModalBody>
-    </CModal>
-
-      {/* Modal nhập lý do từ chối duyệt */}
-      <CModal
-        visible={rejectModalVisible}
-        onClose={() => !approvalLoading && setRejectModalVisible(false)}
-        alignment="center"
-      >
-        <CModalHeader>
-          <CModalTitle className="text-danger fw-bold">Yêu cầu chỉnh sửa công việc</CModalTitle>
-        </CModalHeader>
-        <CModalBody>
-          <p className="text-muted small mb-2">
-            Vui lòng nhập lý do từ chối nghiệm thu để người thực hiện nắm rõ và tiếp tục hoàn thiện:
-          </p>
-          <textarea
-            className="form-control"
-            rows={4}
-            value={rejectReason}
-            onChange={(e) => setRejectReason(e.target.value)}
-            placeholder="Ví dụ: Chưa đạt tiêu chí nghiệm thu checklist số 2, cần bổ sung tài liệu..."
-          />
+                </CCol>
+              </CRow>
+            </>
+          )}
         </CModalBody>
-        <CModalFooter>
-          <CButton
-            color="secondary"
-            variant="ghost"
-            onClick={() => setRejectModalVisible(false)}
-            disabled={approvalLoading}
-          >
-            Hủy
-          </CButton>
-          <CButton
-            color="danger"
-            onClick={handleReject}
-            disabled={approvalLoading || rejectReason.trim().length < 5}
-          >
-            {approvalLoading && <CSpinner size="sm" className="me-1" />}
-            Xác nhận trả về Đang thực hiện
-          </CButton>
-        </CModalFooter>
       </CModal>
+
+      <TaskRejectReviewModal
+        visible={rejectModalVisible}
+        reason={rejectReason}
+        loading={approvalLoading}
+        onChangeReason={setRejectReason}
+        onClose={() => setRejectModalVisible(false)}
+        onConfirmReject={() => void handleReject()}
+      />
 
       {task && (
         <TaskAIAssistantModal

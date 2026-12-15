@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { CBadge, CCard, CCardBody } from '@coreui/react'
+import { useEffect, useState } from 'react'
+import { CCard, CCardBody } from '@coreui/react'
 import ToastAlert from 'src/components/ToastAlert'
 
 import type {
@@ -10,17 +10,14 @@ import type {
 
 import ActivityStats from './components/ActivityStats'
 import ActivityTable from './components/ActivityTable'
-import { toParam } from './utils/logHelpers'
+import { toOptions, toParam } from './utils/logHelpers'
 import { useAsync } from './hooks/useAsync'
 import { useFilters } from './hooks/useFilters'
 import PageHeader from './common/PageHeader'
 import FilterBar from './common/FilterBar'
 import FilterSelect from './common/FilterSelect'
-import LogPagination from './common/LogPagination'
-import activityLogQueryService, {
-  getActivityLastSeenAt,
-  markActivitiesSeen,
-} from 'src/services/activityLogQueryService'
+import AppPagination from 'src/components/common/AppPagination'
+import activityLogQueryService from 'src/services/activityLogQueryService'
 import { authStorage } from 'src/services/authStorage'
 import {
   PROJECT_REALTIME_CHANGED_EVENT,
@@ -37,37 +34,24 @@ const INITIAL_FILTERS: ActivityFilters = {
   toDate: '',
 }
 
-function toOptions(values?: string[]): SelectOption[] {
-  return (values ?? []).map((value) => ({
-    value,
-    label: value,
-  }))
-}
-
 export default function ActivityLogsPage() {
   const { draft, applied, patch, apply, reset } =
     useFilters<ActivityFilters>(INITIAL_FILTERS)
 
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(PAGE_SIZE)
   const isAdmin = authStorage.isAdmin()
-  const currentUserId = authStorage.getCurrentUserId()
-
-  // Giữ mốc lastSeen trước khi vào trang để tô nổi các hoạt động mới trong phiên xem này
-  const previousSeenRef = useRef<string>(
-    getActivityLastSeenAt() ?? new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-  )
-  const [newArrivalCount, setNewArrivalCount] = useState(0)
 
   const list = useAsync(
     () =>
       activityLogQueryService.getActivityLogs({
         page,
-        pageSize: PAGE_SIZE,
+        pageSize,
         ...applied,
         fromDate: toParam(applied.fromDate),
         toDate: toParam(applied.toDate),
       }),
-    [applied, page],
+    [applied, page, pageSize],
   )
 
   const stats = useAsync(
@@ -83,35 +67,6 @@ export default function ActivityLogsPage() {
     () => activityLogQueryService.getActivityLogFilters(),
     [],
   )
-
-  // Khi vào trang /activities: đếm số mục mới kể từ lần xem trước rồi đánh dấu đã xem để xóa badge đỏ trên Sidebar & Header
-  useEffect(() => {
-    let disposed = false
-    const captureAndClear = async () => {
-      try {
-        const res = await activityLogQueryService.getUnreadCount(previousSeenRef.current)
-        if (!disposed) {
-          setNewArrivalCount(res?.count ?? 0)
-        }
-        markActivitiesSeen(res?.latestCreatedAt)
-      } catch {
-        markActivitiesSeen()
-      }
-    }
-
-    void captureAndClear()
-    return () => {
-      disposed = true
-    }
-  }, [])
-
-  // Cập nhật mốc đã xem nếu dữ liệu mới nhất trên bảng mới hơn mốc hiện tại
-  useEffect(() => {
-    const newest = list.data?.items?.[0]?.createdAt
-    if (newest) {
-      markActivitiesSeen(newest)
-    }
-  }, [list.data])
 
   // Tự động tải lại khi có thay đổi realtime từ dự án/công việc trong lúc đang mở trang Hoạt động
   useEffect(() => {
@@ -161,18 +116,11 @@ export default function ActivityLogsPage() {
   return (
     <>
       <PageHeader
-        title="Nhật ký hoạt động (Activity Logs)"
+        title="Nhật ký hoạt động"
         subtitle={
           isAdmin
             ? 'Theo dõi toàn bộ dòng thời gian hoạt động trong hệ thống (Quản trị viên)'
             : 'Theo dõi các thay đổi liên quan đến dự án và công việc của bạn'
-        }
-        badge={
-          newArrivalCount > 0 ? (
-            <CBadge color="danger" shape="rounded-pill">
-              {newArrivalCount > 99 ? '99+' : newArrivalCount} mới
-            </CBadge>
-          ) : undefined
         }
       />
 
@@ -209,17 +157,22 @@ export default function ActivityLogsPage() {
             <ActivityTable
               items={list.data?.items ?? []}
               loading={list.loading}
-              highlightSince={previousSeenRef.current}
-              currentUserId={currentUserId}
             />
           </div>
 
-          <LogPagination
+          <AppPagination
             page={page}
-            totalPages={list.data?.totalPages ?? 1}
-            pageSize={PAGE_SIZE}
+            pageSize={pageSize}
             totalCount={list.data?.totalCount ?? 0}
-            onChange={setPage}
+            totalPages={list.data?.totalPages ?? 1}
+            unitLabel="hoạt động"
+            loading={list.loading}
+            className="px-0 pb-0 mt-3"
+            onPageChange={setPage}
+            onPageSizeChange={(nextSize) => {
+              setPageSize(nextSize)
+              setPage(1)
+            }}
           />
         </CCardBody>
       </CCard>

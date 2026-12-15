@@ -84,12 +84,111 @@ export function shortId(id?: string | null): string {
 
 /** "ChangeDepartment" -> "Change Department" */
 
+const VIETNAMESE_LOG_LABELS: Record<string, string> = {
+  // ActivityType
+  Project: 'Dự án',
+  Task: 'Công việc',
+  Comment: 'Bình luận',
+  Attachment: 'Tệp đính kèm',
+  Checklist: 'Danh sách kiểm tra',
+  Milestone: 'Cột mốc',
+  Member: 'Thành viên',
+  Message: 'Tin nhắn',
+  TaskCreated: 'Tạo công việc',
+  TaskUpdated: 'Cập nhật công việc',
+  TaskMoved: 'Di chuyển công việc',
+  TaskAssigned: 'Phân công công việc',
+  TaskDeleted: 'Xóa công việc',
+  TaskApproved: 'Phê duyệt công việc',
+  TaskRejected: 'Yêu cầu chỉnh sửa',
+  CommentAdded: 'Thêm bình luận',
+  CommentDeleted: 'Xóa bình luận',
+  AttachmentAdded: 'Tải lên tệp đính kèm',
+  AttachmentDeleted: 'Xóa tệp đính kèm',
+  LabelChanged: 'Cập nhật nhãn',
+  ChecklistChanged: 'Cập nhật danh sách kiểm tra',
+  ProjectCreated: 'Tạo dự án',
+  ProjectUpdated: 'Cập nhật dự án',
+  ProjectStatusChanged: 'Đổi trạng thái dự án',
+  ProjectMemberChanged: 'Thay đổi thành viên dự án',
+
+  // AuditModule
+  HRM: 'Nhân sự',
+  ProjectManagement: 'Quản lý dự án',
+  Security: 'Bảo mật & Phân quyền',
+  Authentication: 'Xác thực đăng nhập',
+  System: 'Hệ thống',
+
+  // AuditAction
+  Create: 'Tạo mới',
+  Update: 'Cập nhật',
+  Delete: 'Xóa',
+  Restore: 'Khôi phục',
+  Login: 'Đăng nhập',
+  Logout: 'Đăng xuất',
+  ChangePassword: 'Đổi mật khẩu',
+  ResetPassword: 'Đặt lại mật khẩu',
+  Assign: 'Phân công',
+  Approve: 'Phê duyệt',
+  Reject: 'Từ chối',
+  Export: 'Xuất dữ liệu',
+  Import: 'Nhập dữ liệu',
+  LockAccount: 'Khóa tài khoản',
+  UnlockAccount: 'Mở khóa tài khoản',
+  ChangeDepartment: 'Chuyển phòng ban',
+  ChangePosition: 'Đổi chức vụ',
+  UpdateProfile: 'Cập nhật hồ sơ',
+  DeactivateAccount: 'Ngừng kích hoạt tài khoản',
+  ActivateAccount: 'Kích hoạt tài khoản',
+  ChangeDeadline: 'Đổi hạn hoàn thành',
+  ChangePriority: 'Đổi mức ưu tiên',
+  ChangeStatus: 'Đổi trạng thái',
+  Unassign: 'Bỏ phân công',
+  AddMember: 'Thêm thành viên',
+  RemoveMember: 'Gỡ thành viên',
+  Archive: 'Lưu trữ',
+  Unarchive: 'Bỏ lưu trữ',
+  AssignRole: 'Gán vai trò',
+  RevokeRole: 'Thu hồi vai trò',
+  AddPermission: 'Cấp quyền',
+  RemovePermission: 'Thu hồi quyền',
+  ChangePolicy: 'Đổi chính sách phân quyền',
+  ChangeSecuritySetting: 'Đổi cài đặt bảo mật',
+  GrantAdmin: 'Cấp quyền quản trị',
+  RevokeAdmin: 'Thu hồi quyền quản trị',
+
+  // EntityType
+  TaskItem: 'Công việc',
+  Employee: 'Nhân viên',
+  User: 'Tài khoản',
+  Department: 'Phòng ban',
+  Position: 'Chức vụ',
+  Role: 'Vai trò',
+  Permission: 'Quyền',
+  TaskAttachment: 'Tệp đính kèm',
+  TaskComment: 'Bình luận',
+  RefreshToken: 'Phiên đăng nhập',
+  UserSession: 'Phiên đăng nhập',
+  ProjectMember: 'Thành viên dự án',
+  KanbanBoard: 'Bảng công việc',
+}
+
 export const humanize = (value: unknown): string => {
   if (value === null || value === undefined || value === '') {
     return '—';
   }
 
-  const text = String(value);
+  const text = String(value).trim();
+  if (VIETNAMESE_LOG_LABELS[text]) {
+    return VIETNAMESE_LOG_LABELS[text];
+  }
+
+  const caseInsensitiveMatch = Object.entries(VIETNAMESE_LOG_LABELS).find(
+    ([k]) => k.toLowerCase() === text.toLowerCase(),
+  );
+  if (caseInsensitiveMatch) {
+    return caseInsensitiveMatch[1];
+  }
 
   return text
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')

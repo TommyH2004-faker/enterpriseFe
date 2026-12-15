@@ -25,8 +25,15 @@ export interface TaskDetailResponse {
   completedDate: DateTimeString | null
   isArchived: boolean
   createdAt: DateTimeString
+  version?: number
   assigneeIds: Guid[]
   labelIds: Guid[]
+  projectManagerId?: Guid | null
+  canManageAssignees?: boolean
+  canManageSchedule?: boolean
+  canExecuteTask?: boolean
+  canMoveTask?: boolean
+  canComment?: boolean
 }
 
 export interface UpdateTaskRequest {
@@ -35,6 +42,7 @@ export interface UpdateTaskRequest {
   priority: number
   startDate?: DateTimeString | null
   dueDate?: DateTimeString | null
+  version?: number
 }
 
 /**
@@ -52,4 +60,5 @@ export interface UpdateTaskAssigneesRequest {
 export interface MoveTaskRequest {
   columnId: Guid
   position: number
+  version?: number
 }

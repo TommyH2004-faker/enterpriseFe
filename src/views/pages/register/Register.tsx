@@ -1,23 +1,41 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   CButton,
-  CCol,
-  CContainer,
-  CForm,
-  CFormInput,
-  CFormSelect,
-  CFormCheck,
-  CRow,
-  CSpinner,
-  CProgress,
   CCard,
   CCardBody,
+  CCol,
+  CForm,
+  CFormCheck,
+  CFormInput,
+  CFormSelect,
+  CInputGroup,
+  CInputGroupText,
+  CModal,
+  CModalBody,
+  CModalFooter,
+  CModalHeader,
+  CModalTitle,
+  CProgress,
+  CRow,
+  CSpinner,
 } from '@coreui/react'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faEye, faEyeSlash } from '@fortawesome/free-solid-svg-icons'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  RefreshCw,
+  User,
+} from 'lucide-react'
 import toast from 'react-hot-toast'
 import { authApi, getErrorMessage, getHttpErrorMessage } from '../../../api/authApi'
+import AuthBrandPanel from '../login/AuthBrandPanel'
+import '../login/Login.scss'
 
 type Step = 1 | 2 | 3
 
@@ -55,21 +73,77 @@ const Register: React.FC = () => {
   const [showConfirm, setShowConfirm] = useState(false)
   const [errors, setErrors] = useState<FormErrors>({})
   const navigate = useNavigate()
+  const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null)
+  const [resendCountdown, setResendCountdown] = useState(0)
+  const [resending, setResending] = useState(false)
+  const [allowSelfRegistration, setAllowSelfRegistration] = useState<boolean | null>(null)
+  const [registrationConfigFailed, setRegistrationConfigFailed] = useState(false)
+
+  useEffect(() => {
+    let active = true
+
+    authApi
+      .getPublicConfig()
+      .then(({ allowSelfRegistration: isAllowed }) => {
+        if (active) setAllowSelfRegistration(isAllowed)
+      })
+      .catch(() => {
+        if (!active) return
+        setAllowSelfRegistration(false)
+        setRegistrationConfigFailed(true)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return
+    const timer = window.setTimeout(() => setResendCountdown((c) => c - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [resendCountdown])
+
+  const handleResendVerification = async () => {
+    if (!formData.email.trim() || resendCountdown > 0) return
+    try {
+      setResending(true)
+      const res = await authApi.resendVerification(formData.email.trim())
+      if (!res.isSuccess) {
+        toast.error(getErrorMessage(res.errors, res.message || 'Không thể gửi lại email xác thực.'))
+        return
+      }
+      toast.success(`Đã gửi lại email kích hoạt tới ${formData.email.trim()}.`)
+      setResendCountdown(60)
+    } catch (err) {
+      toast.error(getHttpErrorMessage(err, 'Không thể gửi lại email xác thực.'))
+    } finally {
+      setResending(false)
+    }
+  }
 
   const [formData, setFormData] = useState<FormData>({
-    username: '', email: '', firstName: '', lastName: '', gender: '',
-    password: '', confirmPassword: '', agreed: false,
+    username: '',
+    email: '',
+    firstName: '',
+    lastName: '',
+    gender: '',
+    password: '',
+    confirmPassword: '',
+    agreed: false,
   })
 
   const update = (field: keyof FormData, value: string | boolean) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
-    setErrors(prev => ({ ...prev, [field]: '' }))
+    setFormData((prev) => ({ ...prev, [field]: value }))
+    setErrors((prev) => ({ ...prev, [field]: '' }))
   }
 
   const validateStep1 = () => {
     const errs: FormErrors = {}
     if (!formData.username.trim()) errs.username = 'Tên đăng nhập không được để trống'
-    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) errs.email = 'Email không hợp lệ'
+    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      errs.email = 'Email không hợp lệ'
+    }
     if (!formData.firstName.trim()) errs.firstName = 'Tên không được để trống'
     if (!formData.lastName.trim()) errs.lastName = 'Họ không được để trống'
     if (!formData.gender) errs.gender = 'Vui lòng chọn giới tính'
@@ -80,17 +154,21 @@ const Register: React.FC = () => {
   const validateStep2 = () => {
     const errs: FormErrors = {}
     if (formData.password.length < 8) errs.password = 'Mật khẩu phải có ít nhất 8 ký tự'
-    if (formData.password !== formData.confirmPassword) errs.confirmPassword = 'Mật khẩu xác nhận không khớp'
+    if (formData.password !== formData.confirmPassword) {
+      errs.confirmPassword = 'Mật khẩu xác nhận không khớp'
+    }
     if (!formData.agreed) errs.agreed = 'Vui lòng đồng ý với điều khoản'
     setErrors(errs)
     return Object.keys(errs).length === 0
   }
 
-  const handleNext = () => {
+  const handleNext = (e?: React.FormEvent) => {
+    e?.preventDefault()
     if (step === 1 && validateStep1()) setStep(2)
   }
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     if (!validateStep2()) return
     setLoading(true)
     try {
@@ -109,7 +187,12 @@ const Register: React.FC = () => {
       toast.success('Đăng ký thành công. Vui lòng kiểm tra email để xác thực tài khoản.')
       setStep(3)
     } catch (error: any) {
-      toast.error(getHttpErrorMessage(error, 'Không thể kết nối đến máy chủ'))
+      if (error?.response?.data?.code === 'Auth.SelfRegistrationDisabled') {
+        setAllowSelfRegistration(false)
+      }
+      if (!error?._toastShown) {
+        toast.error(getHttpErrorMessage(error, 'Không thể kết nối đến máy chủ'))
+      }
     } finally {
       setLoading(false)
     }
@@ -117,237 +200,466 @@ const Register: React.FC = () => {
 
   const strength = getPasswordStrength(formData.password)
 
-  const StepIndicator = () => (
-    <div className="d-flex align-items-center justify-content-center mb-5 gap-2">
-      {([1, 2, 3] as Step[]).map((s) => (
-        <React.Fragment key={s}>
-          <div className="d-flex align-items-center">
-            <div
-              className="rounded-circle d-flex align-items-center justify-content-center fw-bold"
-              style={{
-                width: '36px', height: '36px', fontSize: '14px',
-                background: step >= s ? '#321FDB' : '#E8EAED',
-                color: step >= s ? 'white' : '#A8AEB7',
-                transition: 'all 0.2s ease',
-              }}
-            >
-              {step > s ? '✓' : s}
+  const renderStepper = () => (
+    <div className="auth-stepper" aria-label="Các bước đăng ký">
+      {([1, 2, 3] as Step[]).map((s) => {
+        const isDone = step > s
+        const isActive = step === s
+        const stateClass = isDone ? ' is-done' : isActive ? ' is-active' : ''
+
+        return (
+          <React.Fragment key={s}>
+            <div className="auth-step-item">
+              <div className={`auth-step-circle${stateClass}`}>
+                {isDone ? <Check size={15} strokeWidth={2.8} /> : s}
+              </div>
+              <span className={`auth-step-label${stateClass}`}>
+                {s === 1 ? 'Thông tin' : s === 2 ? 'Mật khẩu' : 'Hoàn tất'}
+              </span>
             </div>
-            <span className="ms-2 fw-medium" style={{ fontSize: '13px', color: step >= s ? '#321FDB' : '#A8AEB7' }}>
-              {s === 1 ? 'Thông tin' : s === 2 ? 'Mật khẩu' : 'Hoàn tất'}
-            </span>
-          </div>
-          {s < 3 && <div style={{ width: '40px', height: '2px', background: step > s ? '#321FDB' : '#E8EAED', transition: 'all 0.2s ease' }} />}
-        </React.Fragment>
-      ))}
+            {s < 3 && <div className={`auth-step-line${isDone ? ' is-done' : ''}`} />}
+          </React.Fragment>
+        )
+      })}
     </div>
   )
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center py-5" style={{ background: 'linear-gradient(135deg, #f8f9fa 0%, #e8eaed 100%)' }}>
-      <CContainer>
-        <CRow className="justify-content-center">
-          <CCol xs={12} sm={10} md={8} lg={6} xl={5}>
-            <div className="text-center mb-4">
-              <h2 className="fw-bold text-dark" style={{ fontSize: '24px' }}>Tạo tài khoản mới</h2>
-              <p className="text-muted">Điền thông tin để bắt đầu sử dụng TaskFlow</p>
+    <div className="auth-page">
+      <AuthBrandPanel />
+
+      <main className="auth-form-panel">
+        <CCard className="auth-card auth-card--wide">
+          <CCardBody className="auth-card-body">
+            {allowSelfRegistration === false ? (
+              <div className="text-center py-4">
+                <div className="alert alert-warning text-start" role="alert">
+                  {registrationConfigFailed
+                    ? 'Không thể kiểm tra trạng thái đăng ký. Vui lòng liên hệ quản trị viên để được cấp tài khoản.'
+                    : 'Tính năng tự đăng ký hiện đang tắt. Vui lòng liên hệ quản trị viên để được cấp tài khoản.'}
+                </div>
+                <Link to="/login" className="auth-link fw-semibold">
+                  Quay lại trang đăng nhập
+                </Link>
+              </div>
+            ) : allowSelfRegistration === null ? (
+              <div className="d-flex align-items-center justify-content-center gap-2 py-5">
+                <CSpinner size="sm" />
+                <span className="auth-muted-text">Đang kiểm tra trạng thái đăng ký...</span>
+              </div>
+            ) : (
+              <>
+            <div className="mb-4 text-center text-sm-start">
+              <h2 className="auth-form-title">Tạo tài khoản mới</h2>
+              <p className="auth-form-subtitle">
+                Điền thông tin cá nhân để bắt đầu làm việc trên TaskFlow
+              </p>
             </div>
 
-            <CCard className="shadow-sm border-0">
-              <CCardBody className="p-4">
-              <StepIndicator />
+            {renderStepper()}
 
-              {/* Step 1: Information */}
-              {step === 1 && (
-                <CForm>
-                  <CRow className="g-3">
-                    <CCol xs={12}>
-                      <label className="form-label fw-semibold text-dark" style={{ fontSize: '13px' }}>Tên đăng nhập <span className="text-danger">*</span></label>
+            {/* Step 1: Information */}
+            {step === 1 && (
+              <CForm onSubmit={handleNext} noValidate>
+                <CRow className="g-3">
+                  <CCol xs={12}>
+                    <label htmlFor="reg-username" className="auth-label">
+                      Tên đăng nhập <span className="text-danger">*</span>
+                    </label>
+                    <CInputGroup
+                      className={`auth-input-group${errors.username ? ' is-invalid-group' : ''}`}
+                    >
+                      <CInputGroupText>
+                        <User size={18} />
+                      </CInputGroupText>
                       <CFormInput
-                        placeholder="nguyen.van.a"
+                        id="reg-username"
+                        placeholder="Ví dụ: nguyen.van.a"
                         value={formData.username}
-                        onChange={e => update('username', e.target.value)}
+                        onChange={(e) => update('username', e.target.value)}
                         invalid={!!errors.username}
+                        autoComplete="username"
                       />
-                      {errors.username && <div className="text-danger small mt-1">{errors.username}</div>}
-                    </CCol>
-                    <CCol xs={12}>
-                      <label className="form-label fw-semibold text-dark" style={{ fontSize: '13px' }}>Email <span className="text-danger">*</span></label>
+                    </CInputGroup>
+                    {errors.username && (
+                      <div className="text-danger small mt-1">{errors.username}</div>
+                    )}
+                  </CCol>
+
+                  <CCol xs={12}>
+                    <label htmlFor="reg-email" className="auth-label">
+                      Email công việc <span className="text-danger">*</span>
+                    </label>
+                    <CInputGroup
+                      className={`auth-input-group${errors.email ? ' is-invalid-group' : ''}`}
+                    >
+                      <CInputGroupText>
+                        <Mail size={18} />
+                      </CInputGroupText>
                       <CFormInput
+                        id="reg-email"
                         type="email"
                         placeholder="email@company.com"
                         value={formData.email}
-                        onChange={e => update('email', e.target.value)}
+                        onChange={(e) => update('email', e.target.value)}
                         invalid={!!errors.email}
+                        autoComplete="email"
                       />
-                      {errors.email && <div className="text-danger small mt-1">{errors.email}</div>}
-                    </CCol>
-                    <CCol xs={12} sm={6}>
-                      <label className="form-label fw-semibold text-dark" style={{ fontSize: '13px' }}>Họ <span className="text-danger">*</span></label>
-                      <CFormInput
-                        placeholder="Nguyễn"
-                        value={formData.lastName}
-                        onChange={e => update('lastName', e.target.value)}
-                        invalid={!!errors.lastName}
-                      />
-                      {errors.lastName && <div className="text-danger small mt-1">{errors.lastName}</div>}
-                    </CCol>
-                    <CCol xs={12} sm={6}>
-                      <label className="form-label fw-semibold text-dark" style={{ fontSize: '13px' }}>Tên <span className="text-danger">*</span></label>
-                      <CFormInput
-                        placeholder="Văn A"
-                        value={formData.firstName}
-                        onChange={e => update('firstName', e.target.value)}
-                        invalid={!!errors.firstName}
-                      />
-                      {errors.firstName && <div className="text-danger small mt-1">{errors.firstName}</div>}
-                    </CCol>
-                    <CCol xs={12}>
-                      <label className="form-label fw-semibold text-dark" style={{ fontSize: '13px' }}>Giới tính <span className="text-danger">*</span></label>
-                      <CFormSelect value={formData.gender} onChange={e => update('gender', e.target.value)} invalid={!!errors.gender}>
-                        <option value="">Chọn giới tính</option>
-                        <option value="0">Nam</option>
-                        <option value="1">Nữ</option>
-                        <option value="2">Khác</option>
-                      </CFormSelect>
-                      {errors.gender && <div className="text-danger small mt-1">{errors.gender}</div>}
-                    </CCol>
-                  </CRow>
+                    </CInputGroup>
+                    {errors.email && <div className="text-danger small mt-1">{errors.email}</div>}
+                  </CCol>
 
-                  <div className="d-flex gap-2 mt-4">
-                    <Link to="/login" className="btn btn-light flex-grow-1 fw-medium">Hủy</Link>
-                    <CButton color="primary" className="flex-grow-1 fw-semibold" onClick={handleNext}>
-                      Tiếp tục →
-                    </CButton>
-                  </div>
-                </CForm>
-              )}
-
-              {/* Step 2: Password */}
-              {step === 2 && (
-                <CForm>
-                  <div className="mb-4">
-                    <label className="form-label fw-semibold text-dark" style={{ fontSize: '13px' }}>
-                      Mật khẩu <span className="text-danger">*</span>
+                  <CCol xs={12} sm={6}>
+                    <label htmlFor="reg-lastname" className="auth-label">
+                      Họ <span className="text-danger">*</span>
                     </label>
-                    <div className="position-relative">
-                      <CFormInput
-                        type={showPassword ? 'text' : 'password'}
-                        placeholder="Tối thiểu 8 ký tự"
-                        value={formData.password}
-                        onChange={e => update('password', e.target.value)}
-                        invalid={!!errors.password}
-                        style={{ paddingRight: '40px' }}
-                        autoComplete="new-password"
-                      />
-                      <button type="button" onClick={() => setShowPassword(!showPassword)}
-                        className="position-absolute border-0 bg-transparent text-muted"
-                        style={{ right: '10px', top: '50%', transform: 'translateY(-50%)', cursor: 'pointer' }}
-                        title={showPassword ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
-                        aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}>
-                        <FontAwesomeIcon
-                          icon={showPassword ? faEye : faEyeSlash}
-                          style={{ width: '18px', height: '18px' }}
-                        />
-                      </button>
-                    </div>
-                    {errors.password && <div className="text-danger small mt-1">{errors.password}</div>}
-                    
-                    {formData.password && (
-                      <div className="mt-2">
-                        <div className="d-flex justify-content-between mb-1">
-                          <span className="text-muted" style={{ fontSize: '12px' }}>Độ mạnh:</span>
-                          <span className={`text-${strength.color} fw-semibold`} style={{ fontSize: '12px' }}>{strength.label}</span>
-                        </div>
-                        <CProgress value={strength.score} color={strength.color} style={{ height: '4px' }} />
-                        <div className="mt-2" style={{ fontSize: '11px', color: '#A8AEB7' }}>
-                          ✓ 8+ ký tự &nbsp; ✓ Chữ hoa/thường &nbsp; ✓ Số &nbsp; ✓ Ký tự đặc biệt
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mb-4">
-                    <label className="form-label fw-semibold text-dark" style={{ fontSize: '13px' }}>
-                      Xác nhận mật khẩu <span className="text-danger">*</span>
-                    </label>
-                    <div className="position-relative">
-                      <CFormInput
-                        type={showConfirm ? 'text' : 'password'}
-                        placeholder="Nhập lại mật khẩu"
-                        value={formData.confirmPassword}
-                        onChange={e => update('confirmPassword', e.target.value)}
-                        invalid={!!errors.confirmPassword}
-                        style={{ paddingRight: '40px' }}
-                        autoComplete="new-password"
-                      />
-                      <button type="button" onClick={() => setShowConfirm(!showConfirm)}
-                        className="position-absolute border-0 bg-transparent text-muted"
-                        style={{ right: '10px', top: '50%', transform: 'translateY(-50%)', cursor: 'pointer' }}
-                        title={showConfirm ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
-                        aria-label={showConfirm ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}>
-                        <FontAwesomeIcon
-                          icon={showConfirm ? faEye : faEyeSlash}
-                          style={{ width: '18px', height: '18px' }}
-                        />
-                      </button>
-                    </div>
-                    {errors.confirmPassword && <div className="text-danger small mt-1">{errors.confirmPassword}</div>}
-                  </div>
-
-                  <div className="mb-4">
-                    <CFormCheck
-                      id="agreed"
-                      checked={formData.agreed}
-                      onChange={e => update('agreed', e.target.checked)}
-                      label={
-                        <span style={{ fontSize: '13px' }}>
-                          Tôi đồng ý với{' '}
-                          <a href="#" className="text-primary">Điều khoản dịch vụ</a> và{' '}
-                          <a href="#" className="text-primary">Chính sách bảo mật</a>
-                        </span>
-                      }
+                    <CFormInput
+                      id="reg-lastname"
+                      className="auth-plain-input"
+                      placeholder="Nguyễn"
+                      value={formData.lastName}
+                      onChange={(e) => update('lastName', e.target.value)}
+                      invalid={!!errors.lastName}
+                      autoComplete="family-name"
                     />
-                    {errors.agreed && <div className="text-danger small mt-1">{errors.agreed}</div>}
-                  </div>
+                    {errors.lastName && (
+                      <div className="text-danger small mt-1">{errors.lastName}</div>
+                    )}
+                  </CCol>
 
-                  <div className="d-flex gap-2">
-                    <CButton color="light" className="flex-grow-1 fw-medium" onClick={() => setStep(1)}>← Quay lại</CButton>
-                    <CButton color="primary" className="flex-grow-1 fw-semibold" onClick={handleSubmit} disabled={loading}>
-                      {loading ? <><CSpinner size="sm" className="me-2" />Đang tạo...</> : 'Tạo tài khoản'}
-                    </CButton>
-                  </div>
-                </CForm>
-              )}
+                  <CCol xs={12} sm={6}>
+                    <label htmlFor="reg-firstname" className="auth-label">
+                      Tên <span className="text-danger">*</span>
+                    </label>
+                    <CFormInput
+                      id="reg-firstname"
+                      className="auth-plain-input"
+                      placeholder="Văn A"
+                      value={formData.firstName}
+                      onChange={(e) => update('firstName', e.target.value)}
+                      invalid={!!errors.firstName}
+                      autoComplete="given-name"
+                    />
+                    {errors.firstName && (
+                      <div className="text-danger small mt-1">{errors.firstName}</div>
+                    )}
+                  </CCol>
 
-              {/* Step 3: Success */}
-              {step === 3 && (
-                <div className="text-center py-3">
-                  <div className="d-inline-flex align-items-center justify-content-center rounded-circle mb-4" style={{ width: '80px', height: '80px', background: 'linear-gradient(135deg, #2ED8B6, #321FDB)' }}>
-                    <span style={{ fontSize: '36px' }}>✓</span>
-                  </div>
-                  <h4 className="fw-bold text-dark mb-2">Tài khoản đã tạo thành công!</h4>
-                  <p className="text-muted mb-4">
-                    Chào mừng <strong>{formData.lastName} {formData.firstName}</strong> đến với TaskFlow.<br />
-                    Vui lòng kiểm tra email để xác thực tài khoản.
-                  </p>
-                  <CButton color="primary" className="w-100 fw-semibold" style={{ padding: '12px', borderRadius: '6px' }} onClick={() => navigate('/login')}>
-                    Đến trang Đăng nhập
+                  <CCol xs={12}>
+                    <label htmlFor="reg-gender" className="auth-label">
+                      Giới tính <span className="text-danger">*</span>
+                    </label>
+                    <CFormSelect
+                      id="reg-gender"
+                      className="auth-plain-input"
+                      value={formData.gender}
+                      onChange={(e) => update('gender', e.target.value)}
+                      invalid={!!errors.gender}
+                    >
+                      <option value="">Chọn giới tính</option>
+                      <option value="0">Nam</option>
+                      <option value="1">Nữ</option>
+                      <option value="2">Khác</option>
+                    </CFormSelect>
+                    {errors.gender && <div className="text-danger small mt-1">{errors.gender}</div>}
+                  </CCol>
+                </CRow>
+
+                <div className="d-flex gap-2 mt-4">
+                  <Link to="/login" className="auth-secondary-btn flex-grow-1">
+                    Hủy
+                  </Link>
+                  <CButton
+                    type="submit"
+                    color="primary"
+                    className="auth-primary-btn flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2"
+                  >
+                    <span>Tiếp tục</span>
+                    <ArrowRight size={17} />
                   </CButton>
                 </div>
-              )}
-              </CCardBody>
-            </CCard>
+              </CForm>
+            )}
 
-            {step !== 3 && (
-              <div className="text-center mt-3 text-muted" style={{ fontSize: '13px' }}>
-                Đã có tài khoản?{' '}
-                <Link to="/login" className="text-primary fw-semibold text-decoration-none">Đăng nhập</Link>
+            {/* Step 2: Password */}
+            {step === 2 && (
+              <CForm onSubmit={handleSubmit} noValidate>
+                <div className="mb-3">
+                  <label htmlFor="reg-password" className="auth-label">
+                    Mật khẩu <span className="text-danger">*</span>
+                  </label>
+                  <CInputGroup
+                    className={`auth-input-group${errors.password ? ' is-invalid-group' : ''}`}
+                  >
+                    <CInputGroupText>
+                      <Lock size={18} />
+                    </CInputGroupText>
+                    <CFormInput
+                      id="reg-password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="Tối thiểu 8 ký tự"
+                      value={formData.password}
+                      onChange={(e) => update('password', e.target.value)}
+                      invalid={!!errors.password}
+                      autoComplete="new-password"
+                    />
+                    <CButton
+                      type="button"
+                      className="auth-password-toggle"
+                      onClick={() => setShowPassword(!showPassword)}
+                      title={showPassword ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
+                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </CButton>
+                  </CInputGroup>
+                  {errors.password && (
+                    <div className="text-danger small mt-1">{errors.password}</div>
+                  )}
+
+                  {formData.password && (
+                    <div className="mt-2">
+                      <div className="d-flex justify-content-between mb-1">
+                        <span className="auth-muted-text" style={{ fontSize: '0.8rem' }}>
+                          Độ mạnh mật khẩu:
+                        </span>
+                        <span
+                          className={`text-${strength.color} fw-semibold`}
+                          style={{ fontSize: '0.8rem' }}
+                        >
+                          {strength.label}
+                        </span>
+                      </div>
+                      <CProgress
+                        value={strength.score}
+                        color={strength.color}
+                        style={{ height: '6px', borderRadius: '999px' }}
+                      />
+                      <div className="auth-password-hints d-flex flex-wrap gap-2">
+                        {[
+                          { label: 'Tối thiểu 8 ký tự', ok: formData.password.length >= 8 },
+                          {
+                            label: 'Chữ hoa & thường',
+                            ok: /[a-z]/.test(formData.password) && /[A-Z]/.test(formData.password),
+                          },
+                          { label: 'Chữ số', ok: /\d/.test(formData.password) },
+                          {
+                            label: 'Ký tự đặc biệt',
+                            ok: /[^A-Za-z0-9]/.test(formData.password),
+                          },
+                        ].map((rule) => (
+                          <span
+                            key={rule.label}
+                            className={rule.ok ? 'text-success fw-semibold' : 'text-body-secondary'}
+                          >
+                            {rule.ok ? '✓' : '○'} {rule.label}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="reg-confirm-password" className="auth-label">
+                    Xác nhận mật khẩu <span className="text-danger">*</span>
+                  </label>
+                  <CInputGroup
+                    className={`auth-input-group${
+                      errors.confirmPassword ? ' is-invalid-group' : ''
+                    }`}
+                  >
+                    <CInputGroupText>
+                      <Lock size={18} />
+                    </CInputGroupText>
+                    <CFormInput
+                      id="reg-confirm-password"
+                      type={showConfirm ? 'text' : 'password'}
+                      placeholder="Nhập lại mật khẩu"
+                      value={formData.confirmPassword}
+                      onChange={(e) => update('confirmPassword', e.target.value)}
+                      invalid={!!errors.confirmPassword}
+                      autoComplete="new-password"
+                    />
+                    <CButton
+                      type="button"
+                      className="auth-password-toggle"
+                      onClick={() => setShowConfirm(!showConfirm)}
+                      title={showConfirm ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
+                      aria-label={showConfirm ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
+                    >
+                      {showConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </CButton>
+                  </CInputGroup>
+                  {errors.confirmPassword && (
+                    <div className="text-danger small mt-1">{errors.confirmPassword}</div>
+                  )}
+                </div>
+
+                <div className="mb-4">
+                  <CFormCheck
+                    id="agreed"
+                    checked={formData.agreed}
+                    onChange={(e) => update('agreed', e.target.checked)}
+                    label={
+                      <span className="auth-muted-text" style={{ fontSize: '0.875rem' }}>
+                        Tôi đồng ý với{' '}
+                        <button
+                          type="button"
+                          className="btn btn-link btn-sm p-0 align-baseline auth-link"
+                          onClick={(e) => {
+                            e.preventDefault()
+                            setLegalModal('terms')
+                          }}
+                        >
+                          Điều khoản dịch vụ
+                        </button>{' '}
+                        và{' '}
+                        <button
+                          type="button"
+                          className="btn btn-link btn-sm p-0 align-baseline auth-link"
+                          onClick={(e) => {
+                            e.preventDefault()
+                            setLegalModal('privacy')
+                          }}
+                        >
+                          Chính sách bảo mật
+                        </button>
+                      </span>
+                    }
+                  />
+                  {errors.agreed && <div className="text-danger small mt-1">{errors.agreed}</div>}
+                </div>
+
+                <div className="d-flex gap-2">
+                  <CButton
+                    type="button"
+                    className="auth-secondary-btn flex-grow-1"
+                    onClick={() => setStep(1)}
+                    disabled={loading}
+                  >
+                    <ArrowLeft size={16} />
+                    <span>Quay lại</span>
+                  </CButton>
+                  <CButton
+                    type="submit"
+                    color="primary"
+                    className="auth-primary-btn flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2"
+                    disabled={loading}
+                  >
+                    {loading ? (
+                      <>
+                        <CSpinner size="sm" />
+                        <span>Đang tạo...</span>
+                      </>
+                    ) : (
+                      <span>Tạo tài khoản</span>
+                    )}
+                  </CButton>
+                </div>
+              </CForm>
+            )}
+
+            {/* Step 3: Success */}
+            {step === 3 && (
+              <div className="py-2">
+                <div className="auth-status-box mb-4">
+                  <div className="auth-status-icon">
+                    <CheckCircle2 size={30} />
+                  </div>
+                  <h4 className="fw-bold mb-2" style={{ fontSize: '1.2rem' }}>
+                    Tài khoản đã được tạo thành công!
+                  </h4>
+                  <p className="mb-0" style={{ fontSize: '0.92rem', lineHeight: 1.55 }}>
+                    Chào mừng <strong>{formData.lastName} {formData.firstName}</strong> đến với
+                    TaskFlow. Vui lòng kiểm tra hộp thư <strong>{formData.email}</strong> để xác
+                    thực tài khoản.
+                  </p>
+                </div>
+
+                <div className="d-grid gap-2">
+                  <CButton
+                    type="button"
+                    color="primary"
+                    className="auth-primary-btn w-100 d-inline-flex align-items-center justify-content-center gap-2"
+                    onClick={() => navigate('/login')}
+                  >
+                    <span>Đến trang Đăng nhập</span>
+                    <ArrowRight size={17} />
+                  </CButton>
+
+                  <CButton
+                    type="button"
+                    className="auth-secondary-btn w-100 d-inline-flex align-items-center justify-content-center gap-2"
+                    disabled={resending || resendCountdown > 0}
+                    onClick={() => void handleResendVerification()}
+                  >
+                    {resending ? (
+                      <>
+                        <CSpinner size="sm" />
+                        <span>Đang gửi lại email...</span>
+                      </>
+                    ) : resendCountdown > 0 ? (
+                      <span>Gửi lại email xác thực sau {resendCountdown}s</span>
+                    ) : (
+                      <>
+                        <RefreshCw size={15} />
+                        <span>Chưa nhận được thư? Gửi lại email xác thực</span>
+                      </>
+                    )}
+                  </CButton>
+                </div>
               </div>
             )}
-          </CCol>
-        </CRow>
-      </CContainer>
+
+            {step !== 3 && (
+              <>
+                <div className="auth-divider">hoặc</div>
+                <div className="text-center auth-muted-text">
+                  Đã có tài khoản?{' '}
+                  <Link to="/login" className="auth-link">
+                    Đăng nhập ngay
+                  </Link>
+                </div>
+              </>
+            )}
+              </>
+            )}
+          </CCardBody>
+        </CCard>
+      </main>
+
+      <CModal
+        visible={legalModal !== null}
+        onClose={() => setLegalModal(null)}
+        alignment="center"
+      >
+        <CModalHeader>
+          <CModalTitle>
+            {legalModal === 'terms' ? 'Điều khoản sử dụng nội bộ' : 'Chính sách bảo mật thông tin'}
+          </CModalTitle>
+        </CModalHeader>
+        <CModalBody className="small text-body-secondary" style={{ lineHeight: 1.65 }}>
+          {legalModal === 'terms' ? (
+            <ul className="mb-0 ps-3 d-flex flex-column gap-2">
+              <li>Tài khoản được cấp chỉ phục vụ cho công việc và dự án trong doanh nghiệp.</li>
+              <li>Người dùng chịu trách nhiệm bảo mật mật khẩu cá nhân và không chia sẻ phiên đăng nhập.</li>
+              <li>Mọi thao tác tạo, sửa, xóa dữ liệu dự án và công việc đều được ghi nhận vào nhật ký hệ thống.</li>
+            </ul>
+          ) : (
+            <ul className="mb-0 ps-3 d-flex flex-column gap-2">
+              <li>Thông tin tài khoản, email và tài liệu đính kèm chỉ hiển thị trong phạm vi dự án và phòng ban được phân quyền.</li>
+              <li>Mật khẩu được băm an toàn và phiên đăng nhập có thể thu hồi bất kỳ lúc nào.</li>
+              <li>Hệ thống không chia sẻ dữ liệu công việc ra bên ngoài doanh nghiệp.</li>
+            </ul>
+          )}
+        </CModalBody>
+        <CModalFooter>
+          <CButton color="primary" onClick={() => setLegalModal(null)}>
+            Đã hiểu
+          </CButton>
+        </CModalFooter>
+      </CModal>
     </div>
   )
 }

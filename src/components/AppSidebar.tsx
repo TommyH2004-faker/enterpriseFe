@@ -39,7 +39,6 @@ import { logo } from '../assets/brand/logo'
 import { sygnet } from '../assets/brand/sygnet'
 import type { RootState } from '../store'
 import { authStorage } from '../services/authStorage'
-import { useActivityUnreadCount } from '../hooks/useActivityUnreadCount'
 
 // sidebar nav config
 import navigation from '../_nav'
@@ -121,26 +120,10 @@ const AppSidebar = () => {
   const dispatch = useDispatch()
   const unfoldable = useSelector((state: RootState) => state.sidebarUnfoldable)
   const sidebarShow = useSelector((state: RootState) => state.sidebarShow)
-  const unreadActivities = useActivityUnreadCount()
 
   const filteredNav = React.useMemo(() => {
-    const navItems = getFilteredNav()
-    if (unreadActivities <= 0) return navItems
-
-    const badgeText = unreadActivities > 99 ? '99+' : String(unreadActivities)
-    return navItems.map((item) =>
-      item.to === '/activities'
-        ? {
-            ...item,
-            badge: {
-              color: 'danger',
-              shape: 'rounded-pill',
-              text: badgeText,
-            },
-          }
-        : item,
-    )
-  }, [sidebarShow, unreadActivities])
+    return getFilteredNav()
+  }, [sidebarShow])
 
   return (
     <CSidebar

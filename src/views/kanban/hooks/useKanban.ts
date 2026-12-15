@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { DropResult } from '@hello-pangea/dnd'
 import toast from 'react-hot-toast'
 import { showWarningToasts } from 'src/utils/warningToast'
+import { authStorage } from 'src/services/authStorage'
 
 import { projectService } from '../../../services/projectService'
 
@@ -80,6 +81,8 @@ export const matchesTaskFilter = (
   task: KanbanTask,
   search: string,
   priority: string,
+  onlyMyTasks = false,
+  matchIds: string[] = [],
 ) => {
   const matchesSearch =
     !search ||
@@ -96,7 +99,23 @@ export const matchesTaskFilter = (
   const matchesPriority =
     !priority || task.priority === priorityMap[priority]
 
-  return matchesSearch && matchesPriority
+  const normalizedMatchIds = matchIds
+    .map((id) => String(id).trim().toLowerCase())
+    .filter(Boolean)
+
+  const matchesOwner =
+    !onlyMyTasks ||
+    normalizedMatchIds.length === 0 ||
+    (task.assignees ?? []).some((assignee: any) =>
+      [assignee?.userId, assignee?.id, assignee?.employeeId]
+        .filter(Boolean)
+        .some((id) => normalizedMatchIds.includes(String(id).toLowerCase())),
+    ) ||
+    ((task as any).assigneeIds ?? []).some((id: string) =>
+      normalizedMatchIds.includes(String(id).toLowerCase()),
+    )
+
+  return matchesSearch && matchesPriority && matchesOwner
 }
 
 export const useKanban = () => {
@@ -139,6 +158,8 @@ export const useKanban = () => {
   const [search, setSearch] = useState('')
 
   const [priority, setPriority] = useState('')
+
+  const [onlyMyTasks, setOnlyMyTasks] = useState(false)
 
   // =========================================================
   // TASK DETAIL
@@ -353,6 +374,147 @@ export const useKanban = () => {
    * -> reload board
    * -> tránh FE lệch database.
    */
+  const moveTaskBetweenColumns = async (
+    task: KanbanTask,
+    sourceColumnId: string,
+    destinationColumnId: string,
+    destinationIndex: number,
+  ) => {
+    if (!board) {
+      return
+    }
+
+    const sourceColumn =
+      board.columns?.find(
+        (column) =>
+          column.id === sourceColumnId,
+      )
+
+    const destinationColumn =
+      board.columns?.find(
+        (column) =>
+          column.id === destinationColumnId,
+      )
+
+    if (
+      !sourceColumn ||
+      !destinationColumn
+    ) {
+      return
+    }
+
+    // Đồng bộ khóa trạng thái dự án (OnHold/Completed/Cancelled)
+    const projStatus = String(project?.status ?? '').toLowerCase()
+    if (projStatus === 'onhold' || projStatus === 'completed' || projStatus === 'cancelled') {
+      toast.error('Dự án đang ở chế độ chỉ đọc (Tạm dừng / Hoàn thành / Đã hủy). Không thể di chuyển công việc.')
+      return
+    }
+
+    // Đồng bộ Cổng Workflow từ BE (4 trạng thái: Todo -> InProgress -> Review -> Done)
+    const classifyCol = (col: any): 'todo' | 'inprogress' | 'review' | 'done' => {
+      const t = String(col?.columnType ?? '').toLowerCase()
+      const n = String(col?.name ?? '').toLowerCase()
+      if (t === 'done' || t === '4' || n.includes('hoàn thành') || n === 'done') return 'done'
+      if (t === 'review' || t === '3' || n.includes('review') || n.includes('duyệt')) return 'review'
+      if (t === 'inprogress' || t === '2' || n.includes('đang') || n.includes('progress')) return 'inprogress'
+      return 'todo'
+    }
+
+    const srcKind = classifyCol(sourceColumn)
+    const destKind = classifyCol(destinationColumn)
+
+    if (projStatus === 'planning' && (sourceColumnId !== destinationColumnId || destKind !== 'todo')) {
+      toast.error(
+        'Dự án đang ở trạng thái Đang lên kế hoạch. Chỉ cho phép sắp xếp công việc trong cột Cần làm; Quản lý dự án cần kích hoạt dự án trước khi kéo chuyển tiến độ.',
+      )
+      return
+    }
+
+    if (srcKind === 'todo' && destKind === 'review') {
+      toast.error('Công việc cần chuyển sang Đang thực hiện trước khi gửi sang Chờ duyệt.')
+      return
+    }
+    const currentUserId = authStorage.getCurrentUserId()
+    const isPmOrAdmin =
+      authStorage.isAdmin() ||
+      (Boolean(currentUserId) &&
+        ((Boolean(project?.managerId) &&
+          project?.managerId?.toLowerCase() === currentUserId.toLowerCase()) ||
+          (Boolean(project?.manager?.id) &&
+            project?.manager?.id?.toLowerCase() === currentUserId.toLowerCase()))) ||
+      Boolean(
+        project?.allowedActions?.some((a) =>
+          ['create_board', 'edit', 'complete', 'settings'].includes(String(a).toLowerCase()),
+        ),
+      )
+
+    if (destKind === 'done' && srcKind !== 'done' && srcKind !== 'review') {
+      toast.error('Công việc phải đi qua bước Chờ duyệt trước khi chuyển sang Hoàn thành.')
+      return
+    }
+
+    if (!isPmOrAdmin) {
+      if (srcKind === 'review' && sourceColumnId !== destinationColumnId) {
+        toast.error('Công việc đang chờ duyệt. Chỉ Quản lý dự án hoặc Quản trị viên mới có quyền phê duyệt hoặc yêu cầu chỉnh sửa.')
+        return
+      }
+      if (srcKind === 'done' && sourceColumnId !== destinationColumnId) {
+        toast.error('Công việc đã hoàn thành. Chỉ Quản lý dự án hoặc Quản trị viên mới có quyền mở lại.')
+        return
+      }
+      if (destKind === 'done' && srcKind !== 'done') {
+        toast.error('Chỉ Quản lý dự án hoặc Quản trị viên mới có quyền chuyển công việc sang Hoàn thành.')
+        return
+      }
+    } else {
+      if (srcKind === 'review' && destKind !== 'review' && destKind !== 'done') {
+        toast.error('Vui lòng mở chi tiết công việc và dùng nút "Yêu cầu sửa lại" (kèm lý do) thay vì kéo thả khỏi cột Chờ duyệt.')
+        return
+      }
+      if (srcKind === 'done' && destKind !== 'done' && destKind !== 'inprogress') {
+        toast.error('Mở lại công việc đã hoàn thành chỉ được phép đưa về cột Đang thực hiện.')
+        return
+      }
+    }
+
+    try {
+      await projectService.moveTask(
+        task.id,
+        {
+          taskId: task.id,
+          columnId: destinationColumnId,
+          position: destinationIndex,
+          version: task.version,
+        },
+      )
+
+      toast.success(
+        'Đã cập nhật vị trí công việc',
+      )
+
+      await loadBoard(
+        board.id,
+        projectId,
+      )
+    } catch (err: any) {
+      console.error(
+        'Move task error:',
+        err,
+      )
+
+      if (!err?._toastShown) {
+        const backendMsg =
+          err?.response?.data?.message ||
+          err?.response?.data?.error?.description ||
+          err?.response?.data?.errors?.[0]?.message ||
+          'Không thể cập nhật vị trí công việc.'
+
+        toast.error(backendMsg)
+      }
+      await loadBoard(board.id, projectId)
+    }
+  }
+
   const onDragEnd = async (
     result: DropResult,
   ) => {
@@ -372,16 +534,7 @@ export const useKanban = () => {
           column.id === sourceColumnId,
       )
 
-    const destinationColumn =
-      board.columns?.find(
-        (column) =>
-          column.id === destinationColumnId,
-      )
-
-    if (
-      !sourceColumn ||
-      !destinationColumn
-    ) {
+    if (!sourceColumn) {
       return
     }
 
@@ -407,59 +560,41 @@ export const useKanban = () => {
       return
     }
 
-    // Đồng bộ khóa trạng thái dự án (OnHold/Completed/Cancelled)
-    const projStatus = String(project?.status ?? '').toLowerCase()
-    if (projStatus === 'onhold' || projStatus === 'completed' || projStatus === 'cancelled') {
-      toast.error('Dự án đang ở chế độ chỉ đọc (Tạm dừng / Hoàn thành / Đã hủy). Không thể di chuyển công việc.')
+    await moveTaskBetweenColumns(
+      task,
+      sourceColumnId,
+      destinationColumnId,
+      result.destination.index,
+    )
+  }
+
+  const quickMoveTask = async (
+    task: KanbanTask,
+    destinationColumnId: string,
+  ) => {
+    if (!board) {
       return
     }
 
-    // Đồng bộ Cổng Done từ BE: chỉ cho phép thả vào cột Done từ cột Review với mọi vai trò
-    const destType = String((destinationColumn as any).columnType ?? '').toLowerCase()
-    const srcType = String((sourceColumn as any).columnType ?? '').toLowerCase()
-    const isDestDone = destType === 'done' || destinationColumn.name.toLowerCase().includes('hoàn thành') || destinationColumn.name.toLowerCase() === 'done'
-    const isSrcReview = srcType === 'review' || sourceColumn.name.toLowerCase().includes('review') || sourceColumn.name.toLowerCase().includes('duyệt')
-    const isSrcDone = srcType === 'done' || sourceColumn.name.toLowerCase().includes('hoàn thành') || sourceColumn.name.toLowerCase() === 'done'
+    const sourceColumn = board.columns?.find((col) =>
+      (col.tasks ?? []).some((t) => t.id === task.id),
+    )
 
-    if (isDestDone && !isSrcDone && !isSrcReview) {
-      toast.error('Công việc phải đi qua bước Kiểm duyệt (Review) trước khi chuyển sang Hoàn thành (Done).')
+    if (!sourceColumn || sourceColumn.id === destinationColumnId) {
       return
     }
 
-    try {
-      await projectService.moveTask(
-        task.id,
-        {
-          taskId: task.id,
-          columnId: destinationColumnId,
-          position:
-            result.destination.index,
-        },
-      )
+    const destinationColumn = board.columns?.find(
+      (col) => col.id === destinationColumnId,
+    )
+    const nextPosition = destinationColumn?.tasks?.length ?? 0
 
-      toast.success(
-        'Đã cập nhật vị trí công việc',
-      )
-
-      await loadBoard(
-        board.id,
-        projectId,
-      )
-    } catch (err: any) {
-      console.error(
-        'Move task error:',
-        err,
-      )
-
-      const backendMsg =
-        err?.response?.data?.message ||
-        err?.response?.data?.error?.description ||
-        err?.response?.data?.errors?.[0]?.message ||
-        'Không thể cập nhật vị trí công việc.'
-
-      toast.error(backendMsg)
-      await loadBoard(board.id, projectId)
-    }
+    await moveTaskBetweenColumns(
+      task,
+      sourceColumn.id,
+      destinationColumnId,
+      nextPosition,
+    )
   }
 
   // =========================================================
@@ -570,11 +705,12 @@ export const useKanban = () => {
     startDate?: string | null
     dueDate?: string | null
 
-    storyPoint: number
-    estimateHour: number
+    storyPoint?: number
+    estimateHour?: number
 
     assigneeIds: string[]
     labelIds: string[]
+    checklistItems?: string[]
   }) => {
     // -------------------------------------------------------
     // BASIC VALIDATION
@@ -617,22 +753,6 @@ export const useKanban = () => {
     if (!params.title.trim()) {
       throw new Error(
         'Vui lòng nhập tiêu đề công việc.',
-      )
-    }
-
-    // -------------------------------------------------------
-    // NUMBER VALIDATION
-    // -------------------------------------------------------
-
-    if (params.storyPoint < 0) {
-      throw new Error(
-        'Story Point không được nhỏ hơn 0.',
-      )
-    }
-
-    if (params.estimateHour < 0) {
-      throw new Error(
-        'Số giờ ước tính không được nhỏ hơn 0.',
       )
     }
 
@@ -685,11 +805,9 @@ export const useKanban = () => {
         dueDate:
           params.dueDate || null,
 
-        storyPoint:
-          params.storyPoint,
+        storyPoint: 0,
 
-        estimateHour:
-          params.estimateHour,
+        estimateHour: 0,
 
         assigneeIds:
           params.assigneeIds || [],
@@ -697,6 +815,35 @@ export const useKanban = () => {
         labelIds:
           params.labelIds || [],
       })
+
+      const createdTaskId =
+        (createdRes as any)?.id ||
+        (createdRes as any)?.data?.id ||
+        null
+
+      if (createdTaskId && Array.isArray(params.checklistItems) && params.checklistItems.length > 0) {
+        try {
+          const { checklistService } = await import('src/services/checklistService')
+          await checklistService.createChecklist(createdTaskId, {
+            title: 'Checklist các bước thực hiện (AI gợi ý)',
+          })
+          const lists = await checklistService.getTaskChecklists(createdTaskId)
+          const targetList = lists[0]
+          if (targetList?.id) {
+            let itemOrder = 0
+            for (const itemText of params.checklistItems) {
+              if (itemText.trim()) {
+                await checklistService.createChecklistItem(targetList.id, {
+                  content: itemText.trim(),
+                  orderIndex: itemOrder++,
+                })
+              }
+            }
+          }
+        } catch (clErr) {
+          console.warn('Could not attach AI checklist items:', clErr)
+        }
+      }
 
       // -----------------------------------------------------
       // API SUCCESS
@@ -739,9 +886,13 @@ export const useKanban = () => {
         err?.message ||
         'Không thể tạo công việc.'
 
-      toast.error(errorMsg)
+      if (!err?._toastShown) {
+        toast.error(errorMsg, { id: `create-task-err-${errorMsg}` })
+      }
 
-      throw new Error(errorMsg)
+      const wrapped: any = new Error(errorMsg)
+      wrapped._toastShown = true
+      throw wrapped
     }
   }
 
@@ -749,17 +900,17 @@ export const useKanban = () => {
   // TASK DETAIL
   // =========================================================
 
-  const openTaskModal = (
+  const openTaskModal = useCallback((
     task: KanbanTask,
   ) => {
     setSelectedTask(task)
     setModalVisible(true)
-  }
+  }, [])
 
-  const closeTaskModal = () => {
+  const closeTaskModal = useCallback(() => {
     setModalVisible(false)
     setSelectedTask(null)
-  }
+  }, [])
 
   // =========================================================
   // UPDATE TASK
@@ -805,13 +956,17 @@ const deleteTask = async (taskId: string) => {
         })),
       }
     })
-  } catch (error) {
+  } catch (error: any) {
     const message =
-      (error as any)?.response?.data?.message ||
-      (error as any)?.response?.data?.error?.description ||
-      (error as any)?.message ||
+      error?.response?.data?.message ||
+      error?.response?.data?.error?.description ||
+      error?.message ||
       'Không thể xóa công việc.'
     toast.error(message)
+    if (error && typeof error === 'object') {
+      error._toastShown = true
+    }
+    throw error
   }
 }
 
@@ -881,8 +1036,10 @@ const deleteTask = async (taskId: string) => {
     // Filters
     search,
     priority,
+    onlyMyTasks,
     setSearch,
     setPriority,
+    setOnlyMyTasks,
 
     // Task detail
     selectedTask,
@@ -909,6 +1066,7 @@ const deleteTask = async (taskId: string) => {
     loadBoard,
     silentSyncProjectBoard,
     onDragEnd,
+    quickMoveTask,
 
     // Actions
     createBoard,

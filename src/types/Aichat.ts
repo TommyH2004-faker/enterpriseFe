@@ -3,6 +3,21 @@ export type ChatRole = 'user' | 'assistant'
 /** Màn hình đang hiển thị trong khung chat */
 export type ChatView = 'chat' | 'history'
 
+export type AIChatScopeLevel =
+  | 'admin'
+  | 'department_manager'
+  | 'project_manager'
+  | 'employee'
+
+export interface AIChatScope {
+  scopeLevel: AIChatScopeLevel
+  roleLabel: string
+  scopeSummary: string
+  allowedProjectsCount: number
+  managedProjectsCount: number
+  managedDepartmentsCount: number
+}
+
 export interface ChatSource {
   sourceType: string
   sourceId: string

@@ -16,7 +16,7 @@ interface TaskDeleteZoneProps {
  * ngay lúc bắt đầu kéo.
  */
 export const TaskDeleteZone: React.FC<TaskDeleteZoneProps> = ({ visible }) => (
-  <Droppable droppableId={TASK_DELETE_ZONE_ID}>
+  <Droppable droppableId={TASK_DELETE_ZONE_ID} isDropDisabled={!visible}>
     {(provided, snapshot) => {
       const active = snapshot.isDraggingOver
 

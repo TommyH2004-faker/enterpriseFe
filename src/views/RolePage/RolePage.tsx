@@ -1,63 +1,25 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { CCard, CCardHeader } from '@coreui/react'
-
-// =========================================================
-// TYPES
-// =========================================================
-
+import { isSystemRole } from 'src/constants/rbacMetadata'
 import type { Role } from 'src/types/role'
-
-// =========================================================
-// HOOKS
-// =========================================================
-
 import { useRoleData } from './hooks/useRoleData'
 import { useRoleForm } from './hooks/useRoleForm'
 import { useRoleDelete } from './hooks/useRoleDelete'
-
-// =========================================================
-// COMPONENTS
-// =========================================================
-
 import RolePageHeader from './components/RolePageHeader'
 import RoleStatistics from './components/RoleStatistics'
 import RoleTable from './components/RoleTable'
-import RolePagination from './components/RolePagination'
 import RoleFormModal from './components/RoleFormModal'
 import RoleDeleteModal from './components/RoleDeleteModal'
 import RoleSearchBar from './components/RoleSearchBar'
 import RolePermissionModal from './components/RolePermissionModal'
+import AppPagination from 'src/components/common/AppPagination'
 import ToastAlert from 'src/components/ToastAlert'
 
-/**
- * Main RolePage Component
- *
- * Chức năng:
- * - Hiển thị danh sách Role
- * - Tìm kiếm Role
- * - Phân trang
- * - Sắp xếp
- * - Tạo Role
- * - Chỉnh sửa Role
- * - Xóa Role
- * - Mở modal phân quyền cho từng Role
- */
 const RolePage: React.FC = () => {
-  // =========================================================
-  // STATE
-  // =========================================================
-
-  /**
-   * Role đang được mở để phân quyền.
-   *
-   * null = chưa mở modal phân quyền
-   */
-  const [permissionRole, setPermissionRole] =
-    useState<Role | null>(null)
-
-  // =========================================================
-  // ROLE DATA HOOK
-  // =========================================================
+  const [permissionModalState, setPermissionModalState] = useState<{
+    role: Role | null
+    mode: 'view' | 'edit'
+  }>({ role: null, mode: 'view' })
 
   const {
     roles,
@@ -72,14 +34,11 @@ const RolePage: React.FC = () => {
     totalRoles,
 
     setPageNumber,
+    setPageSize,
     handleSearchChange,
     handleSort,
     loadRoles,
   } = useRoleData()
-
-  // =========================================================
-  // ROLE FORM HOOK
-  // =========================================================
 
   const {
     showModal: showFormModal,
@@ -95,10 +54,6 @@ const RolePage: React.FC = () => {
     handleSubmit,
   } = useRoleForm(loadRoles)
 
-  // =========================================================
-  // ROLE DELETE HOOK
-  // =========================================================
-
   const {
     showModal: showDeleteModal,
     selectedRole,
@@ -107,139 +62,81 @@ const RolePage: React.FC = () => {
     openModal: openDeleteModal,
     closeModal: closeDeleteModal,
     handleDelete,
-  } = useRoleDelete(
-    loadRoles,
-    () => {
-      /**
-       * Nếu xóa item cuối cùng ở page hiện tại
-       * thì quay về page trước.
-       */
-      if (roles.length === 1 && pageNumber > 1) {
-        setPageNumber(pageNumber - 1)
-      }
-    },
-  )
+  } = useRoleDelete(loadRoles, () => {
+    if (roles.length === 1 && pageNumber > 1) {
+      setPageNumber(pageNumber - 1)
+    }
+  })
 
-  // =========================================================
-  // PERMISSION
-  // =========================================================
+  const { systemRolesCount, customRolesCount } = useMemo(() => {
+    const sys = roles.filter((r) => isSystemRole(r)).length
+    return {
+      systemRolesCount: sys,
+      customRolesCount: Math.max(0, roles.length - sys),
+    }
+  }, [roles])
 
-  /**
-   * Mở modal phân quyền cho Role.
-   *
-   * Không navigate sang /permissions.
-   */
+  const handleViewDetail = (role: Role) => {
+    setPermissionModalState({ role, mode: 'view' })
+  }
+
   const handlePermissions = (role: Role) => {
-    setPermissionRole(role)
+    setPermissionModalState({
+      role,
+      mode: isSystemRole(role) ? 'view' : 'edit',
+    })
   }
 
-  /**
-   * Đóng modal phân quyền.
-   */
   const closePermissionModal = () => {
-    setPermissionRole(null)
+    setPermissionModalState({ role: null, mode: 'view' })
   }
-
-  // =========================================================
-  // RENDER
-  // =========================================================
 
   return (
     <div className="role-page">
-
-      {/* =====================================================
-          PAGE HEADER
-      ====================================================== */}
-
-      <RolePageHeader
-        onAddClick={openCreateModal}
-      />
-
-      {/* =====================================================
-          ERROR ALERT
-      ====================================================== */}
-
+      <RolePageHeader onAddClick={openCreateModal} />
       <ToastAlert message={error} />
-
-      {/* =====================================================
-          STATISTICS
-      ====================================================== */}
 
       <RoleStatistics
         totalRoles={totalRoles}
+        systemRolesCount={systemRolesCount}
+        customRolesCount={customRolesCount}
       />
 
-      {/* =====================================================
-          TABLE CARD
-      ====================================================== */}
-
       <CCard className="border-0 shadow-sm">
-
-        {/* ===================================================
-            TABLE HEADER
-        ==================================================== */}
-
         <CCardHeader className="bg-transparent py-3">
-
           <RoleSearchBar
             search={search}
             totalRoles={totalRoles}
             onSearchChange={handleSearchChange}
           />
-
         </CCardHeader>
-
-        {/* ===================================================
-            ROLE TABLE
-        ==================================================== */}
 
         <RoleTable
           roles={roles}
           loading={loading}
-          pageNumber={pageNumber}
-          pageSize={pageSize}
           sortBy={sortBy}
           sortDescending={sortDescending}
-
           onSort={handleSort}
-
+          onViewDetail={handleViewDetail}
           onEdit={openEditModal}
-
           onDelete={openDeleteModal}
-
-          /**
-           * Quan trọng:
-           *
-           * Không navigate('/permissions') nữa.
-           *
-           * Click nút phân quyền sẽ mở
-           * RolePermissionModal.
-           */
           onPermissions={handlePermissions}
-
           onAddClick={openCreateModal}
         />
 
-        {/* ===================================================
-            PAGINATION
-        ==================================================== */}
-
-        {!loading &&
-          roles.length > 0 &&
-          pagination && (
-            <RolePagination
-              pagination={pagination}
-              pageNumber={pageNumber}
-              pageSize={pageSize}
-              totalRoles={totalRoles}
-              onPageChange={setPageNumber}
-            />
-          )}
+        {!loading && roles.length > 0 && (
+          <AppPagination
+            page={pageNumber}
+            pageSize={pageSize}
+            totalCount={totalRoles}
+            totalPages={pagination?.totalPages ?? 1}
+            unitLabel="vai trò"
+            loading={loading}
+            onPageChange={setPageNumber}
+            onPageSizeChange={setPageSize}
+          />
+        )}
       </CCard>
-
-      {/* =====================================================
-          ROLE FORM MODAL
-      ====================================================== */}
 
       <RoleFormModal
         visible={showFormModal}
@@ -247,50 +144,30 @@ const RolePage: React.FC = () => {
         editingRole={editingRole}
         form={form}
         error={formError}
-
         onClose={closeModal}
         onSubmit={handleSubmit}
         onFormChange={setForm}
       />
 
-      {/* =====================================================
-          ROLE DELETE MODAL
-      ====================================================== */}
-
       <RoleDeleteModal
         visible={showDeleteModal}
         loading={deleteLoading}
         selectedRole={selectedRole}
-
         onClose={closeDeleteModal}
-
         onConfirm={async () => {
           await handleDelete()
         }}
       />
 
-      {/* =====================================================
-          ROLE PERMISSION MODAL
-      ====================================================== */}
-
       <RolePermissionModal
-        visible={permissionRole !== null}
-        role={permissionRole}
+        visible={permissionModalState.role !== null}
+        role={permissionModalState.role}
+        mode={permissionModalState.mode}
         onClose={closePermissionModal}
-
-        /**
-         * Có thể dùng callback này sau khi backend
-         * lưu permission thành công.
-         *
-         * Hiện tại Role list không cần reload vì
-         * permission thay đổi không làm thay đổi
-         * dữ liệu Role.
-         */
         onSaved={() => {
-          // Không cần loadRoles()
+          void loadRoles()
         }}
       />
-
     </div>
   )
 }

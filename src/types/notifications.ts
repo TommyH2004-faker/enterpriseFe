@@ -185,6 +185,26 @@ export const getNotificationTypeMeta = (
 ): NotificationTypeMeta => {
   const code = notificationCode?.toUpperCase()
 
+  if (code === 'TASK_SUBMITTED_FOR_REVIEW') {
+    return {
+      label: 'Chờ duyệt',
+      color: '#f59e0b',
+      badgeColor: 'warning',
+      icon: cilCheckCircle,
+      description: 'Công việc đã được gửi sang bước Kiểm duyệt',
+    }
+  }
+
+  if (code === 'TASK_REOPENED') {
+    return {
+      label: 'Mở lại',
+      color: '#0ea5e9',
+      badgeColor: 'info',
+      icon: cilTask,
+      description: 'Công việc đã hoàn thành được mở lại về Đang thực hiện',
+    }
+  }
+
   if (code === 'TASK_CHECKLIST_COMPLETED' || code === 'TASK_CHECKLIST_REOPENED') {
     return {
       label: 'Checklist',

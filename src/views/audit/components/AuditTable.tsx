@@ -20,7 +20,7 @@ interface Props {
   onSelect: (id: string) => void
 }
 
-const HEADS = ['Thời gian', 'Người thực hiện', 'Hành động', 'Đối tượng', 'Mô tả', 'Module', 'Địa chỉ IP', 'Chi tiết']
+const HEADS = ['Thời gian', 'Người thực hiện', 'Hành động', 'Đối tượng', 'Mô tả', 'Phân hệ', 'Địa chỉ IP', 'Chi tiết']
 
 export default function AuditTable({ items, loading, selectedId, onSelect }: Props) {
   return (
@@ -46,7 +46,7 @@ export default function AuditTable({ items, loading, selectedId, onSelect }: Pro
               <CTableDataCell>
                 <div className="fw-semibold">{humanize(r.entityType)}</div>
                 <small className="text-body-secondary" title={r.entityId}>
-                  {shortId(r.entityId)}
+                  Mã: #{shortId(r.entityId).toUpperCase()}
                 </small>
               </CTableDataCell>
               <CTableDataCell style={{ maxWidth: 280 }}>{r.description}</CTableDataCell>

@@ -1,9 +1,11 @@
-
 export interface Role {
   id: string
   code: string
   displayName: string
   description: string
+  isSystem?: boolean
+  permissionCount?: number
+  userCount?: number
   createdAt?: string
   updatedAt?: string
 }

@@ -13,11 +13,26 @@ export const formatDate = (value: string) => new Intl.DateTimeFormat('vi-VN', {
 }).format(new Date(value))
 
 export const getFileType = (file: TaskAttachmentResponse) => {
-  const contentType = file.contentType.toLowerCase()
-  if (contentType.includes('pdf')) return { label: 'PDF', color: 'danger' as const }
-  if (contentType.includes('image')) return { label: 'Ảnh', color: 'info' as const }
-  if (contentType.includes('spreadsheet') || contentType.includes('excel')) return { label: 'Excel', color: 'success' as const }
-  if (contentType.includes('word') || contentType.includes('document')) return { label: 'Tài liệu', color: 'primary' as const }
-  if (contentType.includes('zip') || contentType.includes('archive')) return { label: 'Lưu trữ', color: 'secondary' as const }
-  return { label: contentType.split('/')[1]?.toUpperCase() || 'File', color: 'dark' as const }
+  const contentType = (file.contentType || '').toLowerCase()
+  const ext = (file.originalFileName || '').split('.').pop()?.toLowerCase() || ''
+  if (contentType.includes('pdf') || ext === 'pdf') return { label: 'Tài liệu PDF', color: 'danger' as const }
+  if (contentType.includes('image') || ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) {
+    return { label: 'Hình ảnh', color: 'info' as const }
+  }
+  if (contentType.includes('spreadsheet') || contentType.includes('excel') || ['xls', 'xlsx', 'csv'].includes(ext)) {
+    return { label: 'Bảng tính Excel', color: 'success' as const }
+  }
+  if (contentType.includes('presentation') || contentType.includes('powerpoint') || ['ppt', 'pptx'].includes(ext)) {
+    return { label: 'Trình chiếu', color: 'warning' as const }
+  }
+  if (contentType.includes('word') || contentType.includes('document') || ['doc', 'docx'].includes(ext)) {
+    return { label: 'Tài liệu Word', color: 'primary' as const }
+  }
+  if (contentType.includes('zip') || contentType.includes('archive') || ['zip', 'rar', '7z'].includes(ext)) {
+    return { label: 'Tệp nén', color: 'secondary' as const }
+  }
+  if (contentType.includes('text') || ext === 'txt') {
+    return { label: 'Văn bản', color: 'secondary' as const }
+  }
+  return { label: 'Tệp khác', color: 'dark' as const }
 }

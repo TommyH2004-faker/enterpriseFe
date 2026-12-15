@@ -22,10 +22,11 @@ type RetryableConfig = InternalAxiosRequestConfig & {
   skipAuthRedirect403?: boolean
 }
 
-// Các endpoint này tự xử lý 401 của chính chúng:
-// - login 401 = sai tài khoản/mật khẩu (không được redirect)
+// Các endpoint này tự xử lý 401/403 của chính chúng:
+// - login 401/403 = sai tài khoản/mật khẩu hoặc tài khoản bị khóa/ngưng hoạt động (không được redirect / refresh)
 // - refresh 401 = hết đường sống (không được refresh lại -> tránh vòng lặp)
-const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh']
+// - logout = kết thúc phiên idempotent (không được refresh lại)
+const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh', '/auth/logout']
 
 const isAuthEndpoint = (url?: string): boolean =>
   !!url && AUTH_ENDPOINTS.some((path) => url.includes(path))
@@ -98,8 +99,7 @@ axiosClient.interceptors.response.use(
       error.message = apiErrorInfo.message
       if (
         error.response?.data &&
-        typeof error.response.data === 'object' &&
-        !(error.response.data as any).message
+        typeof error.response.data === 'object'
       ) {
         ;(error.response.data as any).message = apiErrorInfo.message
       }
@@ -111,6 +111,7 @@ axiosClient.interceptors.response.use(
     // 409 Conflict: Xung đột cập nhật đồng thời (Optimistic Concurrency xmin)
     if (status === 409) {
       toast.error(apiErrorInfo.message, { id: 'concurrency-conflict' })
+      ;(error as any)._toastShown = true
       window.dispatchEvent(new CustomEvent('app:concurrency-conflict'))
       return Promise.reject(error)
     }
@@ -118,6 +119,7 @@ axiosClient.interceptors.response.use(
     // 429 Too Many Requests: Vượt giới hạn Rate Limiting
     if (status === 429) {
       toast.error(apiErrorInfo.message, { id: 'rate-limit-exceeded' })
+      ;(error as any)._toastShown = true
       return Promise.reject(error)
     }
 
@@ -125,7 +127,7 @@ axiosClient.interceptors.response.use(
     // - Với GET (tải trang không đủ quyền): lưu lý do chính xác rồi chuyển sang /403 để hiển thị rõ nguyên nhân + nút về Dashboard.
     // - Với POST/PUT/PATCH/DELETE (thao tác không đủ quyền): giữ người dùng tại trang hiện tại và báo rõ lý do từ Backend.
     if (status === 403) {
-      if (originalRequest.skipAuthRedirect403) {
+      if (originalRequest.skipAuthRedirect403 || isAuthEndpoint(originalRequest.url)) {
         return Promise.reject(error)
       }
       saveLastErrorContext(apiErrorInfo)
@@ -135,6 +137,7 @@ axiosClient.interceptors.response.use(
         }
       } else {
         toast.error(apiErrorInfo.message, { id: `http-403-${apiErrorInfo.code || 'forbidden'}` })
+        ;(error as any)._toastShown = true
       }
       return Promise.reject(error)
     }
@@ -149,6 +152,7 @@ axiosClient.interceptors.response.use(
     if (!error.response || (status && status >= 500)) {
       saveLastErrorContext(apiErrorInfo)
       toast.error(apiErrorInfo.message, { id: 'http-server-error' })
+      ;(error as any)._toastShown = true
       return Promise.reject(error)
     }
 

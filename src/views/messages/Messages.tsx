@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import CIcon from '@coreui/icons-react'
-import { cilChatBubble, cilUserX, cilX } from '@coreui/icons'
+import { cilChatBubble, cilSearch, cilUserX, cilX } from '@coreui/icons'
 import {
   ConversationListItem,
   ConversationMemberRole,
@@ -29,6 +29,8 @@ const Messages: React.FC = () => {
   const [showMembersModal, setShowMembersModal] = useState(false)
   const [membersModalInitialView, setMembersModalInitialView] = useState<'info' | 'add'>('info')
   const [peopleQuery, setPeopleQuery] = useState('')
+  const [showMessageSearch, setShowMessageSearch] = useState(false)
+  const [messageSearchQuery, setMessageSearchQuery] = useState('')
   const { people, clear } = useEmployeeSearch(chat.service, peopleQuery, showNewChat)
 
   const active = chat.active
@@ -88,11 +90,34 @@ const Messages: React.FC = () => {
 
   const handleSelectConversation = (item: ConversationListItem) => {
     chat.setRemovedBannerGroupName(null)
+    setShowMessageSearch(false)
+    setMessageSearchQuery('')
     void chat.openConversation(item)
   }
 
+  const displayedMessages = useMemo(() => {
+    const keyword = messageSearchQuery
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase()
+    if (!keyword) return chat.messages
+    return chat.messages.filter((m) => {
+      if (m.isDeleted) return false
+      const text = `${m.content ?? ''} ${(m.attachments ?? []).map((a) => a.originalFileName).join(' ')}`
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase()
+      return text.includes(keyword)
+    })
+  }, [chat.messages, messageSearchQuery])
+
   return (
-    <div className="chat-shell">
+    <div className={`chat-shell ${active ? 'has-active-thread' : ''}`}>
       <ConversationList
         conversations={chat.conversations}
         activeId={active?.id}
@@ -152,6 +177,14 @@ const Messages: React.FC = () => {
               currentUserId={chat.currentUserId}
               isUserOnline={chat.isUserOnline}
               getUserLastSeen={chat.getUserLastSeen}
+              onBack={chat.closeActiveConversation}
+              searchActive={showMessageSearch}
+              onToggleSearch={() => {
+                setShowMessageSearch((v) => {
+                  if (v) setMessageSearchQuery('')
+                  return !v
+                })
+              }}
               onOpenInfo={() => {
                 setMembersModalInitialView('info')
                 setShowMembersModal(true)
@@ -161,6 +194,35 @@ const Messages: React.FC = () => {
                 setShowMembersModal(true)
               }}
             />
+            {showMessageSearch && (
+              <div className="px-3 py-2 bg-light border-bottom d-flex align-items-center gap-2">
+                <CIcon icon={cilSearch} className="text-muted flex-shrink-0" size="sm" />
+                <input
+                  type="text"
+                  className="form-control form-control-sm border-0 bg-white"
+                  placeholder="Tìm nội dung tin nhắn hoặc tên tệp trong cuộc trò chuyện này..."
+                  value={messageSearchQuery}
+                  onChange={(e) => setMessageSearchQuery(e.target.value)}
+                  autoFocus
+                />
+                {messageSearchQuery.trim() && (
+                  <span className="small text-muted text-nowrap">
+                    {displayedMessages.length} kết quả
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm btn-light border py-0 px-2"
+                  onClick={() => {
+                    setMessageSearchQuery('')
+                    setShowMessageSearch(false)
+                  }}
+                  title="Đóng tìm kiếm"
+                >
+                  <CIcon icon={cilX} size="sm" />
+                </button>
+              </div>
+            )}
             {active.isArchived && (
               <div className="state-banner">
                 <span>Nhóm đã bị giải tán. Không thể gửi thêm tin nhắn.</span>
@@ -180,7 +242,7 @@ const Messages: React.FC = () => {
               </div>
             )}
             <MessageList
-              messages={chat.messages}
+              messages={displayedMessages}
               currentUserId={chat.currentUserId}
               avatarText={initialOf(active.name || 'D')}
               isGroup={!isDirect}
@@ -189,6 +251,8 @@ const Messages: React.FC = () => {
               nameOf={nameOf}
               onReact={chat.toggleReaction}
               onReply={chat.setReplyTo}
+              onEdit={chat.editMessage}
+              onDelete={chat.deleteMessage}
             />
             {!active.isArchived && (
               <MessageComposer

@@ -27,28 +27,17 @@ const TaskDetailPage: React.FC = () => {
       setErrorInfo(null)
 
       const taskData = await taskService.getTaskDetail(taskId)
-      const [board, projectMembers, allTasks] = await Promise.all([
+      const [board, projectMembers] = await Promise.all([
         projectService.getBoard(taskData.projectId, taskData.boardId),
         projectService.getProjectMembers(taskData.projectId),
-        taskService.getAllTasks({
-          page: 1,
-          pageSize: 100,
-          projectId: taskData.projectId,
-        }),
       ])
 
-      const globalTask = allTasks.items.find((item) => item.id === taskData.id)
-      const globalAssigneeIds = globalTask?.assignees?.map((assignee) => assignee.id) ?? []
-
       setTask(taskData)
-      setAssigneeIds(Array.from(new Set(
-        globalAssigneeIds.length > 0
-          ? globalAssigneeIds
-          : (taskData.assigneeIds ?? []),
-      )))
-      setColumns((board.columns ?? []).map((column) => ({
+      setAssigneeIds(Array.from(new Set(taskData.assigneeIds ?? [])))
+      setColumns((board.columns ?? []).map((column: any) => ({
         id: column.id,
         name: column.name,
+        columnType: column.columnType,
       })))
       setMembers(projectMembers.map((member: ProjectMemberResponse) => ({
         id: member.id || member.employeeId || '',

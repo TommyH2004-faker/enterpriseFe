@@ -11,6 +11,10 @@ export interface TaskAttachmentResponse {
   fileSize: number
   uploadedBy: Guid
   uploadedAt: DateTimeString
+  taskTitle?: string | null
+  projectId?: Guid | null
+  projectName?: string | null
+  uploadedByName?: string | null
 }
 
 export interface UploadAttachmentRequest {

@@ -24,6 +24,7 @@ import {
   cilUser,
 } from "@coreui/icons";
 import toast from "react-hot-toast";
+import { confirmToast } from "src/utils/confirmToast";
 import {
   DepartmentMemberResponse,
   DepartmentMemberRole,
@@ -32,11 +33,14 @@ import {
 import { departmentService } from "../../services/departmentService";
 import { employeeService } from "../../services/employeeService";
 import { EmployeeResponse } from "../../types/Employee";
+import AppPagination from "src/components/common/AppPagination";
+import { useClientPagination } from "src/hooks/usePagination";
 
 interface Props {
   visible: boolean;
   department: DepartmentResponse | null;
   onClose: () => void;
+  onMembersChanged?: () => void;
 }
 
 const getRoleBadge = (role: DepartmentMemberRole) => {
@@ -56,11 +60,13 @@ const DepartmentMembersModal: React.FC<Props> = ({
   visible,
   department,
   onClose,
+  onMembersChanged,
 }) => {
   const [members, setMembers] = useState<DepartmentMemberResponse[]>([]);
   const [employees, setEmployees] = useState<EmployeeResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const pagination = useClientPagination(members, 8);
 
   // Form thêm thành viên
   const [selectedUserId, setSelectedUserId] = useState<string>("");
@@ -115,6 +121,7 @@ const DepartmentMembersModal: React.FC<Props> = ({
       toast.success("Thêm thành viên vào phòng ban thành công!");
       setSelectedUserId("");
       await loadMembers();
+      onMembersChanged?.();
     } catch (error: any) {
       const message =
         error.response?.data?.message ||
@@ -138,6 +145,7 @@ const DepartmentMembersModal: React.FC<Props> = ({
       });
       toast.success("Cập nhật vai trò thành công!");
       await loadMembers();
+      onMembersChanged?.();
     } catch (error: any) {
       const message =
         error.response?.data?.message ||
@@ -151,11 +159,14 @@ const DepartmentMembersModal: React.FC<Props> = ({
 
   const handleRemoveMember = async (userId: string, memberName: string) => {
     if (!department) return;
-    if (
-      !window.confirm(
-        `Bạn có chắc chắn muốn xóa "${memberName}" khỏi phòng ban này không?`,
-      )
-    ) {
+    const confirmed = await confirmToast({
+      title: `Xóa "${memberName}" khỏi phòng ban?`,
+      description: "Thành viên sẽ được gỡ khỏi danh sách nhân sự thuộc phòng ban này.",
+      confirmText: "Xóa khỏi phòng ban",
+      cancelText: "Hủy",
+      variant: "danger",
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -164,6 +175,7 @@ const DepartmentMembersModal: React.FC<Props> = ({
       await departmentService.removeMember(department.id, userId);
       toast.success("Xóa thành viên khỏi phòng ban thành công!");
       await loadMembers();
+      onMembersChanged?.();
     } catch (error: any) {
       const message =
         error.response?.data?.message ||
@@ -289,7 +301,12 @@ const DepartmentMembersModal: React.FC<Props> = ({
                 </CTableRow>
               </CTableHead>
               <CTableBody>
-                {members.map((m) => (
+                {pagination.pagedItems.map((m) => {
+                  const effectiveRole =
+                    department?.managerUserId && m.userId === department.managerUserId
+                      ? DepartmentMemberRole.Head
+                      : m.role;
+                  return (
                   <CTableRow key={m.id}>
                     <CTableDataCell>
                       <div className="d-flex align-items-center gap-2">
@@ -323,11 +340,11 @@ const DepartmentMembersModal: React.FC<Props> = ({
                     </CTableDataCell>
                     <CTableDataCell>
                       <div className="d-flex align-items-center gap-2">
-                        {getRoleBadge(m.role)}
+                        {getRoleBadge(effectiveRole)}
                         <CFormSelect
                           size="sm"
                           style={{ width: "130px" }}
-                          value={m.role}
+                          value={effectiveRole}
                           onChange={(e) =>
                             handleUpdateRole(
                               m.userId,
@@ -364,9 +381,21 @@ const DepartmentMembersModal: React.FC<Props> = ({
                       </CButton>
                     </CTableDataCell>
                   </CTableRow>
-                ))}
+                  );
+                })}
               </CTableBody>
             </CTable>
+            <AppPagination
+              page={pagination.page}
+              pageSize={pagination.pageSize}
+              totalCount={pagination.totalCount}
+              totalPages={pagination.totalPages}
+              pageSizeOptions={[5, 8, 15, 30]}
+              unitLabel="thành viên"
+              compact
+              onPageChange={pagination.setPage}
+              onPageSizeChange={pagination.setPageSize}
+            />
           </div>
         )}
       </CModalBody>

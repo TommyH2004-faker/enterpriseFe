@@ -28,6 +28,8 @@ $text-muted: #9ca3af;
    ========================================================= */
 .chat-shell {
   display: flex;
+  width: 100%;
+  min-width: 0;
   height: calc(100vh - 128px);
   min-height: 520px;
   background: #ffffff;
@@ -899,20 +901,25 @@ $text-muted: #9ca3af;
 
   .message-form {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 8px;
     padding: 10px 16px;
 
-    input {
+    input,
+    textarea {
       flex: 1;
-      height: 38px;
-      padding: 0 14px;
+      min-height: 38px;
+      max-height: 120px;
+      padding: 8px 14px;
       border: 1px solid $border-gray;
       outline: 0;
       border-radius: 8px;
       background: $bg-light;
       font-size: 14px;
+      line-height: 1.4;
       color: $text-main;
+      resize: none;
+      overflow-y: auto;
 
       &:focus {
         background: #ffffff;
@@ -1643,7 +1650,8 @@ $text-muted: #9ca3af;
   left: 16px;
   bottom: 100%;
   z-index: 6;
-  min-width: 240px;
+  min-width: min(240px, calc(100vw - 48px));
+  max-width: calc(100vw - 32px);
   padding: 4px;
   border-radius: 8px;
   background: #ffffff;
@@ -1914,18 +1922,60 @@ $text-muted: #9ca3af;
   border-radius: 8px 8px 0 0;
 }
 
+@media (hover: none), (max-width: 991.98px) {
+  .msg-actions {
+    opacity: 1;
+  }
+}
+
+.chat-mobile-back-btn {
+  display: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid $border-gray;
+  background: #ffffff;
+  color: $text-main;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+
+  &:hover {
+    background: $bg-muted;
+  }
+}
+
+@media (max-width: 1024px) and (min-width: 768.02px) {
+  .chat-conversations {
+    width: 280px;
+  }
+}
+
 @media (max-width: 768px) {
+  .chat-shell {
+    height: calc(100dvh - 136px);
+    min-height: 440px;
+  }
   .chat-conversations {
     width: 100%;
+    border-right: 0;
   }
-  .chat-shell {
-    height: calc(100vh - 100px);
+  .chat-shell:not(.has-active-thread) .chat-thread {
+    display: none;
   }
+  .chat-shell.has-active-thread .chat-conversations,
   .chat-shell:has(.thread-header) .chat-conversations {
     display: none;
   }
+  .chat-mobile-back-btn {
+    display: inline-flex;
+  }
+  .thread-action-btn span {
+    display: none;
+  }
   .msg .msg-line {
-    max-width: 85%;
+    max-width: 88%;
   }
 }
 

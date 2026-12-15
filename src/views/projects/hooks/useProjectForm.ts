@@ -36,10 +36,43 @@ const priorityLabelMap: Record<
   4: 'Critical',
 }
 
+const getTodayIso = () => new Date().toISOString().slice(0, 10)
+
+export const buildSuggestedProjectCode = (deptLabel?: string, projectName?: string): string => {
+  const cleanAscii = (input: string) =>
+    input
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/gi, 'd')
+      .toUpperCase()
+
+  const deptPartRaw = deptLabel ? deptLabel.split('(')[0].trim() : ''
+  const deptLetters = cleanAscii(deptPartRaw)
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 4)
+
+  const nameLetters = cleanAscii(projectName || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 4)
+
+  const prefix = deptLetters || nameLetters || 'DA'
+  const now = new Date()
+  const ym = `${String(now.getFullYear()).slice(-2)}${String(now.getMonth() + 1).padStart(2, '0')}`
+  const suffix = nameLetters && deptLetters ? `-${nameLetters}` : `-${String(now.getDate()).padStart(2, '0')}`
+  return `${prefix}-${ym}${suffix}`
+}
+
 export const useProjectForm = ({
   project,
 }: UseProjectFormProps = {}) => {
   const [code, setCode] = useState('')
+  const [codeTouched, setCodeTouched] = useState(false)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
 
@@ -71,6 +104,7 @@ export const useProjectForm = ({
     // =========================
     if (!project) {
       setCode('')
+      setCodeTouched(false)
       setName('')
       setDescription('')
 
@@ -78,7 +112,7 @@ export const useProjectForm = ({
 
       setDepartmentId('')
       setManagerId('')
-      setStartDate('')
+      setStartDate(getTodayIso())
       setEndDate('')
       setPriority('Medium')
       setErrors({})
@@ -106,7 +140,7 @@ export const useProjectForm = ({
     )
 
    setMemberIds(
-    project.memebers?.map((m) => m.userId) || [],
+    (project.members ?? project.memebers)?.map((m) => m.userId) || [],
   )
 
     setStartDate(
@@ -156,6 +190,11 @@ export const useProjectForm = ({
         'Vui lòng chọn quản lý dự án.'
     }
 
+    if (!startDate) {
+      nextErrors.startDate =
+        'Vui lòng chọn ngày bắt đầu dự án.'
+    }
+
     if (
       startDate &&
       endDate &&
@@ -192,37 +231,13 @@ export const useProjectForm = ({
         memberIds,
 
         startDate:
-          startDate || null,
+          startDate || getTodayIso(),
 
         endDate:
           endDate || null,
 
         priority: priorityMap[priority],
       }
-
-      console.log(
-        '========== BUILD CREATE PROJECT REQUEST ==========',
-      )
-
-      console.log(
-        JSON.stringify(request, null, 2),
-      )
-
-      console.log(
-        'priority:',
-        request.priority,
-        'type:',
-        typeof request.priority,
-      )
-
-      console.log(
-        'memberIds:',
-        request.memberIds,
-      )
-
-      console.log(
-        '==================================================',
-      )
 
       return request
     }
@@ -250,6 +265,8 @@ export const useProjectForm = ({
   return {
     code,
     setCode,
+    codeTouched,
+    setCodeTouched,
 
     name,
     setName,

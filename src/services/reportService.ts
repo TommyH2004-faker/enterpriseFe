@@ -33,6 +33,12 @@ function escapeXml(value?: string | number | null): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function safeNumber(value: unknown): number {
+  const num = Number(value)
+  return Number.isFinite(num) ? num : 0
 }
 
 /**
@@ -100,7 +106,7 @@ async function buildFallbackOverview(
         progressData?.inProgressTasks ??
         tasksData.filter((t) => String(t.status).toLowerCase() === 'inprogress' || Number(t.status) === 2).length
       const overdueTasks =
-        progressData?.overdueTasks ??
+        (progressData as any)?.overdueTasks ??
         tasksData.filter((t) => {
           if (!t.dueDate) return false
           const due = new Date(t.dueDate)
@@ -640,13 +646,13 @@ export const reportService = {
 </head>
 <body>
   <h1>BÁO CÁO TỔNG HỢP QUẢN LÝ CÔNG VIỆC</h1>
-  <div class="meta">Thời điểm trích xuất: ${escapeXml(generatedTime)} · Tổng dự án: ${overview.kpiSummary.totalProjects} · Tổng công việc: ${overview.kpiSummary.totalTasks}</div>
+  <div class="meta">Thời điểm trích xuất: ${escapeXml(generatedTime)} · Tổng dự án: ${safeNumber(overview.kpiSummary.totalProjects)} · Tổng công việc: ${safeNumber(overview.kpiSummary.totalTasks)}</div>
 
   <div class="kpi-grid">
-    <div class="kpi-box"><div class="kpi-label">Báo cáo có thể xuất</div><div class="kpi-val">${overview.kpiSummary.exportableReportsCount}</div></div>
-    <div class="kpi-box"><div class="kpi-label">On track</div><div class="kpi-val" style="color:#16a34a">${overview.kpiSummary.onTrackProjects}</div></div>
-    <div class="kpi-box"><div class="kpi-label">At risk</div><div class="kpi-val" style="color:#d97706">${overview.kpiSummary.atRiskProjects}</div></div>
-    <div class="kpi-box"><div class="kpi-label">Behind</div><div class="kpi-val" style="color:#dc2626">${overview.kpiSummary.behindProjects}</div></div>
+    <div class="kpi-box"><div class="kpi-label">Báo cáo có thể xuất</div><div class="kpi-val">${safeNumber(overview.kpiSummary.exportableReportsCount)}</div></div>
+    <div class="kpi-box"><div class="kpi-label">On track</div><div class="kpi-val" style="color:#16a34a">${safeNumber(overview.kpiSummary.onTrackProjects)}</div></div>
+    <div class="kpi-box"><div class="kpi-label">At risk</div><div class="kpi-val" style="color:#d97706">${safeNumber(overview.kpiSummary.atRiskProjects)}</div></div>
+    <div class="kpi-box"><div class="kpi-label">Behind</div><div class="kpi-val" style="color:#dc2626">${safeNumber(overview.kpiSummary.behindProjects)}</div></div>
   </div>
 
   <h2>1. Tiến độ Dự án</h2>
@@ -671,9 +677,9 @@ export const reportService = {
         <td><strong>${escapeXml(p.projectName)}</strong></td>
         <td>${escapeXml(p.departmentName)}</td>
         <td>${escapeXml(p.managerName)}</td>
-        <td class="text-center">${p.completedTasks} / ${p.totalTasks}</td>
-        <td class="text-center">${p.overdueTasks}</td>
-        <td class="text-center"><strong>${p.progress}%</strong></td>
+        <td class="text-center">${safeNumber(p.completedTasks)} / ${safeNumber(p.totalTasks)}</td>
+        <td class="text-center">${safeNumber(p.overdueTasks)}</td>
+        <td class="text-center"><strong>${safeNumber(p.progress)}%</strong></td>
         <td class="text-center">${escapeXml(p.healthStatus)}</td>
       </tr>`,
         )
@@ -701,9 +707,9 @@ export const reportService = {
         <td>${escapeXml(e.employeeCode)}</td>
         <td><strong>${escapeXml(e.fullName)}</strong></td>
         <td>${escapeXml(e.departmentName)}</td>
-        <td class="text-center">${e.completedTasks} / ${e.totalAssignedTasks}</td>
-        <td class="text-center"><strong>${e.completionRate}%</strong></td>
-        <td class="text-center">${e.overdueTasks}</td>
+        <td class="text-center">${safeNumber(e.completedTasks)} / ${safeNumber(e.totalAssignedTasks)}</td>
+        <td class="text-center"><strong>${safeNumber(e.completionRate)}%</strong></td>
+        <td class="text-center">${safeNumber(e.overdueTasks)}</td>
         <td class="text-center">${escapeXml(e.evaluation)}</td>
       </tr>`,
         )
@@ -729,23 +735,29 @@ export const reportService = {
           (d) => `<tr>
         <td>${escapeXml(d.departmentCode)}</td>
         <td><strong>${escapeXml(d.departmentName)}</strong></td>
-        <td class="text-center">${d.activeEmployeesCount}</td>
-        <td class="text-center">${d.totalProjects}</td>
-        <td class="text-center">${d.completedTasks} / ${d.totalTasks}</td>
-        <td class="text-center"><strong>${d.completionRate}%</strong></td>
+        <td class="text-center">${safeNumber(d.activeEmployeesCount)}</td>
+        <td class="text-center">${safeNumber(d.totalProjects)}</td>
+        <td class="text-center">${safeNumber(d.completedTasks)} / ${safeNumber(d.totalTasks)}</td>
+        <td class="text-center"><strong>${safeNumber(d.completionRate)}%</strong></td>
       </tr>`,
         )
         .join('')}
     </tbody>
   </table>
-  <script>
-    window.onload = function() { setTimeout(function() { window.print(); }, 250); };
-  </script>
 </body>
 </html>`
 
     win.document.open()
     win.document.write(html)
     win.document.close()
+    win.focus()
+    window.setTimeout(() => {
+      try {
+        win.focus()
+        win.print()
+      } catch {
+        // Ignore if user closed print window early
+      }
+    }, 250)
   },
 }

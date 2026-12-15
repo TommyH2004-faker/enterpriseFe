@@ -210,19 +210,45 @@ export class ChatService {
   }
 
   async getDepartments(): Promise<DepartmentItem[]> {
-    const response = await axiosClient.get<
-      ApiResponse<{
-        items: DepartmentItem[]
-        pageNumber: number
-        pageSize: number
-        totalCount: number
-        totalPages: number
-        hasPreviousPage: boolean
-        hasNextPage: boolean
-      }>
-    >('/api/v1/departments/get-all')
+    try {
+      const response = await axiosClient.get<
+        ApiResponse<{
+          items: DepartmentItem[]
+          pageNumber: number
+          pageSize: number
+          totalCount: number
+          totalPages: number
+          hasPreviousPage: boolean
+          hasNextPage: boolean
+        }>
+      >('/api/v1/departments/get-all', {
+        skipAuthRedirect403: true,
+      } as any)
 
-    return response.data.data?.items ?? []
+      return response.data.data?.items ?? []
+    } catch {
+      // Tài khoản Nhân viên không có quyền xem danh mục Phòng ban quản trị -> suy ra từ danh sách nhân sự được phép xem
+      try {
+        const empRes = await axiosClient.get<
+          ApiResponse<Array<{ departmentId?: string; departmentName?: string }>>
+        >('/api/v1/employees', {
+          skipAuthRedirect403: true,
+        } as any)
+        const emps = empRes.data.data ?? []
+        const deptMap = new Map<string, DepartmentItem>()
+        for (const emp of emps) {
+          if (emp.departmentId && emp.departmentName && !deptMap.has(emp.departmentId)) {
+            deptMap.set(emp.departmentId, {
+              id: emp.departmentId,
+              name: emp.departmentName,
+            })
+          }
+        }
+        return Array.from(deptMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+      } catch {
+        return []
+      }
+    }
   }
 
 
@@ -249,6 +275,14 @@ export class ChatService {
       payload,
     )
     return response.data.data ?? null
+  }
+
+  async editMessage(messageId: string, content: string): Promise<void> {
+    await axiosClient.put(`/api/v1/conversations/messages/${messageId}`, { content })
+  }
+
+  async deleteMessage(messageId: string): Promise<void> {
+    await axiosClient.delete(`/api/v1/conversations/messages/${messageId}`)
   }
 
   // async uploadAttachment(
@@ -408,9 +442,14 @@ async uploadAttachment(
     await axiosClient.post(`/api/v1/conversations/${conversationId}/read`, { lastMessageId })
   }
 
-  createConnection(accessToken: string) {
+  createConnection(accessTokenOrFactory: string | (() => string | Promise<string>)) {
+    const tokenFactory =
+      typeof accessTokenOrFactory === 'function'
+        ? accessTokenOrFactory
+        : () => accessTokenOrFactory
+
     return new HubConnectionBuilder()
-      .withUrl(`${this.apiBaseUrl}/hubs/chat`, { accessTokenFactory: () => accessToken, withCredentials: true })
+      .withUrl(`${this.apiBaseUrl}/hubs/chat`, { accessTokenFactory: tokenFactory, withCredentials: true })
       .withAutomaticReconnect()
       .build()
   }

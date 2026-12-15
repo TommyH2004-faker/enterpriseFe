@@ -7,7 +7,10 @@ import { ProjectLabelResponse, TaskLabelResponse } from 'src/types/TaskDetailTyp
 interface LabelSectionProps { 
   projectLabels: ProjectLabelResponse[]; 
   taskLabels: TaskLabelResponse[]; 
-  saving: boolean; 
+  saving: boolean;
+  canCreate?: boolean;
+  canAssign?: boolean;
+  canManageLabels?: boolean;
   onAssign: (labelId: string) => void; 
   onRemove: (labelId: string) => void; 
   onCreateProjectLabel: (name: string, color: string, desc?: string) => void; 
@@ -15,7 +18,17 @@ interface LabelSectionProps {
   onDeleteLabel: (id: string) => void; 
 }
 
-export const LabelSection: React.FC<LabelSectionProps> = ({ projectLabels, taskLabels, saving, onAssign, onRemove, onCreateProjectLabel }) => {
+export const LabelSection: React.FC<LabelSectionProps> = ({
+  projectLabels,
+  taskLabels,
+  saving,
+  canCreate = true,
+  canAssign = true,
+  canManageLabels = false,
+  onAssign,
+  onRemove,
+  onCreateProjectLabel,
+}) => {
   const [isCreating, setIsCreating] = useState(false)
   const [newLabelName, setNewLabelName] = useState('')
   const [newLabelColor, setNewLabelColor] = useState('#0d6efd')
@@ -36,9 +49,9 @@ export const LabelSection: React.FC<LabelSectionProps> = ({ projectLabels, taskL
     <div className="border-top pt-3">
       <div className="d-flex justify-content-between align-items-center mb-2">
         <label className="text-uppercase text-muted fw-bold small mb-0" style={{ fontSize: '11px' }}>
-          Nhãn phân loại (Tags)
+          Nhãn phân loại
         </label>
-        {!isCreating && (
+        {canCreate && !isCreating && (
           <span className="small text-primary cursor-pointer hover-text-dark fw-semibold" onClick={() => setIsCreating(true)}>
             + Tạo mới
           </span>
@@ -76,18 +89,20 @@ export const LabelSection: React.FC<LabelSectionProps> = ({ projectLabels, taskL
                 />
                 <span className="small fw-semibold" style={{ color: label.color }}>{label.name}</span>
               </div>
-              <CIcon
-                icon={cilX}
-                size="sm"
-                style={{ cursor: 'pointer', opacity: 0.5, flexShrink: 0 }}
-                onClick={() => onRemove(label.labelId)}
-              />
+              {canAssign && (
+                <CIcon
+                  icon={cilX}
+                  size="sm"
+                  style={{ cursor: 'pointer', opacity: 0.5, flexShrink: 0 }}
+                  onClick={() => onRemove(label.labelId)}
+                />
+              )}
             </div>
           ))}
         </div>
       )}
 
-      {isCreating ? (
+      {canCreate && isCreating ? (
         /* Form tạo nhãn mới */
         <div className="bg-white p-2 rounded-3 border shadow-sm mb-2">
           <div className="d-flex gap-2 align-items-center mb-2">
@@ -128,7 +143,7 @@ export const LabelSection: React.FC<LabelSectionProps> = ({ projectLabels, taskL
             <CButton size="sm" color="primary" disabled={saving || !newLabelName.trim()} onClick={handleCreateLabel}>Tạo nhãn</CButton>
           </div>
         </div>
-      ) : (
+      ) : !canAssign ? null : (
         /* Danh sách label có sẵn — list dọc cuộn */
         <div
           style={{
@@ -142,7 +157,7 @@ export const LabelSection: React.FC<LabelSectionProps> = ({ projectLabels, taskL
         >
           {activeLabels.filter((l) => !assignedIds.has(l.id)).length === 0 ? (
             <div className="text-muted small px-2 py-1">Tất cả nhãn đã được gán.</div>
-          ) : (
+          ) : !canAssign ? null : (
             activeLabels
               .filter((l) => !assignedIds.has(l.id))
               .map((l) => (

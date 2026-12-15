@@ -10,11 +10,13 @@ import {
 
 interface Props {
   hasFilter?: boolean
+  canCreate?: boolean
   onCreate: () => void
 }
 
 const ProjectEmptyState: React.FC<Props> = ({
   hasFilter = false,
+  canCreate = true,
   onCreate,
 }) => {
   return (
@@ -29,10 +31,12 @@ const ProjectEmptyState: React.FC<Props> = ({
         <p className="text-body-secondary">
           {hasFilter
             ? 'Hãy thử thay đổi điều kiện tìm kiếm hoặc bộ lọc.'
-            : 'Bắt đầu bằng cách tạo dự án đầu tiên.'}
+            : canCreate
+              ? 'Bắt đầu bằng cách tạo dự án đầu tiên.'
+              : 'Bạn chưa được thêm vào dự án nào. Vui lòng liên hệ Trưởng phòng hoặc Quản lý dự án.'}
         </p>
 
-        {!hasFilter && (
+        {!hasFilter && canCreate && (
           <CButton
             color="primary"
             onClick={onCreate}

@@ -1,6 +1,7 @@
-import React from 'react'
+import React, { useState } from 'react'
 import CIcon from '@coreui/icons-react'
-import { cilActionUndo, cilPaperclip, cilSmile } from '@coreui/icons'
+import { cilActionUndo, cilPaperclip, cilPencil, cilSmile, cilTrash } from '@coreui/icons'
+import { confirmToast } from 'src/utils/confirmToast'
 import {
   ChatService,
   Message,
@@ -47,6 +48,8 @@ interface Props {
   nameOf: (userId: string) => string
   replyPreview: ReplyPreview | null
   onReply: () => void
+  onEdit?: (content: string) => Promise<boolean>
+  onDelete?: () => Promise<boolean>
   onJumpTo: (messageId: string) => void
   onTogglePicker: () => void
   onReact: (type: MessageReactionType) => void
@@ -67,10 +70,37 @@ const MessageItem: React.FC<Props> = ({
   nameOf,
   replyPreview,
   onReply,
+  onEdit,
+  onDelete,
   onJumpTo,
   onTogglePicker,
   onReact,
 }) => {
+  const [editing, setEditing] = useState(false)
+  const [editText, setEditText] = useState(message.content ?? '')
+  const [savingEdit, setSavingEdit] = useState(false)
+
+  const handleSaveEdit = async () => {
+    if (!onEdit || !editText.trim()) return
+    setSavingEdit(true)
+    const ok = await onEdit(editText)
+    setSavingEdit(false)
+    if (ok) setEditing(false)
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!onDelete) return
+    const confirmed = await confirmToast({
+      title: 'Thu hồi tin nhắn?',
+      description: 'Nội dung tin nhắn này sẽ bị xóa với mọi người trong cuộc trò chuyện.',
+      confirmText: 'Thu hồi',
+      cancelText: 'Hủy',
+      variant: 'danger',
+    })
+    if (confirmed) {
+      await onDelete()
+    }
+  }
   const groups = groupReactions(message, currentUserId)
   const myType = (message.reactions ?? []).find((r) => r.userId === currentUserId)?.reactionType
   const mentionNames = (message.mentions ?? []).map((m) => m.fullName ?? nameOf(m.userId))
@@ -141,11 +171,51 @@ const MessageItem: React.FC<Props> = ({
             </div>
           )}
 
-          {message.isDeleted
-            ? 'Tin nhắn đã bị thu hồi'
-            : message.content
-              ? renderContent(message.content, mentionNames)
-              : null}
+          {message.isDeleted ? (
+            'Tin nhắn đã bị thu hồi'
+          ) : editing ? (
+            <div className="d-flex flex-column gap-2" style={{ minWidth: '220px' }}>
+              <textarea
+                className="form-control form-control-sm"
+                rows={2}
+                value={editText}
+                onChange={(e) => setEditText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    void handleSaveEdit()
+                  } else if (e.key === 'Escape') {
+                    setEditing(false)
+                    setEditText(message.content ?? '')
+                  }
+                }}
+                autoFocus
+              />
+              <div className="d-flex justify-content-end gap-1">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-light border py-0 px-2"
+                  disabled={savingEdit}
+                  onClick={() => {
+                    setEditing(false)
+                    setEditText(message.content ?? '')
+                  }}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary py-0 px-2"
+                  disabled={savingEdit || !editText.trim()}
+                  onClick={() => void handleSaveEdit()}
+                >
+                  Lưu
+                </button>
+              </div>
+            </div>
+          ) : message.content ? (
+            renderContent(message.content, mentionNames)
+          ) : null}
 
           {groups.length > 0 && (
             <div className="msg-reactions">
@@ -185,6 +255,31 @@ const MessageItem: React.FC<Props> = ({
             >
               <CIcon icon={cilActionUndo} size="sm" />
             </button>
+            {isMine && message.content && onEdit && (
+              <button
+                type="button"
+                className="reaction-trigger-button"
+                title="Chỉnh sửa tin nhắn"
+                aria-label="Chỉnh sửa tin nhắn"
+                onClick={() => {
+                  setEditText(message.content ?? '')
+                  setEditing(true)
+                }}
+              >
+                <CIcon icon={cilPencil} size="sm" />
+              </button>
+            )}
+            {isMine && onDelete && (
+              <button
+                type="button"
+                className="reaction-trigger-button text-danger"
+                title="Thu hồi tin nhắn"
+                aria-label="Thu hồi tin nhắn"
+                onClick={() => void handleConfirmDelete()}
+              >
+                <CIcon icon={cilTrash} size="sm" />
+              </button>
+            )}
 
             {pickerOpen && (
               <div className="reaction-picker">

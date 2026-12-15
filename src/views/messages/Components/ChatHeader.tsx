@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react'
 import CIcon from '@coreui/icons-react'
-import { cilInfo, cilUserPlus } from '@coreui/icons'
+import { cilArrowLeft, cilInfo, cilSearch, cilUserPlus } from '@coreui/icons'
 import {
   ConversationDetail,
   ConversationMemberRole,
@@ -15,8 +15,11 @@ interface Props {
   currentUserId?: string
   isUserOnline?: (userId?: string | null) => boolean
   getUserLastSeen?: (userId?: string | null, fallback?: string | null) => string | null
+  onBack?: () => void
   onOpenInfo?: () => void
   onOpenAddMembers?: () => void
+  searchActive?: boolean
+  onToggleSearch?: () => void
 }
 
 const ChatHeader: React.FC<Props> = ({
@@ -24,8 +27,11 @@ const ChatHeader: React.FC<Props> = ({
   currentUserId,
   isUserOnline,
   getUserLastSeen,
+  onBack,
   onOpenInfo,
   onOpenAddMembers,
+  searchActive = false,
+  onToggleSearch,
 }) => {
   const isDirect = conversation.conversationType === ConversationType.Direct
   const activeMembers = (conversation.members ?? []).filter((m) => m.isActive)
@@ -55,6 +61,17 @@ const ChatHeader: React.FC<Props> = ({
   return (
     <header className="thread-header">
       <div className="thread-header-info">
+        {onBack && (
+          <button
+            type="button"
+            className="chat-mobile-back-btn"
+            onClick={onBack}
+            title="Quay lại danh sách hội thoại"
+            aria-label="Quay lại danh sách hội thoại"
+          >
+            <CIcon icon={cilArrowLeft} />
+          </button>
+        )}
         <ConversationAvatar
           name={conversation.name}
           type={conversation.conversationType}
@@ -92,34 +109,44 @@ const ChatHeader: React.FC<Props> = ({
         </div>
       </div>
 
-      {!isDirect && (
-        <div className="thread-header-actions">
-          {perm.canAddMembers && !conversation.isArchived && onOpenAddMembers && (
-            <button
-              type="button"
-              className="thread-action-btn"
-              title="Thêm thành viên"
-              aria-label="Thêm thành viên"
-              onClick={onOpenAddMembers}
-            >
-              <CIcon icon={cilUserPlus} />
-              <span>Thêm thành viên</span>
-            </button>
-          )}
+      <div className="thread-header-actions">
+        {onToggleSearch && (
+          <button
+            type="button"
+            className={`thread-info-btn ${searchActive ? 'active text-primary' : ''}`}
+            title="Tìm kiếm tin nhắn trong cuộc trò chuyện"
+            aria-label="Tìm kiếm tin nhắn trong cuộc trò chuyện"
+            onClick={onToggleSearch}
+          >
+            <CIcon icon={cilSearch} />
+          </button>
+        )}
 
-          {onOpenInfo && (
-            <button
-              type="button"
-              className="thread-info-btn"
-              title="Thông tin nhóm"
-              aria-label="Thông tin nhóm"
-              onClick={onOpenInfo}
-            >
-              <CIcon icon={cilInfo} />
-            </button>
-          )}
-        </div>
-      )}
+        {!isDirect && perm.canAddMembers && !conversation.isArchived && onOpenAddMembers && (
+          <button
+            type="button"
+            className="thread-action-btn"
+            title="Thêm thành viên"
+            aria-label="Thêm thành viên"
+            onClick={onOpenAddMembers}
+          >
+            <CIcon icon={cilUserPlus} />
+            <span>Thêm thành viên</span>
+          </button>
+        )}
+
+        {!isDirect && onOpenInfo && (
+          <button
+            type="button"
+            className="thread-info-btn"
+            title="Thông tin nhóm"
+            aria-label="Thông tin nhóm"
+            onClick={onOpenInfo}
+          >
+            <CIcon icon={cilInfo} />
+          </button>
+        )}
+      </div>
     </header>
   )
 }

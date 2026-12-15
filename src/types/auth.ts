@@ -6,9 +6,9 @@ export interface LoginRequest {
 export interface LoginData {
   accessToken: string
   accessTokenExpiresAt: string
-  antiCsrfToken: string
   roles: string[]
   permissions: string[]
+  mustChangePassword?: boolean
 }
 
 export interface LoginApiResponse {
@@ -19,13 +19,12 @@ export interface LoginApiResponse {
   errors: string[]
 }
 
-export interface RefreshTokenRequest {
-  accessToken: string
-}
-
 export interface RefreshTokenResponse {
   accessToken: string
   accessTokenExpiresAt: string
+  roles: string[]
+  permissions: string[]
+  mustChangePassword: boolean
 }
 
 export interface LogoutRequest {

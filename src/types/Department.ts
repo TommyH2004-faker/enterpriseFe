@@ -7,6 +7,9 @@ export interface DepartmentResponse {
   managerUserId: string | null
   createdAt: string
   updatedAt: string | null
+  managerName?: string | null
+  managerEmail?: string | null
+  memberCount?: number
 }
 
 export enum DepartmentMemberRole {
@@ -69,6 +72,7 @@ export interface CreateDepartmentRequest {
   name: string
   description?: string
   isActive: boolean | null
+  managerUserId?: string | null
 }
 
 export interface UpdateDepartmentRequest {
@@ -76,4 +80,6 @@ export interface UpdateDepartmentRequest {
   name: string
   description?: string
   isActive: boolean
+  managerUserId?: string | null
+  clearManager?: boolean
 }

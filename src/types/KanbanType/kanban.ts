@@ -24,6 +24,7 @@ export interface KanbanColumn {
   id: string
   boardId: string
   name: string
+  columnType?: string | number
   color?: string | null
   position: number
   wipLimit?: number | null
@@ -46,6 +47,7 @@ export interface KanbanTask {
   labels: KanbanLabel[]
   commentCount: number
   attachmentCount: number
+  version?: number
 }
 export interface ProjectTask {
   id: string
@@ -86,4 +88,5 @@ export interface MoveTaskRequest {
   taskId: string
   columnId: string
   position: number
+  version?: number
 }

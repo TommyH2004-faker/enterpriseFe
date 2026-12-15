@@ -7,11 +7,9 @@ import {
   CModalHeader,
   CModalTitle,
   CSpinner,
-  CToast,
-  CToastBody,
-  CToastClose,
-  CToaster,
 } from '@coreui/react'
+import toast from 'react-hot-toast'
+import { confirmToast } from 'src/utils/confirmToast'
 
 
 import { TaskAttachmentResponse } from 'src/types/TaskDetailType/attachment'
@@ -22,6 +20,9 @@ interface AttachmentSectionProps {
   taskId: string
   attachments: TaskAttachmentResponse[]
   saving: boolean
+  readOnly?: boolean
+  currentUserId?: string
+  canManageAny?: boolean
   onUpload: (file: File) => void
   onDelete: (id: string) => void
 }
@@ -84,6 +85,9 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
   taskId,
   attachments,
   saving,
+  readOnly = false,
+  currentUserId,
+  canManageAny = false,
   onUpload,
   onDelete,
 }) => {
@@ -91,30 +95,27 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
 
   const [preview, setPreview] = useState<PreviewFile | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
-  const [toasts, setToasts] = useState<ToastItem[]>([])
 
   // Bỏ qua kết quả request cũ nếu user mở file khác / đóng modal
   const requestIdRef = useRef(0)
   // Giữ blob URL hiện tại để revoke khi không dùng nữa
   const blobUrlRef = useRef<string | null>(null)
-  const toastIdRef = useRef(0)
 
   /* ======================================================
      TOAST
   ====================================================== */
   const showToast = useCallback(
     (message: string, color: ToastColor = 'info') => {
-      toastIdRef.current += 1
-      const id = toastIdRef.current
-
-      setToasts((prev) => [...prev, { id, message, color }])
+      if (color === 'success') {
+        toast.success(message)
+      } else if (color === 'danger') {
+        toast.error(message)
+      } else {
+        toast(message)
+      }
     },
     [],
   )
-
-  const removeToast = useCallback((id: number) => {
-    setToasts((prev) => prev.filter((toast) => toast.id !== id))
-  }, [])
 
   /* ======================================================
      BLOB URL CLEANUP
@@ -284,49 +285,46 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
     revokeBlobUrl()
   }
 
+  const handleConfirmDelete = async (file: TaskAttachmentResponse) => {
+    const confirmed = await confirmToast({
+      title: 'Xóa tệp đính kèm?',
+      description: `Tệp "${file.originalFileName}" sẽ bị xóa khỏi công việc này.`,
+      confirmText: 'Xóa tệp',
+      cancelText: 'Hủy',
+      variant: 'danger',
+    })
+    if (confirmed) {
+      onDelete(file.id)
+    }
+  }
+
   return (
     <section>
-      {/* TOASTER */}
-      <CToaster placement="top-end" style={{ zIndex: 2000 }}>
-        {toasts.map((toast) => (
-          <CToast
-            key={toast.id}
-            visible
-            autohide
-            delay={3500}
-            color={toast.color}
-            className="text-white align-items-center border-0"
-            onClose={() => removeToast(toast.id)}
-          >
-            <div className="d-flex">
-              <CToastBody>{toast.message}</CToastBody>
-              <CToastClose className="me-2 m-auto" white />
-            </div>
-          </CToast>
-        ))}
-      </CToaster>
-
       {/* HEADER */}
       <div className="d-flex justify-content-between align-items-center mb-3">
         <h6 className="fw-bold mb-0">Đính kèm</h6>
 
-        <input
-          ref={inputRef}
-          type="file"
-          hidden
-          accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.bmp"
-          onChange={handleFileChange}
-        />
+        {!readOnly && (
+          <>
+            <input
+              ref={inputRef}
+              type="file"
+              hidden
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar,.7z,.png,.jpg,.jpeg,.gif,.webp,.bmp"
+              onChange={handleFileChange}
+            />
 
-        <CButton
-          size="sm"
-          color="secondary"
-          variant="ghost"
-          disabled={saving}
-          onClick={() => inputRef.current?.click()}
-        >
-          + Thêm tệp
-        </CButton>
+            <CButton
+              size="sm"
+              color="secondary"
+              variant="ghost"
+              disabled={saving}
+              onClick={() => inputRef.current?.click()}
+            >
+              + Thêm tệp
+            </CButton>
+          </>
+        )}
       </div>
 
       {/* ATTACHMENT LIST */}
@@ -396,15 +394,20 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
                   {canPreview ? 'Xem' : 'Tải về'}
                 </CButton>
 
-                <CButton
-                  size="sm"
-                  color="secondary"
-                  variant="ghost"
-                  disabled={saving}
-                  onClick={() => onDelete(file.id)}
-                >
-                  Xóa
-                </CButton>
+                {!readOnly &&
+                  (canManageAny ||
+                    !currentUserId ||
+                    file.uploadedBy?.toLowerCase() === currentUserId.toLowerCase()) && (
+                    <CButton
+                      size="sm"
+                      color="danger"
+                      variant="ghost"
+                      disabled={saving}
+                      onClick={() => void handleConfirmDelete(file)}
+                    >
+                      Xóa
+                    </CButton>
+                  )}
               </div>
             </div>
           )
@@ -436,33 +439,39 @@ export const AttachmentSection: React.FC<AttachmentSectionProps> = ({
             </div>
           )}
 
-          {preview?.type === 'pdf' && !previewLoading && preview.viewerUrl && (
-            <iframe
-              src={preview.viewerUrl}
-              title={preview.file.originalFileName}
-              width="100%"
-              height="100%"
-              style={{ border: 0, display: 'block', background: '#525659' }}
-            />
-          )}
-
-          {preview?.type === 'image' && !previewLoading && preview.viewerUrl && (
-            <div
-              className="w-100 h-100 d-flex align-items-center justify-content-center p-4"
-              style={{ overflow: 'auto' }}
-            >
-              <img
+          {preview?.type === 'pdf' &&
+            !previewLoading &&
+            preview.viewerUrl &&
+            (preview.viewerUrl.startsWith('blob:') || preview.viewerUrl.startsWith('https:')) && (
+              <iframe
                 src={preview.viewerUrl}
-                alt={preview.file.originalFileName}
-                style={{
-                  maxWidth: '100%',
-                  maxHeight: '100%',
-                  objectFit: 'contain',
-                }}
-                onError={() => showToast('Không thể tải ảnh.', 'danger')}
+                title={preview.file.originalFileName}
+                width="100%"
+                height="100%"
+                style={{ border: 0, display: 'block', background: '#525659' }}
               />
-            </div>
-          )}
+            )}
+
+          {preview?.type === 'image' &&
+            !previewLoading &&
+            preview.viewerUrl &&
+            (preview.viewerUrl.startsWith('blob:') || preview.viewerUrl.startsWith('https:')) && (
+              <div
+                className="w-100 h-100 d-flex align-items-center justify-content-center p-4"
+                style={{ overflow: 'auto' }}
+              >
+                <img
+                  src={preview.viewerUrl}
+                  alt={preview.file.originalFileName}
+                  style={{
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    objectFit: 'contain',
+                  }}
+                  onError={() => showToast('Không thể tải ảnh.', 'danger')}
+                />
+              </div>
+            )}
         </CModalBody>
 
         <CModalFooter>

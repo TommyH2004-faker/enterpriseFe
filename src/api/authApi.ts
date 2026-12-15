@@ -17,7 +17,6 @@ export interface RegisterRequest {
 export interface LoginResponse {
   accessToken: string
   accessTokenExpiresAt: string
-  antiCsrfToken: string
   roles: string[]
   permissions: string[]
   mustChangePassword: boolean
@@ -28,15 +27,19 @@ export interface ChangePasswordRequest {
   newPassword: string
 }
 
-export interface RefreshTokenResponse {
-  accessToken: string
-  accessTokenExpiresAt: string
-  antiCsrfToken: string
-}
-
 export interface VerifyEmailRequest {
   email: string
   code: string
+}
+
+export interface ResetPasswordRequest {
+  email: string
+  token: string
+  newPassword: string
+}
+
+export interface PublicAuthConfig {
+  allowSelfRegistration: boolean
 }
 
 export interface ApiResponse<T> {
@@ -73,6 +76,13 @@ export const getHttpErrorMessage = (error: unknown, fallback: string) => {
 }
 
 export const authApi = {
+  getPublicConfig: async (): Promise<PublicAuthConfig> => {
+    const response = await axiosClient.get<PublicAuthConfig>('/auth/public-config')
+    return {
+      allowSelfRegistration: response.data.allowSelfRegistration === true,
+    }
+  },
+
   register: async (
     request: RegisterRequest,
   ): Promise<ApiResponse<string>> => {
@@ -95,12 +105,34 @@ export const authApi = {
     return response.data
   },
 
+  resendVerification: async (
+    emailOrUsername: string,
+  ): Promise<ApiResponse<null>> => {
+    const response = await axiosClient.post<ApiResponse<null>>(
+      '/auth/resend-verification',
+      { emailOrUsername },
+    )
+
+    return response.data
+  },
+
   forgotPassword: async (
     email: string,
   ): Promise<ApiResponse<null>> => {
     const response = await axiosClient.post<ApiResponse<null>>(
       '/auth/forgot-password',
       { email },
+    )
+
+    return response.data
+  },
+
+  resetPassword: async (
+    request: ResetPasswordRequest,
+  ): Promise<ApiResponse<null>> => {
+    const response = await axiosClient.post<ApiResponse<null>>(
+      '/auth/reset-password',
+      request,
     )
 
     return response.data
@@ -147,20 +179,5 @@ export const authApi = {
     }
 
     return response.data
-  },
-
-  refresh: async (): Promise<
-    ApiResponse<RefreshTokenResponse>
-  > => {
-    const response =
-      await axiosClient.post<
-        ApiResponse<RefreshTokenResponse>
-      >('/auth/refresh')
-
-    return response.data
-  },
-
-  logout: async (): Promise<void> => {
-    await axiosClient.post('/auth/logout')
   },
 }

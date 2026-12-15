@@ -13,7 +13,12 @@ export const useUser = () => {
       setLoading(true)
       setError(null)
 
-      const response = await axiosClient.get('/users')
+      const response = await axiosClient.get('/users', {
+        params: {
+          pageNumber: 1,
+          pageSize: 200,
+        },
+      })
 
       const data = response.data?.data ?? response.data
 
@@ -50,11 +55,17 @@ const getAllPermissions = async () => {
   const response = await axiosClient.get('/api/v1/permissions', {
     params: {
       pageNumber: 1,
-      pageSize: 100,
+      pageSize: 200,
     },
   })
 
   return response.data?.data?.items ?? []
+}
+
+const getRolePermissions = async (roleId: string) => {
+  const response = await axiosClient.get(`/api/v1/roles/${roleId}/permissions`)
+  const data = response.data?.data ?? response.data
+  return Array.isArray(data) ? data : []
 }
   const getUserPermissions = async (
     userId: string,
@@ -111,6 +122,7 @@ const getAllPermissions = async () => {
     getUserPermissions,
     getAllRoles,
     getAllPermissions,
+    getRolePermissions,
     refreshUsers: fetchUsers,
   }
 }

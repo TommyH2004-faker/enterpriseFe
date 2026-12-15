@@ -20,6 +20,8 @@ interface Props {
   nameOf: (userId: string) => string
   onReact: (message: Message, type: MessageReactionType) => void
   onReply: (message: Message) => void
+  onEdit?: (messageId: string, content: string) => Promise<boolean>
+  onDelete?: (messageId: string) => Promise<boolean>
 }
 
 const dayKey = (value: string) => {
@@ -48,6 +50,8 @@ const MessageList: React.FC<Props> = ({
   nameOf,
   onReact,
   onReply,
+  onEdit,
+  onDelete,
 }) => {
   const streamRef = useRef<HTMLElement>(null)
   const [pickerId, setPickerId] = useState<string | null>(null)
@@ -132,6 +136,8 @@ const MessageList: React.FC<Props> = ({
             nameOf={nameOf}
             replyPreview={previewFor(m)}
             onReply={() => onReply(m)}
+            onEdit={onEdit ? (content) => onEdit(m.id, content) : undefined}
+            onDelete={onDelete ? () => onDelete(m.id) : undefined}
             onJumpTo={jumpTo}
             onTogglePicker={() => setPickerId((c) => (c === m.id ? null : m.id))}
             onReact={(type) => {

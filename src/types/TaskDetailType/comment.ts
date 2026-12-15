@@ -15,6 +15,7 @@ export interface TaskCommentResponse {
 export interface CreateCommentRequest {
   content: string
   parentCommentId?: Guid | null
+  mentionedEmployeeIds?: Guid[] | null
 }
 
 export interface UpdateCommentRequest {

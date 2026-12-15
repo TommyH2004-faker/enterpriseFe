@@ -1,222 +1,291 @@
-import axios from "axios"
+import axios from 'axios'
+import { clearAIChatStorage } from 'src/api/Aichat.config'
 import { API_BASE_URL } from 'src/config/env'
+import { clearLastErrorContext } from 'src/utils/errorContext'
 
-const ACCESS_TOKEN_KEY = 'accessToken'
-const ACCESS_TOKEN_EXPIRES_AT_KEY = 'accessTokenExpiresAt'
-const ANTI_CSRF_TOKEN_KEY = 'antiCsrfToken'
-const ROLES_KEY = 'roles'
-const PERMISSIONS_KEY = 'permissions'
-const MUST_CHANGE_PASSWORD_KEY = 'mustChangePassword'
-const STORAGE_TYPE_KEY = 'storageType'
+// Danh sách key cũ từng lưu trên Web Storage ở các phiên trước — chỉ dùng để dọn sạch
+const LEGACY_AUTH_STORAGE_KEYS = [
+  'accessToken',
+  'accessTokenExpiresAt',
+  'antiCsrfToken',
+  'roles',
+  'permissions',
+  'mustChangePassword',
+  'storageType',
+] as const
 
-type StorageType = 'local' | 'session'
+export const AUTH_TOKEN_UPDATED_EVENT = 'auth:token-updated'
+export const AUTH_LOGOUT_EVENT = 'auth:logout'
 
-const getStorage = (): Storage => {
-  const storageType = localStorage.getItem(STORAGE_TYPE_KEY)
+type AuthSyncMessage =
+  | {
+      type: 'TOKEN_REFRESHED'
+      accessToken: string
+      accessTokenExpiresAt: string
+      roles?: string[]
+      permissions?: string[]
+      mustChangePassword?: boolean
+    }
+  | {
+      type: 'PASSWORD_CHANGED'
+    }
+  | {
+      type: 'LOGOUT'
+    }
 
-  return storageType === 'local'
-    ? localStorage
-    : sessionStorage
+// ============================================================
+// IN-MEMORY AUTH STATE (Không lưu token/roles/permissions vào Web Storage)
+// ============================================================
+let memoryAccessToken: string | null = null
+let memoryAccessTokenExpiresAt: string | null = null
+let memoryRoles: string[] = []
+let memoryPermissions: string[] = []
+let memoryMustChangePassword = false
+
+const purgeLegacyAuthStorage = (): void => {
+  if (typeof window === 'undefined') return
+  try {
+    for (const key of LEGACY_AUTH_STORAGE_KEYS) {
+      localStorage.removeItem(key)
+      sessionStorage.removeItem(key)
+    }
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn Web Storage
+  }
 }
 
-const getStorageByType = (
-  storageType: StorageType,
-): Storage => {
-  return storageType === 'local'
-    ? localStorage
-    : sessionStorage
+// Dọn sạch các key xác thực cũ ngay khi nạp module (giữ nguyên theme, language, notification:sound, aiChat:*, etm_*)
+purgeLegacyAuthStorage()
+
+const resetMemoryState = (): void => {
+  memoryAccessToken = null
+  memoryAccessTokenExpiresAt = null
+  memoryRoles = []
+  memoryPermissions = []
+  memoryMustChangePassword = false
 }
 
-const clearStorage = (storage: Storage) => {
-  storage.removeItem(ACCESS_TOKEN_KEY)
-  storage.removeItem(ACCESS_TOKEN_EXPIRES_AT_KEY)
-  storage.removeItem(ANTI_CSRF_TOKEN_KEY)
-  storage.removeItem(ROLES_KEY)
-  storage.removeItem(PERMISSIONS_KEY)
-  storage.removeItem(MUST_CHANGE_PASSWORD_KEY)
+const isTokenStillFresh = (
+  token: string | null,
+  expiresAtRaw: string | null,
+  minRemainingMs = 30_000,
+): token is string => {
+  if (!token) return false
+
+  if (expiresAtRaw) {
+    const expMs = new Date(expiresAtRaw).getTime()
+    if (!Number.isNaN(expMs)) {
+      return expMs - Date.now() > minRemainingMs
+    }
+  }
+
+  try {
+    const payloadPart = token.split('.')[1]
+    if (!payloadPart) return false
+    const decoded = JSON.parse(
+      atob(payloadPart.replace(/-/g, '+').replace(/_/g, '/')),
+    ) as { exp?: number }
+    if (typeof decoded.exp === 'number') {
+      return decoded.exp * 1000 - Date.now() > minRemainingMs
+    }
+  } catch {
+    return false
+  }
+
+  return false
+}
+
+let inFlightRefreshPromise: Promise<string> | null = null
+let inFlightBootstrapPromise: Promise<boolean> | null = null
+
+const authChannel: BroadcastChannel | null =
+  typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('etm_auth_sync')
+    : null
+
+if (authChannel) {
+  authChannel.onmessage = (event: MessageEvent<AuthSyncMessage>) => {
+    const data = event.data
+    if (!data) return
+
+    if (data.type === 'TOKEN_REFRESHED') {
+      memoryAccessToken = data.accessToken
+      memoryAccessTokenExpiresAt = data.accessTokenExpiresAt
+      if (Array.isArray(data.roles)) {
+        memoryRoles = [...data.roles]
+      }
+      if (Array.isArray(data.permissions)) {
+        memoryPermissions = [...data.permissions]
+      }
+      if (typeof data.mustChangePassword === 'boolean') {
+        memoryMustChangePassword = data.mustChangePassword
+      }
+      window.dispatchEvent(new Event(AUTH_TOKEN_UPDATED_EVENT))
+      return
+    }
+
+    if (data.type === 'PASSWORD_CHANGED') {
+      memoryMustChangePassword = false
+      return
+    }
+
+    if (data.type === 'LOGOUT') {
+      authStorage.clearAuth(false)
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.replace('/login')
+      }
+    }
+  }
 }
 
 export const authStorage = {
   /**
-   * Lưu thông tin authentication.
-   *
-   * Refresh Token KHÔNG được lưu ở đây.
-   * Refresh Token được Backend lưu trong HttpOnly Cookie.
+   * Lưu thông tin authentication hoàn toàn trong bộ nhớ (In-Memory).
+   * Refresh Token được Backend quản lý trong HttpOnly Cookie.
    */
   saveAuth: (
     accessToken: string,
     accessTokenExpiresAt: string,
-    antiCsrfToken: string,
     roles: string[],
     permissions: string[],
     mustChangePassword: boolean,
-    remember: boolean,
   ) => {
-    const storageType: StorageType = remember
-      ? 'local'
-      : 'session'
+    purgeLegacyAuthStorage()
+    clearLastErrorContext()
 
-    const storage = getStorageByType(storageType)
+    memoryAccessToken = accessToken
+    memoryAccessTokenExpiresAt = accessTokenExpiresAt
+    memoryRoles = Array.isArray(roles) ? [...roles] : []
+    memoryPermissions = Array.isArray(permissions) ? [...permissions] : []
+    memoryMustChangePassword = Boolean(mustChangePassword)
 
-    // Xóa authentication cũ ở cả hai storage
-    clearStorage(localStorage)
-    clearStorage(sessionStorage)
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(AUTH_TOKEN_UPDATED_EVENT))
+    }
 
-    localStorage.removeItem(STORAGE_TYPE_KEY)
-    sessionStorage.removeItem(STORAGE_TYPE_KEY)
-
-    // Ghi nhớ nơi lưu auth
-    localStorage.setItem(
-      STORAGE_TYPE_KEY,
-      storageType,
-    )
-
-    storage.setItem(
-      ACCESS_TOKEN_KEY,
-      accessToken,
-    )
-
-    storage.setItem(
-      ACCESS_TOKEN_EXPIRES_AT_KEY,
-      accessTokenExpiresAt,
-    )
-
-    storage.setItem(
-      ANTI_CSRF_TOKEN_KEY,
-      antiCsrfToken,
-    )
-
-    storage.setItem(
-      ROLES_KEY,
-      JSON.stringify(roles),
-    )
-
-    storage.setItem(
-      PERMISSIONS_KEY,
-      JSON.stringify(permissions),
-    )
-
-    storage.setItem(
-      MUST_CHANGE_PASSWORD_KEY,
-      String(mustChangePassword),
-    )
+    if (authChannel) {
+      try {
+        authChannel.postMessage({
+          type: 'TOKEN_REFRESHED',
+          accessToken: memoryAccessToken,
+          accessTokenExpiresAt: memoryAccessTokenExpiresAt,
+          roles: memoryRoles,
+          permissions: memoryPermissions,
+          mustChangePassword: memoryMustChangePassword,
+        } satisfies AuthSyncMessage)
+      } catch {
+        // Ignore BroadcastChannel errors
+      }
+    }
   },
 
   /**
-   * Cập nhật Access Token sau khi refresh.
-   *
-   * Không thay đổi Refresh Token vì Refresh Token
-   * được quản lý hoàn toàn bởi HttpOnly Cookie.
+   * Cập nhật Access Token trong bộ nhớ sau khi refresh.
    */
   updateAccessToken: (
     accessToken: string,
     accessTokenExpiresAt: string,
   ) => {
-    const storage = getStorage()
+    memoryAccessToken = accessToken
+    memoryAccessTokenExpiresAt = accessTokenExpiresAt
 
-    storage.setItem(
-      ACCESS_TOKEN_KEY,
-      accessToken,
-    )
-
-    storage.setItem(
-      ACCESS_TOKEN_EXPIRES_AT_KEY,
-      accessTokenExpiresAt,
-    )
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(AUTH_TOKEN_UPDATED_EVENT))
+    }
   },
 
   getAccessToken: (): string | null => {
-    return getStorage().getItem(
-      ACCESS_TOKEN_KEY,
-    )
+    return memoryAccessToken
   },
 
   getAccessTokenExpiresAt: (): string | null => {
-    return getStorage().getItem(
-      ACCESS_TOKEN_EXPIRES_AT_KEY,
-    )
-  },
-
-  getAntiCsrfToken: (): string | null => {
-    return getStorage().getItem(
-      ANTI_CSRF_TOKEN_KEY,
-    )
+    return memoryAccessTokenExpiresAt
   },
 
   getRoles: (): string[] => {
-    const roles = getStorage().getItem(
-      ROLES_KEY,
-    )
-
-    if (!roles) {
-      return []
-    }
-
-    try {
-      const parsed = JSON.parse(roles)
-
-      return Array.isArray(parsed)
-        ? parsed
-        : []
-    } catch {
-      return []
-    }
+    return [...memoryRoles]
   },
 
   getPermissions: (): string[] => {
-    const permissions =
-      getStorage().getItem(
-        PERMISSIONS_KEY,
-      )
-
-    if (!permissions) {
-      return []
-    }
-
-    try {
-      const parsed = JSON.parse(permissions)
-
-      return Array.isArray(parsed)
-        ? parsed
-        : []
-    } catch {
-      return []
-    }
+    return [...memoryPermissions]
   },
 
   mustChangePassword: (): boolean => {
-    return getStorage().getItem(MUST_CHANGE_PASSWORD_KEY) === 'true'
+    return memoryMustChangePassword
   },
 
   completePasswordChange: () => {
-    localStorage.setItem(MUST_CHANGE_PASSWORD_KEY, 'false')
-    sessionStorage.setItem(MUST_CHANGE_PASSWORD_KEY, 'false')
+    memoryMustChangePassword = false
+    purgeLegacyAuthStorage()
+    if (authChannel) {
+      try {
+        authChannel.postMessage({ type: 'PASSWORD_CHANGED' } satisfies AuthSyncMessage)
+      } catch {
+        // Ignore
+      }
+    }
   },
 
-  clearAuth: () => {
-    clearStorage(localStorage)
-    clearStorage(sessionStorage)
+  /**
+   * Reset biến bộ nhớ và xóa các key xác thực cũ khỏi cả localStorage lẫn sessionStorage.
+   * Giữ nguyên các key không phải auth (theme, app_language, notification:sound, etm_*, aiChat:* khi F5).
+   */
+  clearAuth: (broadcast = true) => {
+    resetMemoryState()
+    purgeLegacyAuthStorage()
+    clearLastErrorContext()
 
-    localStorage.removeItem(
-      STORAGE_TYPE_KEY,
-    )
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT))
+    }
 
-    sessionStorage.removeItem(
-      STORAGE_TYPE_KEY,
-    )
+    if (broadcast && authChannel) {
+      try {
+        authChannel.postMessage({ type: 'LOGOUT' } satisfies AuthSyncMessage)
+      } catch {
+        // Ignore BroadcastChannel errors
+      }
+    }
+  },
+
+  /**
+   * Khôi phục phiên đăng nhập khi F5 / mở trang bảo vệ bằng HttpOnly Cookie `refresh_token`.
+   * Dùng chung một promise cho mọi lời gọi đồng thời.
+   */
+  bootstrap: (): Promise<boolean> => {
+    if (memoryAccessToken) {
+      return Promise.resolve(true)
+    }
+
+    if (inFlightBootstrapPromise) {
+      return inFlightBootstrapPromise
+    }
+
+    inFlightBootstrapPromise = authStorage
+      .refreshAccessToken()
+      .then(() => true)
+      .catch(() => {
+        resetMemoryState()
+        purgeLegacyAuthStorage()
+        return false
+      })
+      .finally(() => {
+        inFlightBootstrapPromise = null
+      })
+
+    return inFlightBootstrapPromise
   },
 
   isAuthenticated: (): boolean => {
-    return !!authStorage.getAccessToken()
+    return !!memoryAccessToken
   },
 
   isSuperAdmin: (): boolean => {
-    return authStorage.getRoles().includes('SUPER_ADMIN')
+    return memoryRoles.includes('SUPER_ADMIN')
   },
 
   isAdmin: (): boolean => {
-    const roles = authStorage.getRoles()
-    return roles.some((r) => {
+    return memoryRoles.some((r) => {
       const normalized = r.replace(/[_\-\s]/g, '').toLowerCase()
       return (
         normalized === 'admin' ||
@@ -230,7 +299,7 @@ export const authStorage = {
   },
 
   getCurrentUserId: (): string => {
-    const token = authStorage.getAccessToken()
+    const token = memoryAccessToken
     if (!token) return ''
     try {
       const payload = JSON.parse(
@@ -249,8 +318,8 @@ export const authStorage = {
 
   hasRole: (role: string): boolean => {
     const target = role.replace(/[_\-\s]/g, '').toLowerCase()
-    return authStorage.getRoles().some(
-      (r) => r.replace(/[_\-\s]/g, '').toLowerCase() === target
+    return memoryRoles.some(
+      (r) => r.replace(/[_\-\s]/g, '').toLowerCase() === target,
     )
   },
 
@@ -277,70 +346,121 @@ export const authStorage = {
     if (authStorage.isSuperAdmin()) {
       return true
     }
-    return authStorage.getPermissions().includes(permission)
+    return memoryPermissions.includes(permission)
   },
 
   hasAnyPermission: (permissions: string[]): boolean => {
     if (authStorage.isSuperAdmin()) {
       return true
     }
-    const userPermissions = authStorage.getPermissions()
-    return permissions.some((p) => userPermissions.includes(p))
+    return permissions.some((p) => memoryPermissions.includes(p))
   },
-  
-   refreshAccessToken: async (): Promise<string> => {
-    try {
-      // Call API endpoint refresh token
-      // Backend sẽ set cookie mới + return access token mới
-      const response = await axios.post(
-        `${API_BASE_URL}/auth/refresh`,
-        {}, // body có thể trống, Backend lấy refresh token từ cookie
-        {
-          withCredentials: true,
-          timeout: 10000,
-        }
-      )
 
-      const {
-        accessToken,
-        accessTokenExpiresAt,
-        antiCsrfToken,
-        roles,
-        permissions,
-      } = response.data
-
-      // Update vào storage
-      authStorage.updateAccessToken(
-        accessToken,
-        accessTokenExpiresAt,
-      )
-
-      // Update CSRF token nếu có
-      if (antiCsrfToken) {
-        const storage = getStorage()
-        storage.setItem(ANTI_CSRF_TOKEN_KEY, antiCsrfToken)
-      }
-
-      // Update roles/permissions nếu có thay đổi
-      if (roles || permissions) {
-        const storage = getStorage()
-        if (roles) {
-          storage.setItem(ROLES_KEY, JSON.stringify(roles))
-        }
-        if (permissions) {
-          storage.setItem(PERMISSIONS_KEY, JSON.stringify(permissions))
-        }
-      }
-
-      return accessToken
-    } catch (error) {
-      // Refresh thất bại = Refresh Token hết hạn
-      authStorage.clearAuth()
-      throw error
+  /**
+   * Làm mới Access Token qua POST /auth/refresh (response JSON phẳng).
+   */
+  refreshAccessToken: async (): Promise<string> => {
+    if (inFlightRefreshPromise) {
+      return inFlightRefreshPromise
     }
-  } , 
-  // logout
+
+    const previousToken = memoryAccessToken
+
+    const executeRefresh = async (): Promise<string> => {
+      if (
+        memoryAccessToken &&
+        memoryAccessToken !== previousToken &&
+        isTokenStillFresh(memoryAccessToken, memoryAccessTokenExpiresAt)
+      ) {
+        return memoryAccessToken
+      }
+
+      try {
+        const response = await axios.post(
+          `${API_BASE_URL}/auth/refresh`,
+          {},
+          {
+            withCredentials: true,
+            timeout: 10000,
+          },
+        )
+
+        const {
+          accessToken,
+          accessTokenExpiresAt,
+          roles,
+          permissions,
+          mustChangePassword,
+        } = response.data ?? {}
+
+        if (!accessToken || typeof accessToken !== 'string') {
+          throw new Error('Invalid refresh response')
+        }
+
+        if (Array.isArray(roles)) {
+          memoryRoles = [...roles]
+        }
+
+        if (Array.isArray(permissions)) {
+          memoryPermissions = [...permissions]
+        }
+
+        if (typeof mustChangePassword === 'boolean') {
+          memoryMustChangePassword = mustChangePassword
+        }
+
+        authStorage.updateAccessToken(
+          accessToken,
+          accessTokenExpiresAt,
+        )
+
+        if (authChannel) {
+          try {
+            authChannel.postMessage({
+              type: 'TOKEN_REFRESHED',
+              accessToken,
+              accessTokenExpiresAt,
+              roles: Array.isArray(roles) ? roles : undefined,
+              permissions: Array.isArray(permissions) ? permissions : undefined,
+              mustChangePassword:
+                typeof mustChangePassword === 'boolean' ? mustChangePassword : undefined,
+            } satisfies AuthSyncMessage)
+          } catch {
+            // Ignore BroadcastChannel errors
+          }
+        }
+
+        return accessToken
+      } catch (error) {
+        const hadTokenBefore = Boolean(previousToken)
+        resetMemoryState()
+        purgeLegacyAuthStorage()
+        if (hadTokenBefore) {
+          authStorage.clearAuth()
+        }
+        throw error
+      }
+    }
+
+    const runWithCrossTabLock = async (): Promise<string> => {
+      if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+        return navigator.locks.request('etm_auth_refresh_lock', () => executeRefresh())
+      }
+      return executeRefresh()
+    }
+
+    inFlightRefreshPromise = runWithCrossTabLock().finally(() => {
+      inFlightRefreshPromise = null
+    })
+
+    return inFlightRefreshPromise
+  },
+
+  /**
+   * Đăng xuất chủ động: gọi POST /auth/logout, dọn sạch bộ nhớ + legacy auth keys + AI Chat cá nhân.
+   */
   logout: async (reason?: string): Promise<void> => {
+    const currentAccessToken = memoryAccessToken
     try {
       await axios.post(
         `${API_BASE_URL}/auth/logout`,
@@ -348,11 +468,15 @@ export const authStorage = {
         {
           withCredentials: true,
           timeout: 10000,
+          headers: currentAccessToken
+            ? { Authorization: `Bearer ${currentAccessToken}` }
+            : undefined,
         },
       )
     } catch (error) {
       console.error('Logout failed:', error)
     } finally {
+      clearAIChatStorage()
       authStorage.clearAuth()
     }
   },

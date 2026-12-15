@@ -16,6 +16,7 @@ import CIcon from '@coreui/icons-react'
 import { cilList, cilCommentSquare, cilCheckCircle, cilLockLocked } from '@coreui/icons'
 import toast from 'react-hot-toast'
 import aiAssistantService, { TaskBreakdownDto, TaskSummaryDto } from 'src/services/aiAssistantService'
+import { aiResultCache } from 'src/utils/aiResultCache'
 
 interface TaskAIAssistantModalProps {
   visible: boolean
@@ -40,10 +41,18 @@ export const TaskAIAssistantModal: React.FC<TaskAIAssistantModalProps> = ({
   const [summaryResult, setSummaryResult] = useState<TaskSummaryDto | null>(null)
 
   useEffect(() => {
-    if (visible && isTaskDone) {
+    if (!visible || !taskId) return
+
+    if (isTaskDone) {
       setBreakdownResult(null)
+    } else {
+      const cachedBreakdown = aiResultCache.get<TaskBreakdownDto>(`task-breakdown:${taskId}`)
+      setBreakdownResult(cachedBreakdown?.data ?? null)
     }
-  }, [visible, isTaskDone])
+
+    const cachedSummary = aiResultCache.get<TaskSummaryDto>(`task-summary:${taskId}`)
+    setSummaryResult(cachedSummary?.data ?? null)
+  }, [visible, taskId, isTaskDone])
 
   const extractErrorMessage = (err: any, fallback: string) =>
     err?.response?.data?.message ||
@@ -53,15 +62,17 @@ export const TaskAIAssistantModal: React.FC<TaskAIAssistantModalProps> = ({
 
   const handleGenerateBreakdown = async (autoApply = false) => {
     if (isTaskDone) {
-      toast.error('Công việc đã hoàn thành. Vui lòng mở lại công việc trước khi chỉnh sửa Checklist.')
+      toast.error('Công việc đã hoàn thành. Vui lòng mở lại công việc trước khi chỉnh sửa danh sách kiểm tra.')
       return
     }
     try {
       setLoading(true)
-      const res = await aiAssistantService.breakdownTask(taskId, autoApply)
+      const itemsToApply = autoApply ? breakdownResult?.items : undefined
+      const res = await aiAssistantService.breakdownTask(taskId, autoApply, itemsToApply)
       setBreakdownResult(res)
+      aiResultCache.set(`task-breakdown:${taskId}`, res)
       if (autoApply) {
-        toast.success(`Đã tự động tạo Checklist với ${res.items.length} đầu việc con!`)
+        toast.success(`Đã tự động tạo danh sách kiểm tra với ${res.items.length} đầu việc con!`)
         onChecklistApplied?.()
       } else {
         toast.success('AI đã phân tích xong đề xuất đầu việc.')
@@ -73,11 +84,49 @@ export const TaskAIAssistantModal: React.FC<TaskAIAssistantModalProps> = ({
     }
   }
 
+  const renderInlineBold = (text: string) => {
+    const parts = text.split(/\*\*(.+?)\*\*/g)
+    return parts.map((part, idx) =>
+      idx % 2 === 1 ? <strong key={idx}>{part}</strong> : <React.Fragment key={idx}>{part}</React.Fragment>,
+    )
+  }
+
+  const renderFormattedSummary = (markdown: string) => {
+    const lines = markdown.split(/\r?\n/)
+    return lines.map((line, index) => {
+      const trimmed = line.trim()
+      if (!trimmed) return <div key={index} style={{ height: '6px' }} />
+      if (/^#{1,6}\s+/.test(trimmed)) {
+        const headingText = trimmed.replace(/^#{1,6}\s+/, '').replace(/\*\*/g, '')
+        return (
+          <div key={index} className="fw-bold text-dark mt-2 mb-1">
+            {headingText}
+          </div>
+        )
+      }
+      if (/^[-*•]\s+/.test(trimmed)) {
+        const itemText = trimmed.replace(/^[-*•]\s+/, '')
+        return (
+          <div key={index} className="d-flex gap-2 ps-1 mb-1">
+            <span className="text-primary">•</span>
+            <span>{renderInlineBold(itemText)}</span>
+          </div>
+        )
+      }
+      return (
+        <div key={index} className="mb-1">
+          {renderInlineBold(trimmed)}
+        </div>
+      )
+    })
+  }
+
   const handleGenerateSummary = async () => {
     try {
       setLoading(true)
       const res = await aiAssistantService.summarizeTask(taskId)
       setSummaryResult(res)
+      aiResultCache.set(`task-summary:${taskId}`, res)
       toast.success('AI đã tóm tắt xong thảo luận.')
     } catch (err: any) {
       toast.error(extractErrorMessage(err, 'Không thể tóm tắt thảo luận bằng AI.'))
@@ -106,7 +155,7 @@ export const TaskAIAssistantModal: React.FC<TaskAIAssistantModalProps> = ({
               style={{ cursor: 'pointer' }}
               className="d-flex align-items-center gap-1"
             >
-              <CIcon icon={cilList} /> Phân rã công việc (Breakdown)
+              <CIcon icon={cilList} /> Phân rã công việc
             </CNavLink>
           </CNavItem>
           <CNavItem>
@@ -119,7 +168,7 @@ export const TaskAIAssistantModal: React.FC<TaskAIAssistantModalProps> = ({
               style={{ cursor: 'pointer' }}
               className="d-flex align-items-center gap-1"
             >
-              <CIcon icon={cilCommentSquare} /> Tóm tắt thảo luận (Summarizer)
+              <CIcon icon={cilCommentSquare} /> Tóm tắt thảo luận
             </CNavLink>
           </CNavItem>
         </CNav>
@@ -137,7 +186,7 @@ export const TaskAIAssistantModal: React.FC<TaskAIAssistantModalProps> = ({
               <>
                 <div className="alert alert-info py-2 px-3 small d-flex justify-content-between align-items-center mb-3">
                   <div>
-                    AI sẽ phân tích tiêu đề và mô tả công việc để tự động đề xuất từ 3-6 bước thực hiện chuẩn Agile.
+                    AI sẽ phân tích tiêu đề và mô tả công việc để tự động đề xuất từ 3-6 bước thực hiện cụ thể.
                   </div>
                   <CButton
                     color="primary"
@@ -197,7 +246,7 @@ export const TaskAIAssistantModal: React.FC<TaskAIAssistantModalProps> = ({
           <div>
             <div className="alert alert-light border py-2 px-3 small d-flex justify-content-between align-items-center mb-3">
               <div>
-                Tự động trích xuất các ý kiến, thống nhất quan trọng và danh sách hành động (Action Items) từ bình luận.
+                Tự động trích xuất các ý kiến, thống nhất quan trọng và danh sách việc cần làm tiếp theo từ bình luận.
               </div>
               <CButton
                 color="secondary"
@@ -228,9 +277,9 @@ export const TaskAIAssistantModal: React.FC<TaskAIAssistantModalProps> = ({
                 </div>
                 <div
                   className="small text-dark"
-                  style={{ whiteSpace: 'pre-wrap', lineHeight: '1.6' }}
+                  style={{ lineHeight: '1.6' }}
                 >
-                  {summaryResult.summary}
+                  {renderFormattedSummary(summaryResult.summary)}
                 </div>
               </div>
             )}

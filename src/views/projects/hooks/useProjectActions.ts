@@ -49,20 +49,23 @@ export const useProjectActions = () => {
     start: (id: string) =>
       run(() => projectService.start(id)),
 
-    hold: (id: string) =>
-      run(() => projectService.hold(id)),
+    hold: (id: string, reason = 'Tạm dừng dự án') =>
+      run(() => projectService.hold(id, reason)),
 
     resume: (id: string) =>
       run(() => projectService.resume(id)),
+
+    returnToPlanning: (id: string, reason = 'Chuyển về Đang lên kế hoạch để lập kế hoạch lại') =>
+      run(() => projectService.returnToPlanning(id, reason)),
 
     complete: (id: string, force = false) =>
       run(() =>
         projectService.complete(id, force),
       ),
 
-    cancel: (id: string) =>
+    cancel: (id: string, reason = 'Hủy dự án') =>
       run(() =>
-        projectService.cancel(id),
+        projectService.cancel(id, reason),
       ),
 
     reopen: (id: string) =>
