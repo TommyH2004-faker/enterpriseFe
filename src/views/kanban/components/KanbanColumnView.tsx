@@ -110,6 +110,7 @@ export const KanbanColumnView: React.FC<KanbanColumnViewProps> = ({
       className="rounded-3 p-2 bg-light d-flex flex-column"
       style={{
         width: 'clamp(268px, 82vw, 305px)',
+        maxWidth: 'calc(100vw - 24px)',
         flexShrink: 0,
         backgroundColor: '#f1f3f5',
         border: '1px solid #e9ecef',

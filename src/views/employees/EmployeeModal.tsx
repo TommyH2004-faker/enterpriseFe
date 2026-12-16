@@ -37,6 +37,7 @@ interface Props {
   onSave: () => void
   onChange: (field: keyof UpdateEmployeeRequest, value: string | boolean) => void
   onSelectPendingAccount?: (account: PendingAccountResponse) => void
+  onClearPendingAccount?: () => void
 }
 
 const EmployeeModal: React.FC<Props> = ({
@@ -54,7 +55,17 @@ const EmployeeModal: React.FC<Props> = ({
   onSave,
   onChange,
   onSelectPendingAccount,
-}) => (
+  onClearPendingAccount,
+}) => {
+  const isOnboardingPending = !isEditing && Boolean(formData.pendingUserId)
+  const selectedPendingUserId =
+    formData.pendingUserId ||
+    pendingAccounts.find(
+      (acc) => acc.email.toLowerCase() === formData.email.trim().toLowerCase(),
+    )?.userId ||
+    ''
+
+  return (
   <CModal
     visible={visible}
     onClose={onClose}
@@ -62,7 +73,13 @@ const EmployeeModal: React.FC<Props> = ({
     size="lg"
   >
     <CModalHeader>
-      <CModalTitle>{isEditing ? 'Sửa thông tin nhân viên' : 'Tạo / Duyệt nhân viên vào phòng ban'}</CModalTitle>
+      <CModalTitle>
+        {isEditing
+          ? 'Sửa thông tin nhân viên'
+          : isOnboardingPending
+            ? 'Duyệt tài khoản & Gán vào phòng ban'
+            : 'Tạo nhân viên mới'}
+      </CModalTitle>
     </CModalHeader>
     <CModalBody>
       <CForm>
@@ -72,12 +89,13 @@ const EmployeeModal: React.FC<Props> = ({
               Chọn nhanh từ tài khoản đã tự đăng ký ({pendingAccounts.length} tài khoản chờ duyệt)
             </CFormLabel>
             <CFormSelect
-              value={
-                pendingAccounts.find(
-                  (acc) => acc.email.toLowerCase() === formData.email.trim().toLowerCase(),
-                )?.userId ?? ''
-              }
+              value={selectedPendingUserId}
+              disabled={loading}
               onChange={(event) => {
+                if (!event.target.value) {
+                  onClearPendingAccount?.()
+                  return
+                }
                 const selected = pendingAccounts.find(
                   (acc) => acc.userId === event.target.value,
                 )
@@ -95,20 +113,29 @@ const EmployeeModal: React.FC<Props> = ({
               ))}
             </CFormSelect>
             <div className="small text-muted mt-1">
-              Khi chọn tài khoản có sẵn, hệ thống sẽ giữ nguyên mật khẩu của người dùng và gắn trực tiếp vào phòng ban & chức vụ.
+              Khi chọn tài khoản có sẵn, hệ thống sẽ giữ nguyên tài khoản đăng nhập của người dùng và gắn trực tiếp vào phòng ban &amp; chức vụ (không tạo trùng tài khoản mới).
             </div>
           </div>
         )}
         <CRow>
           <CCol md={6} className="mb-3">
             <CFormLabel>
-              Mã nhân viên <span className="text-danger">*</span>
+              Mã nhân viên {!isOnboardingPending && <span className="text-danger">*</span>}
             </CFormLabel>
             <CFormInput
               value={formData.employeeCode}
-              placeholder="VD: EMP001"
+              placeholder={
+                isOnboardingPending
+                  ? 'Tự động cấp nếu để trống (VD: EMP026)'
+                  : 'VD: EMP001'
+              }
               onChange={(event) => onChange('employeeCode', event.target.value)}
             />
+            {isOnboardingPending && (
+              <div className="form-text">
+                Hệ thống tự gợi ý mã nhân viên chưa trùng; có thể giữ nguyên hoặc để trống để tự cấp.
+              </div>
+            )}
           </CCol>
           <CCol md={6} className="mb-3">
             <CFormLabel>
@@ -138,8 +165,15 @@ const EmployeeModal: React.FC<Props> = ({
               type="email"
               value={formData.email}
               placeholder="VD: email@company.com"
+              readOnly={isOnboardingPending}
+              disabled={isOnboardingPending || loading}
               onChange={(event) => onChange('email', event.target.value)}
             />
+            {isOnboardingPending && (
+              <div className="form-text">
+                Email cố định theo tài khoản đã tự đăng ký đang chờ duyệt.
+              </div>
+            )}
           </CCol>
           <CCol md={6} className="mb-3">
             <CFormLabel>Ngày tham gia</CFormLabel>
@@ -216,10 +250,15 @@ const EmployeeModal: React.FC<Props> = ({
       </CButton>
       <CButton color="primary" onClick={onSave} disabled={loading}>
         {loading && <CSpinner size="sm" className="me-2" variant="border" />}
-        {isEditing ? 'Lưu thay đổi' : 'Tạo nhân viên'}
+        {isEditing
+          ? 'Lưu thay đổi'
+          : isOnboardingPending
+            ? 'Xác nhận duyệt & Gán'
+            : 'Tạo nhân viên'}
       </CButton>
     </CModalFooter>
   </CModal>
-)
+  )
+}
 
 export default EmployeeModal

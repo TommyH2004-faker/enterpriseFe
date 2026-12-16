@@ -280,7 +280,16 @@ const DepartmentsInner: React.FC = () => {
 
 const Departments: React.FC = () => {
   const location = useLocation()
-  if (!authStorage.isAdmin()) {
+  const canAccessDepartments =
+    authStorage.isAdmin() ||
+    authStorage.hasAnyPermission([
+      'DEPARTMENT.CREATE',
+      'DEPARTMENT.UPDATE',
+      'DEPARTMENT.DELETE',
+      'DEPARTMENT_MEMBER.ADD',
+    ])
+
+  if (!canAccessDepartments) {
     const payload: ErrorContextPayload = {
       status: 403,
       code: 'Auth.Forbidden',

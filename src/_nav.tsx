@@ -34,7 +34,7 @@ const _nav = [
     name: 'Phòng ban',
     to: '/departments',
     icon: <CIcon icon={cilBuilding} customClassName="nav-icon" />,
-    roles: ['SUPER_ADMIN', 'ADMINS', 'ADMIN', 'ADMINISTRATOR'],
+    permissions: ['DEPARTMENT.CREATE', 'DEPARTMENT.UPDATE', 'DEPARTMENT.DELETE', 'DEPARTMENT_MEMBER.ADD'],
   },
   {
     component: CNavItem,

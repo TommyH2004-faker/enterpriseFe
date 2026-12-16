@@ -30,12 +30,20 @@ $text-muted: #9ca3af;
   display: flex;
   width: 100%;
   min-width: 0;
-  height: calc(100vh - 128px);
-  min-height: 520px;
+  height: calc(100dvh - 128px);
+  min-height: 500px;
   background: #ffffff;
   border: 1px solid $border-gray;
   border-radius: 10px;
   overflow: hidden;
+}
+
+@media (max-width: 767.98px) {
+  .chat-shell {
+    height: calc(100dvh - 110px);
+    min-height: 400px;
+    border-radius: 8px;
+  }
 }
 
 /* =========================================================

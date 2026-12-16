@@ -12,6 +12,13 @@ export interface RegisterRequest {
   firstName: string
   lastName: string
   gender: number
+  requestedDepartmentId?: string | null
+}
+
+export interface PublicDepartmentOption {
+  id: string
+  code: string
+  name: string
 }
 
 export interface LoginResponse {
@@ -40,6 +47,13 @@ export interface ResetPasswordRequest {
 
 export interface PublicAuthConfig {
   allowSelfRegistration: boolean
+}
+
+export interface RegistrationAvailabilityResponse {
+  usernameAvailable: boolean
+  usernameMessage?: string | null
+  emailAvailable: boolean
+  emailMessage?: string | null
 }
 
 export interface ApiResponse<T> {
@@ -81,6 +95,22 @@ export const authApi = {
     return {
       allowSelfRegistration: response.data.allowSelfRegistration === true,
     }
+  },
+
+  getPublicDepartments: async (): Promise<PublicDepartmentOption[]> => {
+    const response = await axiosClient.get<PublicDepartmentOption[]>('/auth/public-departments')
+    return Array.isArray(response.data) ? response.data : []
+  },
+
+  checkAvailability: async (params: {
+    username?: string
+    email?: string
+  }): Promise<ApiResponse<RegistrationAvailabilityResponse>> => {
+    const response = await axiosClient.get<ApiResponse<RegistrationAvailabilityResponse>>(
+      '/auth/check-availability',
+      { params },
+    )
+    return response.data
   },
 
   register: async (

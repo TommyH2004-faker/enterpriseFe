@@ -44,7 +44,12 @@ export const routes = [
   { path: '/', exact: true, name: 'Trang chủ' },
   { path: '/dashboard', name: 'Tổng quan', element: Dashboard },
 
-  { path: '/departments', name: 'Phòng ban', element: Departments, roles: ADMIN_ROLES },
+  {
+    path: '/departments',
+    name: 'Phòng ban',
+    element: Departments,
+    permissions: ['DEPARTMENT.CREATE', 'DEPARTMENT.UPDATE', 'DEPARTMENT.DELETE', 'DEPARTMENT_MEMBER.ADD'],
+  },
   {
     path: '/employees',
     name: 'Nhân viên',

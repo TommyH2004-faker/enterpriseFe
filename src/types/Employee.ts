@@ -5,6 +5,7 @@ export interface CreateEmployeeRequest {
   departmentId: string
   positionId: string
   joinedDate: string | null
+  pendingUserId?: string | null
 }
 
 export interface UpdateEmployeeRequest extends CreateEmployeeRequest {
@@ -61,6 +62,8 @@ export interface PendingAccountResponse {
   isEmailVerified: boolean
   status: string
   createdAt: string
+  requestedDepartmentId?: string | null
+  requestedDepartmentName?: string | null
 }
 
 export interface EmployeeApiResponse<T> {

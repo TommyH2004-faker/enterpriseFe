@@ -27,7 +27,7 @@ const FEATURES = [
 
 const AuthBrandPanel: React.FC = () => {
   return (
-    <section className="auth-brand-panel" aria-label="Giới thiệu TaskFlow">
+    <section className="auth-brand-panel" aria-label="Giới thiệu MH Work">
       <div className="auth-brand-inner">
         <div className="auth-brand-badge">
           <ShieldCheck size={15} />
@@ -35,12 +35,12 @@ const AuthBrandPanel: React.FC = () => {
         </div>
 
         <div className="auth-brand-header">
-          <Link to="/login" className="auth-brand-logo" aria-label="Trang đăng nhập TaskFlow">
+          <Link to="/login" className="auth-brand-logo" aria-label="Trang đăng nhập MH Work">
             <KanbanSquare size={26} strokeWidth={2.3} />
           </Link>
 
           <div>
-            <h1 className="auth-brand-title">TaskFlow</h1>
+            <h1 className="auth-brand-title">MH Work</h1>
             <p className="auth-brand-subtitle">
               Nền tảng Quản lý Dự án &amp; Công việc doanh nghiệp
             </p>

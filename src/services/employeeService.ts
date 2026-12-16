@@ -82,6 +82,13 @@ class EmployeeService {
     return response.data.data ?? []
   }
 
+  async getNextEmployeeCode(): Promise<string> {
+    const response = await axiosClient.get<EmployeeApiResponse<string>>(
+      '/api/v1/employees/next-code',
+    )
+    return response.data.data ?? ''
+  }
+
   async getPositions(options?: { skipAuthRedirect403?: boolean }): Promise<PositionResponse[]> {
     const response = await axiosClient.get<
       EmployeeApiResponse<PositionResponse[]>

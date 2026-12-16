@@ -359,9 +359,10 @@ a.aicw-sources__link:hover { border-color: var(--cui-primary); }
 .aicw-input__field { resize: none; max-height: 120px; font-size: 0.875rem; }
 .aicw-input__hint { display: flex; justify-content: space-between; margin-top: 0.25rem; font-size: 0.6875rem; color: var(--cui-secondary-color); }
 
-/* ---------- Màn hình nhỏ: khung chat toàn màn hình ---------- */
+/* ---------- Màn hình nhỏ: khung chat toàn màn hình & nút nổi gọn ---------- */
 @media (max-width: 575.98px) {
-  .aicw-panel { inset: 0; width: 100%; height: 100%; border-radius: 0; border: 0; }
+  .aicw-launcher { right: 14px; bottom: 14px; width: 48px; height: 48px; }
+  .aicw-panel { inset: 0; width: 100%; height: 100dvh; border-radius: 0; border: 0; }
   /* Nút đóng nằm trong header nên ẩn nút nổi khi đang mở */
   .aicw-panel.is-open ~ .aicw-launcher { display: none; }
 }

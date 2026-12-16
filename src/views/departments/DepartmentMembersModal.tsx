@@ -274,6 +274,13 @@ const DepartmentMembersModal: React.FC<Props> = ({
                 </CButton>
               </div>
             </div>
+            <div className="small text-muted mt-2">
+              Nếu người dùng mới tự đăng ký chưa có hồ sơ nhân sự, vui lòng vào mục{' '}
+              <a href="#/employees" onClick={onClose} className="fw-semibold text-decoration-none">
+                Nhân viên
+              </a>{' '}
+              để bấm &ldquo;Duyệt &amp; Gán phòng ban&rdquo; trước.
+            </div>
           </div>
         </div>
 

@@ -26,7 +26,26 @@ type RetryableConfig = InternalAxiosRequestConfig & {
 // - login 401/403 = sai tài khoản/mật khẩu hoặc tài khoản bị khóa/ngưng hoạt động (không được redirect / refresh)
 // - refresh 401 = hết đường sống (không được refresh lại -> tránh vòng lặp)
 // - logout = kết thúc phiên idempotent (không được refresh lại)
-const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh', '/auth/logout']
+// Các endpoint public không cần gắn Bearer token cũ và không tự động gọi /auth/refresh khi nhận 401/403
+const PUBLIC_NO_BEARER_ENDPOINTS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/check-availability',
+  '/auth/public-config',
+  '/auth/verify-email',
+  '/auth/resend-verification',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/refresh',
+]
+
+const AUTH_ENDPOINTS = [
+  ...PUBLIC_NO_BEARER_ENDPOINTS,
+  '/auth/logout',
+]
+
+const isPublicNoBearerEndpoint = (url?: string): boolean =>
+  !!url && PUBLIC_NO_BEARER_ENDPOINTS.some((path) => url.includes(path))
 
 const isAuthEndpoint = (url?: string): boolean =>
   !!url && AUTH_ENDPOINTS.some((path) => url.includes(path))
@@ -61,7 +80,7 @@ axiosClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     const accessToken = authStorage.getAccessToken()
 
-    if (accessToken) {
+    if (accessToken && !isPublicNoBearerEndpoint(config.url)) {
       config.headers.Authorization = `Bearer ${accessToken}`
     }
 
@@ -108,8 +127,11 @@ axiosClient.interceptors.response.use(
     const status = error.response?.status
     const method = (originalRequest.method || 'GET').toUpperCase()
 
-    // 409 Conflict: Xung đột cập nhật đồng thời (Optimistic Concurrency xmin)
+    // 409 Conflict: Xung đột cập nhật đồng thời hoặc trùng dữ liệu đăng ký
     if (status === 409) {
+      if (isAuthEndpoint(originalRequest.url)) {
+        return Promise.reject(error)
+      }
       toast.error(apiErrorInfo.message, { id: 'concurrency-conflict' })
       ;(error as any)._toastShown = true
       window.dispatchEvent(new CustomEvent('app:concurrency-conflict'))

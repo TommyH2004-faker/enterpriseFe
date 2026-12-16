@@ -27,6 +27,7 @@ import {
 import AppPagination from 'src/components/common/AppPagination'
 import { useClientPagination } from 'src/hooks/usePagination'
 import { authStorage } from '../../services/authStorage'
+import { employeeService } from '../../services/employeeService'
 import { saveLastErrorContext, type ErrorContextPayload } from '../../utils/errorContext'
 import {
   EmployeeResponse,
@@ -61,26 +62,51 @@ const EmployeeManagementContent: React.FC = () => {
   const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null)
   const [deletingEmployee, setDeletingEmployee] = useState<EmployeeResponse | null>(null)
 
+  const loadSuggestedEmployeeCode = async () => {
+    try {
+      const nextCode = await employeeService.getNextEmployeeCode()
+      if (nextCode) {
+        setFormData((previous) => ({ ...previous, employeeCode: nextCode }))
+      }
+    } catch {
+      // Giữ mã gợi ý cục bộ nếu gọi API phụ trợ không thành công
+    }
+  }
+
   const openModal = () => {
     setEditingEmployeeId(null)
     setFormData({
       ...emptyEmployeeUpdateForm,
       employeeCode: suggestNextEmployeeCode(api.employees, api.totalCount),
+      departmentId: api.departments.length === 1 ? api.departments[0].id : '',
       joinedDate: new Date().toISOString().slice(0, 10),
+      pendingUserId: null,
     })
     setVisible(true)
+    void loadSuggestedEmployeeCode()
   }
 
   const openOnboardModal = (account: PendingAccountResponse) => {
     setEditingEmployeeId(null)
+    const defaultDeptId =
+      account.requestedDepartmentId &&
+      api.departments.some((d) => d.id === account.requestedDepartmentId)
+        ? account.requestedDepartmentId
+        : api.departments.length === 1
+          ? api.departments[0].id
+          : ''
+
     setFormData({
       ...emptyEmployeeUpdateForm,
       employeeCode: suggestNextEmployeeCode(api.employees, api.totalCount),
       fullName: account.fullName || account.username,
       email: account.email,
+      departmentId: defaultDeptId,
       joinedDate: new Date().toISOString().slice(0, 10),
+      pendingUserId: account.userId,
     })
     setVisible(true)
+    void loadSuggestedEmployeeCode()
   }
 
   const handleSelectPendingAccount = (account: PendingAccountResponse) => {
@@ -90,7 +116,20 @@ const EmployeeManagementContent: React.FC = () => {
         previous.employeeCode.trim() || suggestNextEmployeeCode(api.employees, api.totalCount),
       fullName: account.fullName || account.username,
       email: account.email,
+      departmentId:
+        account.requestedDepartmentId &&
+        api.departments.some((d) => d.id === account.requestedDepartmentId)
+          ? account.requestedDepartmentId
+          : previous.departmentId || (api.departments.length === 1 ? api.departments[0].id : ''),
       joinedDate: previous.joinedDate || new Date().toISOString().slice(0, 10),
+      pendingUserId: account.userId,
+    }))
+  }
+
+  const handleClearPendingAccount = () => {
+    setFormData((previous) => ({
+      ...previous,
+      pendingUserId: null,
     }))
   }
 
@@ -104,6 +143,7 @@ const EmployeeManagementContent: React.FC = () => {
       positionId: employee.positionId,
       joinedDate: employee.joinedDate ? employee.joinedDate.slice(0, 10) : null,
       isActive: employee.isActive,
+      pendingUserId: null,
     })
     setVisible(true)
   }
@@ -118,6 +158,7 @@ const EmployeeManagementContent: React.FC = () => {
     }))
 
   const handleSave = async () => {
+    if (api.loading) return
     const saved = editingEmployeeId
       ? await api.updateEmployee(editingEmployeeId, formData)
       : await api.createEmployee(formData)
@@ -193,6 +234,7 @@ const EmployeeManagementContent: React.FC = () => {
                     <th>Họ và tên</th>
                     <th>Username</th>
                     <th>Email</th>
+                    <th>Phòng ban đăng ký</th>
                     <th>Xác thực Email</th>
                     <th className="text-end">Thao tác</th>
                   </tr>
@@ -205,6 +247,15 @@ const EmployeeManagementContent: React.FC = () => {
                         <code>{acc.username}</code>
                       </td>
                       <td>{acc.email}</td>
+                      <td>
+                        {acc.requestedDepartmentName ? (
+                          <CBadge color="info" className="text-dark bg-info bg-opacity-25 border border-info-subtle">
+                            {acc.requestedDepartmentName}
+                          </CBadge>
+                        ) : (
+                          <span className="text-muted small">Chưa chọn</span>
+                        )}
+                      </td>
                       <td>
                         <CBadge color={acc.isEmailVerified ? 'success' : 'warning'}>
                           {acc.isEmailVerified ? 'Đã xác thực OTP' : 'Chưa xác thực'}
@@ -286,6 +337,7 @@ const EmployeeManagementContent: React.FC = () => {
             onSave={() => void handleSave()}
             onChange={handleChange}
             onSelectPendingAccount={handleSelectPendingAccount}
+            onClearPendingAccount={handleClearPendingAccount}
           />
 
           <ImportEmployeeModal
@@ -335,7 +387,8 @@ type EmployeePageTab = 'employees' | 'positions'
 const Employees: React.FC = () => {
   const location = useLocation()
   const canViewPositionTab =
-    authStorage.isAdmin() || authStorage.hasPermission('POSITION.VIEW')
+    authStorage.isAdmin() ||
+    authStorage.hasAnyPermission(['POSITION.CREATE', 'POSITION.UPDATE', 'POSITION.DELETE'])
 
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTabParam = searchParams.get('tab')?.trim().toLowerCase() ?? null

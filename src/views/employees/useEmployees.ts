@@ -20,6 +20,7 @@ export const emptyEmployeeForm: CreateEmployeeRequest = {
   departmentId: '',
   positionId: '',
   joinedDate: null,
+  pendingUserId: null,
 }
 
 export const emptyEmployeeUpdateForm: UpdateEmployeeRequest = {
@@ -56,7 +57,9 @@ export const useEmployees = () => {
   const canUpdate = isAdmin || authStorage.hasPermission('EMPLOYEE.UPDATE')
   const canDelete = isAdmin || authStorage.hasPermission('EMPLOYEE.DELETE')
   const canManageEmployees = canCreate || canUpdate || canDelete
-  const canViewPositionTab = isAdmin || authStorage.hasPermission('POSITION.VIEW')
+  const canViewPositionTab =
+    isAdmin || authStorage.hasAnyPermission(['POSITION.CREATE', 'POSITION.UPDATE', 'POSITION.DELETE'])
+  const canLoadPositions = canViewPositionTab || canManageEmployees || authStorage.hasPermission('POSITION.VIEW')
 
   const [departments, setDepartments] = useState<DepartmentResponse[]>([])
   const [positions, setPositions] = useState<PositionResponse[]>([])
@@ -124,7 +127,7 @@ export const useEmployees = () => {
         setMyDepartmentName(loadedItems[0].departmentName)
       }
 
-      if (!canViewPositionTab && loadedItems.length > 0) {
+      if (!canLoadPositions && loadedItems.length > 0) {
         setDerivedPositions((prev) => {
           const map = new Map<string, PositionResponse>()
           prev.forEach((p) => map.set(p.id, p))
@@ -153,7 +156,7 @@ export const useEmployees = () => {
     }
   }, [
     canManageEmployees,
-    canViewPositionTab,
+    canLoadPositions,
     departmentId,
     includeInactive,
     pageNumber,
@@ -184,7 +187,7 @@ export const useEmployees = () => {
   }, [canManageEmployees])
 
   const loadPositions = useCallback(async () => {
-    if (!canViewPositionTab) return
+    if (!canLoadPositions) return
     try {
       setPositionsLoading(true)
       setPositionsError('')
@@ -198,7 +201,7 @@ export const useEmployees = () => {
     } finally {
       setPositionsLoading(false)
     }
-  }, [canManageEmployees, canViewPositionTab])
+  }, [canLoadPositions, canManageEmployees])
 
   const loadPendingAccounts = useCallback(async () => {
     if (!canCreate) return
@@ -222,20 +225,18 @@ export const useEmployees = () => {
   }, [loadDepartments, loadPositions, loadPendingAccounts])
 
   const effectivePositions = useMemo(
-    () => (canViewPositionTab ? positions : derivedPositions),
-    [canViewPositionTab, derivedPositions, positions],
+    () => (canLoadPositions ? positions : derivedPositions),
+    [canLoadPositions, derivedPositions, positions],
   )
 
   const createEmployee = async (
     formData: CreateEmployeeRequest,
   ): Promise<CreateEmployeeResponse | null> => {
-    const requiredFields: Array<keyof CreateEmployeeRequest> = [
-      'employeeCode',
-      'fullName',
-      'email',
-      'departmentId',
-      'positionId',
-    ]
+    const requiredFields: Array<
+      keyof Pick<CreateEmployeeRequest, 'employeeCode' | 'fullName' | 'email' | 'departmentId' | 'positionId'>
+    > = formData.pendingUserId
+      ? ['fullName', 'email', 'departmentId', 'positionId']
+      : ['employeeCode', 'fullName', 'email', 'departmentId', 'positionId']
 
     if (requiredFields.some((field) => !formData[field].trim())) {
       toast.error('Vui lòng nhập đầy đủ thông tin bắt buộc')
@@ -251,6 +252,7 @@ export const useEmployees = () => {
         departmentId: formData.departmentId,
         positionId: formData.positionId,
         joinedDate: formData.joinedDate || null,
+        pendingUserId: formData.pendingUserId || null,
       })
       if (response.data?.linkedExistingAccount) {
         toast.success(
@@ -264,8 +266,11 @@ export const useEmployees = () => {
       }
       await Promise.all([loadEmployees(), loadPendingAccounts(), loadDepartments()])
       return response.data
-    } catch (error) {
+    } catch (error: any) {
       toast.error(getErrorMessage(error))
+      if (error?.response?.status === 409) {
+        void Promise.all([loadEmployees(), loadPendingAccounts()])
+      }
       return null
     } finally {
       setLoading(false)

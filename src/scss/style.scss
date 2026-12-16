@@ -58,6 +58,12 @@ body { font-size: 14px; font-weight: 400; color: #4F5D73; background-color: #F8F
   padding: 16px 24px;
 }
 
+@media (max-width: 575.98px) {
+  .card-body {
+    padding: 14px 14px;
+  }
+}
+
 /* Inputs & Textareas */
 .form-control, .form-select {
   border: 1px solid #D0D4D9;
@@ -103,12 +109,14 @@ body { font-size: 14px; font-weight: 400; color: #4F5D73; background-color: #F8F
 .app-layout-root {
   min-width: 0;
   max-width: 100%;
+  overflow-x: clip;
 }
 
 .wrapper {
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  min-height: 100dvh;
   padding-inline: var(--cui-sidebar-occupy-start, 0) var(--cui-sidebar-occupy-end, 0);
   will-change: auto;
   @include transition(padding .15s);
@@ -120,6 +128,7 @@ body { font-size: 14px; font-weight: 400; color: #4F5D73; background-color: #F8F
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  overflow-x: clip;
 }
 
 .app-content-container {

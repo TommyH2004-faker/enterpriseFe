@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   CButton,
@@ -33,7 +33,12 @@ import {
   User,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { authApi, getErrorMessage, getHttpErrorMessage } from '../../../api/authApi'
+import {
+  authApi,
+  getErrorMessage,
+  getHttpErrorMessage,
+  type PublicDepartmentOption,
+} from '../../../api/authApi'
 import AuthBrandPanel from '../login/AuthBrandPanel'
 import '../login/Login.scss'
 
@@ -45,6 +50,7 @@ interface FormData {
   firstName: string
   lastName: string
   gender: string
+  requestedDepartmentId: string
   password: string
   confirmPassword: string
   agreed: boolean
@@ -78,6 +84,19 @@ const Register: React.FC = () => {
   const [resending, setResending] = useState(false)
   const [allowSelfRegistration, setAllowSelfRegistration] = useState<boolean | null>(null)
   const [registrationConfigFailed, setRegistrationConfigFailed] = useState(false)
+  const [publicDepartments, setPublicDepartments] = useState<PublicDepartmentOption[]>([])
+  const [departmentsLoading, setDepartmentsLoading] = useState(false)
+  const [checkingStep1, setCheckingStep1] = useState(false)
+  const [checkingField, setCheckingField] = useState<{ username: boolean; email: boolean }>({
+    username: false,
+    email: false,
+  })
+  const [verifiedField, setVerifiedField] = useState<{ username: string; email: string }>({
+    username: '',
+    email: '',
+  })
+  const usernameCheckSeq = useRef(0)
+  const emailCheckSeq = useRef(0)
 
   useEffect(() => {
     let active = true
@@ -85,7 +104,28 @@ const Register: React.FC = () => {
     authApi
       .getPublicConfig()
       .then(({ allowSelfRegistration: isAllowed }) => {
-        if (active) setAllowSelfRegistration(isAllowed)
+        if (!active) return
+        setAllowSelfRegistration(isAllowed)
+        if (isAllowed) {
+          setDepartmentsLoading(true)
+          authApi
+            .getPublicDepartments()
+            .then((depts) => {
+              if (!active) return
+              setPublicDepartments(depts)
+              if (depts.length === 1) {
+                setFormData((prev) =>
+                  prev.requestedDepartmentId ? prev : { ...prev, requestedDepartmentId: depts[0].id },
+                )
+              }
+            })
+            .catch(() => {
+              if (active) setPublicDepartments([])
+            })
+            .finally(() => {
+              if (active) setDepartmentsLoading(false)
+            })
+        }
       })
       .catch(() => {
         if (!active) return
@@ -128,6 +168,7 @@ const Register: React.FC = () => {
     firstName: '',
     lastName: '',
     gender: '',
+    requestedDepartmentId: '',
     password: '',
     confirmPassword: '',
     agreed: false,
@@ -136,18 +177,145 @@ const Register: React.FC = () => {
   const update = (field: keyof FormData, value: string | boolean) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
     setErrors((prev) => ({ ...prev, [field]: '' }))
+    if (field === 'username') {
+      setVerifiedField((prev) => ({ ...prev, username: '' }))
+    } else if (field === 'email') {
+      setVerifiedField((prev) => ({ ...prev, email: '' }))
+    }
   }
+
+  const validateUsernameLocal = (raw: string): string => {
+    const trimmed = raw.trim()
+    if (!trimmed) return 'Tên đăng nhập không được để trống.'
+    if (trimmed.length < 3 || trimmed.length > 30) {
+      return 'Tên đăng nhập phải có độ dài từ 3 đến 30 ký tự.'
+    }
+    if (/\s/.test(trimmed)) {
+      return 'Tên đăng nhập không được chứa khoảng trắng.'
+    }
+    return ''
+  }
+
+  const validateEmailLocal = (raw: string): string => {
+    const trimmed = raw.trim().toLowerCase()
+    if (!trimmed) return 'Email không được để trống.'
+    const strictRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$/
+    if (trimmed.includes('..') || !strictRegex.test(trimmed)) {
+      return 'Địa chỉ email không đúng định dạng (ví dụ: ten@gmail.com).'
+    }
+    const [localPart, domain = ''] = trimmed.split('@')
+    if (!localPart || localPart.startsWith('.') || localPart.endsWith('.')) {
+      return 'Địa chỉ email không đúng định dạng (ví dụ: ten@gmail.com).'
+    }
+    const gmailTypos = new Set([
+      'gmai.com',
+      'gmial.com',
+      'gamil.com',
+      'gnail.com',
+      'gmail.con',
+      'gmail.co',
+      'gmail.cm',
+      'gmail.vn',
+    ])
+    if (gmailTypos.has(domain) || (domain.startsWith('gmail.') && domain !== 'gmail.com')) {
+      return 'Tên miền Gmail chưa chính xác (vui lòng dùng @gmail.com).'
+    }
+    return ''
+  }
+
+  const checkSingleFieldAvailability = async (field: 'username' | 'email', rawValue: string) => {
+    const normalized = rawValue.trim().toLowerCase()
+    const localErr =
+      field === 'username' ? validateUsernameLocal(rawValue) : validateEmailLocal(rawValue)
+    if (localErr) {
+      setErrors((prev) => ({ ...prev, [field]: localErr }))
+      setVerifiedField((prev) => ({ ...prev, [field]: '' }))
+      return false
+    }
+
+    if (verifiedField[field] === normalized) {
+      return true
+    }
+
+    const seq =
+      field === 'username' ? ++usernameCheckSeq.current : ++emailCheckSeq.current
+    setCheckingField((prev) => ({ ...prev, [field]: true }))
+
+    try {
+      const res = await authApi.checkAvailability(
+        field === 'username' ? { username: rawValue.trim() } : { email: rawValue.trim() },
+      )
+      const currentSeq =
+        field === 'username' ? usernameCheckSeq.current : emailCheckSeq.current
+      if (seq !== currentSeq) return true
+
+      const data = res.data
+      if (!res.isSuccess || !data) return true
+
+      const available = field === 'username' ? data.usernameAvailable : data.emailAvailable
+      const message =
+        field === 'username'
+          ? data.usernameMessage || 'Tên đăng nhập này đã được sử dụng.'
+          : data.emailMessage || 'Địa chỉ email này đã được đăng ký trong hệ thống.'
+
+      if (!available) {
+        setErrors((prev) => ({ ...prev, [field]: message }))
+        setVerifiedField((prev) => ({ ...prev, [field]: '' }))
+        return false
+      }
+
+      setErrors((prev) => ({ ...prev, [field]: '' }))
+      setVerifiedField((prev) => ({ ...prev, [field]: normalized }))
+      return true
+    } catch {
+      // Nếu mất mạng tạm thời lúc gõ, sẽ kiểm tra lại khi bấm Tiếp tục / Tạo tài khoản
+      return true
+    } finally {
+      const currentSeq =
+        field === 'username' ? usernameCheckSeq.current : emailCheckSeq.current
+      if (seq === currentSeq) {
+        setCheckingField((prev) => ({ ...prev, [field]: false }))
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (step !== 1 || allowSelfRegistration !== true) return
+    const trimmed = formData.username.trim()
+    if (!trimmed || validateUsernameLocal(trimmed)) return
+    const timer = window.setTimeout(() => {
+      void checkSingleFieldAvailability('username', trimmed)
+    }, 450)
+    return () => window.clearTimeout(timer)
+  }, [formData.username, step, allowSelfRegistration])
+
+  useEffect(() => {
+    if (step !== 1 || allowSelfRegistration !== true) return
+    const trimmed = formData.email.trim()
+    if (!trimmed || validateEmailLocal(trimmed)) return
+    const timer = window.setTimeout(() => {
+      void checkSingleFieldAvailability('email', trimmed)
+    }, 450)
+    return () => window.clearTimeout(timer)
+  }, [formData.email, step, allowSelfRegistration])
 
   const validateStep1 = () => {
     const errs: FormErrors = {}
-    if (!formData.username.trim()) errs.username = 'Tên đăng nhập không được để trống'
-    if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      errs.email = 'Email không hợp lệ'
+    const usernameErr = validateUsernameLocal(formData.username)
+    if (usernameErr) errs.username = usernameErr
+    const emailErr = validateEmailLocal(formData.email)
+    if (emailErr) errs.email = emailErr
+    if (!formData.firstName.trim()) errs.firstName = 'Tên không được để trống.'
+    if (!formData.lastName.trim()) errs.lastName = 'Họ không được để trống.'
+    if (!formData.gender) errs.gender = 'Vui lòng chọn giới tính.'
+    if (publicDepartments.length > 0 && !formData.requestedDepartmentId) {
+      errs.requestedDepartmentId = 'Vui lòng chọn phòng ban bạn muốn tham gia.'
     }
-    if (!formData.firstName.trim()) errs.firstName = 'Tên không được để trống'
-    if (!formData.lastName.trim()) errs.lastName = 'Họ không được để trống'
-    if (!formData.gender) errs.gender = 'Vui lòng chọn giới tính'
-    setErrors(errs)
+    setErrors((prev) => ({
+      ...errs,
+      username: errs.username || prev.username,
+      email: errs.email || prev.email,
+    }))
     return Object.keys(errs).length === 0
   }
 
@@ -162,9 +330,48 @@ const Register: React.FC = () => {
     return Object.keys(errs).length === 0
   }
 
-  const handleNext = (e?: React.FormEvent) => {
+  const handleNext = async (e?: React.FormEvent) => {
     e?.preventDefault()
-    if (step === 1 && validateStep1()) setStep(2)
+    if (step !== 1) return
+    if (!validateStep1()) return
+
+    setCheckingStep1(true)
+    try {
+      const res = await authApi.checkAvailability({
+        username: formData.username.trim(),
+        email: formData.email.trim(),
+      })
+      const data = res.data
+      if (res.isSuccess && data) {
+        const nextErrors: FormErrors = {}
+        if (!data.usernameAvailable) {
+          nextErrors.username =
+            data.usernameMessage || 'Tên đăng nhập này đã được sử dụng. Vui lòng chọn tên khác.'
+        }
+        if (!data.emailAvailable) {
+          nextErrors.email =
+            data.emailMessage ||
+            'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng dùng email khác hoặc đăng nhập.'
+        }
+        if (nextErrors.username || nextErrors.email) {
+          setErrors((prev) => ({ ...prev, ...nextErrors }))
+          return
+        }
+        setVerifiedField({
+          username: formData.username.trim().toLowerCase(),
+          email: formData.email.trim().toLowerCase(),
+        })
+      }
+      setStep(2)
+    } catch (error: any) {
+      if (error?.response?.data?.code === 'Auth.SelfRegistrationDisabled') {
+        setAllowSelfRegistration(false)
+        return
+      }
+      toast.error(getHttpErrorMessage(error, 'Không thể kiểm tra thông tin đăng ký. Vui lòng thử lại.'))
+    } finally {
+      setCheckingStep1(false)
+    }
   }
 
   const handleSubmit = async (e?: React.FormEvent) => {
@@ -179,6 +386,7 @@ const Register: React.FC = () => {
         firstName: formData.firstName.trim(),
         lastName: formData.lastName.trim(),
         gender: Number(formData.gender),
+        requestedDepartmentId: formData.requestedDepartmentId || null,
       })
       if (!result.isSuccess) {
         toast.error(getErrorMessage(result.errors, result.message || 'Đăng ký thất bại'))
@@ -187,11 +395,32 @@ const Register: React.FC = () => {
       toast.success('Đăng ký thành công. Vui lòng kiểm tra email để xác thực tài khoản.')
       setStep(3)
     } catch (error: any) {
-      if (error?.response?.data?.code === 'Auth.SelfRegistrationDisabled') {
+      const errCode = error?.apiError?.code || error?.response?.data?.code
+      const errMessage = getHttpErrorMessage(error, 'Không thể kết nối đến máy chủ')
+
+      if (errCode === 'Auth.SelfRegistrationDisabled') {
         setAllowSelfRegistration(false)
+        return
       }
+
+      if (errCode === 'User.EmailExists' || errCode?.startsWith('Email.')) {
+        setStep(1)
+        setVerifiedField((prev) => ({ ...prev, email: '' }))
+        setErrors((prev) => ({ ...prev, email: errMessage }))
+        if (!error?._toastShown) toast.error(errMessage)
+        return
+      }
+
+      if (errCode === 'User.UsernameExists' || errCode?.startsWith('Username.')) {
+        setStep(1)
+        setVerifiedField((prev) => ({ ...prev, username: '' }))
+        setErrors((prev) => ({ ...prev, username: errMessage }))
+        if (!error?._toastShown) toast.error(errMessage)
+        return
+      }
+
       if (!error?._toastShown) {
-        toast.error(getHttpErrorMessage(error, 'Không thể kết nối đến máy chủ'))
+        toast.error(errMessage)
       }
     } finally {
       setLoading(false)
@@ -252,7 +481,7 @@ const Register: React.FC = () => {
             <div className="mb-4 text-center text-sm-start">
               <h2 className="auth-form-title">Tạo tài khoản mới</h2>
               <p className="auth-form-subtitle">
-                Điền thông tin cá nhân để bắt đầu làm việc trên TaskFlow
+                Điền thông tin cá nhân để bắt đầu làm việc trên MH Work
               </p>
             </div>
 
@@ -277,12 +506,27 @@ const Register: React.FC = () => {
                         placeholder="Ví dụ: nguyen.van.a"
                         value={formData.username}
                         onChange={(e) => update('username', e.target.value)}
+                        onBlur={() => {
+                          if (formData.username.trim()) {
+                            void checkSingleFieldAvailability('username', formData.username)
+                          }
+                        }}
                         invalid={!!errors.username}
                         autoComplete="username"
                       />
                     </CInputGroup>
-                    {errors.username && (
+                    {errors.username ? (
                       <div className="text-danger small mt-1">{errors.username}</div>
+                    ) : checkingField.username ? (
+                      <div className="text-body-secondary small mt-1 d-flex align-items-center gap-1">
+                        <CSpinner size="sm" style={{ width: '0.75rem', height: '0.75rem' }} />
+                        <span>Đang kiểm tra tên đăng nhập...</span>
+                      </div>
+                    ) : (
+                      verifiedField.username &&
+                      verifiedField.username === formData.username.trim().toLowerCase() && (
+                        <div className="text-success small mt-1">Tên đăng nhập hợp lệ, có thể sử dụng.</div>
+                      )
                     )}
                   </CCol>
 
@@ -299,14 +543,31 @@ const Register: React.FC = () => {
                       <CFormInput
                         id="reg-email"
                         type="email"
-                        placeholder="email@company.com"
+                        placeholder="email@gmail.com"
                         value={formData.email}
                         onChange={(e) => update('email', e.target.value)}
+                        onBlur={() => {
+                          if (formData.email.trim()) {
+                            void checkSingleFieldAvailability('email', formData.email)
+                          }
+                        }}
                         invalid={!!errors.email}
                         autoComplete="email"
                       />
                     </CInputGroup>
-                    {errors.email && <div className="text-danger small mt-1">{errors.email}</div>}
+                    {errors.email ? (
+                      <div className="text-danger small mt-1">{errors.email}</div>
+                    ) : checkingField.email ? (
+                      <div className="text-body-secondary small mt-1 d-flex align-items-center gap-1">
+                        <CSpinner size="sm" style={{ width: '0.75rem', height: '0.75rem' }} />
+                        <span>Đang kiểm tra email...</span>
+                      </div>
+                    ) : (
+                      verifiedField.email &&
+                      verifiedField.email === formData.email.trim().toLowerCase() && (
+                        <div className="text-success small mt-1">Email hợp lệ, chưa được đăng ký.</div>
+                      )
+                    )}
                   </CCol>
 
                   <CCol xs={12} sm={6}>
@@ -363,6 +624,38 @@ const Register: React.FC = () => {
                     </CFormSelect>
                     {errors.gender && <div className="text-danger small mt-1">{errors.gender}</div>}
                   </CCol>
+
+                  {publicDepartments.length > 0 && (
+                    <CCol xs={12}>
+                      <label htmlFor="reg-department" className="auth-label">
+                        Phòng ban xin gia nhập <span className="text-danger">*</span>
+                      </label>
+                      <CFormSelect
+                        id="reg-department"
+                        className="auth-plain-input"
+                        value={formData.requestedDepartmentId}
+                        disabled={departmentsLoading}
+                        onChange={(e) => update('requestedDepartmentId', e.target.value)}
+                        invalid={!!errors.requestedDepartmentId}
+                      >
+                        <option value="">
+                          {departmentsLoading ? 'Đang tải phòng ban...' : 'Chọn phòng ban'}
+                        </option>
+                        {publicDepartments.map((dept) => (
+                          <option key={dept.id} value={dept.id}>
+                            {dept.name} ({dept.code})
+                          </option>
+                        ))}
+                      </CFormSelect>
+                      {errors.requestedDepartmentId ? (
+                        <div className="text-danger small mt-1">{errors.requestedDepartmentId}</div>
+                      ) : (
+                        <div className="text-body-secondary small mt-1">
+                          Quản trị viên hoặc Trưởng phòng của phòng ban này sẽ duyệt và cấp hồ sơ cho bạn.
+                        </div>
+                      )}
+                    </CCol>
+                  )}
                 </CRow>
 
                 <div className="d-flex gap-2 mt-4">
@@ -372,10 +665,20 @@ const Register: React.FC = () => {
                   <CButton
                     type="submit"
                     color="primary"
+                    disabled={checkingStep1}
                     className="auth-primary-btn flex-grow-1 d-inline-flex align-items-center justify-content-center gap-2"
                   >
-                    <span>Tiếp tục</span>
-                    <ArrowRight size={17} />
+                    {checkingStep1 ? (
+                      <>
+                        <CSpinner size="sm" />
+                        <span>Đang kiểm tra...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Tiếp tục</span>
+                        <ArrowRight size={17} />
+                      </>
+                    )}
                   </CButton>
                 </div>
               </CForm>
@@ -572,7 +875,7 @@ const Register: React.FC = () => {
                   </h4>
                   <p className="mb-0" style={{ fontSize: '0.92rem', lineHeight: 1.55 }}>
                     Chào mừng <strong>{formData.lastName} {formData.firstName}</strong> đến với
-                    TaskFlow. Vui lòng kiểm tra hộp thư <strong>{formData.email}</strong> để xác
+                    MH Work. Vui lòng kiểm tra hộp thư <strong>{formData.email}</strong> để xác
                     thực tài khoản.
                   </p>
                 </div>
