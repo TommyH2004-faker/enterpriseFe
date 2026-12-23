@@ -10,6 +10,8 @@ export interface DepartmentResponse {
   managerName?: string | null
   managerEmail?: string | null
   memberCount?: number
+  currentUserRole?: string | null
+  canCreateProject?: boolean
 }
 
 export enum DepartmentMemberRole {

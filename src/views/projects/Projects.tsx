@@ -75,19 +75,14 @@ const Projects: React.FC = () => {
   const isCurrentUserDepartmentLeader = useMemo(() => {
     if (!currentUserId) return false
     const uid = currentUserId.toLowerCase()
-    return (
-      rawDepartments.some((dept) => dept.managerUserId?.toLowerCase() === uid) ||
-      employees.some((emp) => {
-        if (emp.userId?.toLowerCase() !== uid) return false
-        const combined = `${emp.positionCode ?? ''} ${emp.positionName ?? ''}`.toLowerCase()
-        return (
-          isEligibleManagerPosition(emp.positionCode, emp.positionName) ||
-          combined.includes('phó phòng') ||
-          combined.includes('deputy')
-        )
-      })
+    return rawDepartments.some(
+      (dept) =>
+        dept.canCreateProject === true ||
+        dept.currentUserRole === 'Head' ||
+        dept.currentUserRole === 'DeputyHead' ||
+        dept.managerUserId?.toLowerCase() === uid,
     )
-  }, [currentUserId, employees, rawDepartments])
+  }, [currentUserId, rawDepartments])
 
   const canCreateProject =
     isSystemAdmin ||
@@ -96,65 +91,18 @@ const Projects: React.FC = () => {
 
   const loadOptions = useCallback(async () => {
     try {
-      const employeeResult = await employeeService
-        .getEmployees(undefined, { skipAuthRedirect403: true })
-        .catch(() => [] as EmployeeResponse[])
+      const [employeeResult, departmentResult] = await Promise.all([
+        employeeService
+          .getEmployees(undefined, { skipAuthRedirect403: true })
+          .catch(() => [] as EmployeeResponse[]),
+        departmentService
+          .getAllDepartments(1, 200, undefined, { skipAuthRedirect403: true })
+          .catch(() => ({ items: [] as DepartmentResponse[] })),
+      ])
 
-      const uid = currentUserId?.toLowerCase() ?? ''
-      const looksLikeLeaderFromProfile =
-        Boolean(uid) &&
-        employeeResult.some((emp) => {
-          if (!emp.isActive || emp.userId?.toLowerCase() !== uid) return false
-          const combined = `${emp.positionCode ?? ''} ${emp.positionName ?? ''}`.toLowerCase()
-          return (
-            isEligibleManagerPosition(emp.positionCode, emp.positionName) ||
-            combined.includes('phó phòng') ||
-            combined.includes('deputy')
-          )
-        })
-
-      const shouldFetchDepartments =
-        isSystemAdmin ||
-        authStorage.hasPermission('PROJECT.CREATE') ||
-        looksLikeLeaderFromProfile
-
-      const departmentResult = shouldFetchDepartments
-        ? await departmentService
-            .getAllDepartments(1, 200, undefined, { skipAuthRedirect403: true })
-            .catch(() => ({ items: [] as DepartmentResponse[] }))
-        : { items: [] as DepartmentResponse[] }
-
-      let baseDepartments = (departmentResult.items ?? []).filter(
+      const baseDepartments = (departmentResult.items ?? []).filter(
         (department) => department.isActive !== false,
       )
-
-      // Fallback an toàn từ hồ sơ nhân viên nếu API phòng ban trả rỗng nhưng user là cấp quản lý phòng ban
-      if (baseDepartments.length === 0 && looksLikeLeaderFromProfile) {
-        const myLeaderProfiles = employeeResult.filter(
-          (emp) =>
-            emp.isActive &&
-            emp.userId?.toLowerCase() === uid &&
-            Boolean(emp.departmentId),
-        )
-        const seen = new Set<string>()
-        baseDepartments = myLeaderProfiles
-          .filter((emp) => {
-            const did = String(emp.departmentId)
-            if (!did || seen.has(did)) return false
-            seen.add(did)
-            return true
-          })
-          .map((emp) => ({
-            id: String(emp.departmentId),
-            code: '',
-            name: emp.departmentName || 'Phòng ban chủ quản',
-            description: '',
-            isActive: true,
-            managerUserId: emp.userId,
-            managerName: emp.fullName,
-            createdAt: '',
-          })) as DepartmentResponse[]
-      }
 
       const activeDepts = enrichDepartmentsWithManagers(
         baseDepartments,
@@ -196,7 +144,7 @@ const Projects: React.FC = () => {
     }
   }, [showCreate, loadOptions])
 
-  // Mục 1.1: Manager chỉ chọn được phòng ban mình quản lý làm phòng ban chủ quản; Admin chọn phòng ban bất kỳ
+  // Mục 1.1: Trưởng/Phó phòng chỉ chọn được phòng ban mình có quyền tạo dự án; Admin chọn phòng ban bất kỳ
   const createDepartmentOptions = useMemo<ProjectOption[]>(() => {
     if (isSystemAdmin || !currentUserId) {
       return departments
@@ -204,16 +152,10 @@ const Projects: React.FC = () => {
     const uid = currentUserId.toLowerCase()
     const managedDepts = rawDepartments.filter(
       (dept) =>
-        (dept.managerUserId && dept.managerUserId.toLowerCase() === uid) ||
-        employees.some((emp) => {
-          if (emp.userId?.toLowerCase() !== uid || emp.departmentId !== dept.id) return false
-          const combined = `${emp.positionCode ?? ''} ${emp.positionName ?? ''}`.toLowerCase()
-          return (
-            isEligibleManagerPosition(emp.positionCode, emp.positionName) ||
-            combined.includes('phó phòng') ||
-            combined.includes('deputy')
-          )
-        }),
+        dept.canCreateProject === true ||
+        dept.currentUserRole === 'Head' ||
+        dept.currentUserRole === 'DeputyHead' ||
+        (dept.managerUserId && dept.managerUserId.toLowerCase() === uid),
     )
     const list = managedDepts.length > 0 ? managedDepts : rawDepartments
     return list.map((department) => ({
@@ -222,7 +164,7 @@ const Projects: React.FC = () => {
         ? `${department.name} (QL: ${department.managerName})`
         : department.name,
     }))
-  }, [currentUserId, departments, employees, isSystemAdmin, rawDepartments])
+  }, [currentUserId, departments, isSystemAdmin, rawDepartments])
 
   const filterManagerOptions = useMemo<ProjectOption[]>(() => {
     return employees

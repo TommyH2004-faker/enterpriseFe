@@ -3,6 +3,7 @@ import axiosClient from 'src/api/axiosClient'
 import { departmentService } from 'src/services/departmentService'
 import { employeeService } from 'src/services/employeeService'
 import { projectService } from 'src/services/projectService'
+import { isDueDateOverdue } from 'src/utils/dateOverdue'
 import {
   CustomReportGroupBy,
   CustomReportRowDto,
@@ -89,9 +90,6 @@ async function buildFallbackOverview(
     }),
   )
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
   const allTasks = projectDetails.flatMap((d) =>
     d.tasksData.map((t) => ({ ...t, projectId: d.proj.id, departmentId: d.proj.departmentId })),
   )
@@ -108,10 +106,8 @@ async function buildFallbackOverview(
       const overdueTasks =
         (progressData as any)?.overdueTasks ??
         tasksData.filter((t) => {
-          if (!t.dueDate) return false
-          const due = new Date(t.dueDate)
           const isDone = String(t.status).toLowerCase() === 'done' || Number(t.status) === 4
-          return !isDone && due < today
+          return isDueDateOverdue(t.dueDate, isDone)
         }).length
 
       const progress =
@@ -179,9 +175,8 @@ async function buildFallbackOverview(
       (t) => String(t.status).toLowerCase() === 'inprogress' || Number(t.status) === 2,
     ).length
     const overdue = empTasks.filter((t) => {
-      if (!t.dueDate) return false
       const isDone = String(t.status).toLowerCase() === 'done' || Number(t.status) === 4
-      return !isDone && new Date(t.dueDate) < today
+      return isDueDateOverdue(t.dueDate, isDone)
     }).length
 
     const completionRate = total > 0 ? Math.round((completed * 100) / total) : 0

@@ -495,6 +495,7 @@ import {
   cilWarning,
 } from '@coreui/icons'
 import { KanbanTask } from 'src/types/KanbanType/kanban'
+import { isDueDateOverdue } from 'src/utils/dateOverdue'
 
 interface KanbanTaskCardProps {
   task: KanbanTask
@@ -914,7 +915,7 @@ export const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
                   const datePart = task.dueDate.slice(0, 10)
                   const formattedDdMm = `${datePart.slice(8, 10)}/${datePart.slice(5, 7)}`
                   const formattedFull = `${formattedDdMm}/${datePart.slice(0, 4)}`
-                  const isOverdue = !isDoneColumn && new Date(task.dueDate) < new Date()
+                  const isOverdue = isDueDateOverdue(task.dueDate, isDoneColumn)
                   return (
                     <span
                       className={`d-inline-flex align-items-center small ${

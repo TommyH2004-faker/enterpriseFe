@@ -31,6 +31,7 @@ import labelService from 'src/services/labelService'
 import toast from 'react-hot-toast'
 import { confirmToast } from 'src/utils/confirmToast'
 import { mapProjectMemberToAssigneeOption } from 'src/utils/taskAssigneePermissions'
+import { isDueDateOverdue } from 'src/utils/dateOverdue'
 import AppPagination from 'src/components/common/AppPagination'
 
 interface TaskListPageProps {
@@ -513,10 +514,7 @@ const TaskListPage: React.FC<TaskListPageProps> = ({ projectId: projectIdProp })
                   const taskLabels = task.labels ?? []
                   const statusNormalized = String(task.status ?? '').toLowerCase()
                   const isDoneTask = statusNormalized === 'done' || statusNormalized === '4'
-                  const isTaskOverdue =
-                    !isDoneTask &&
-                    Boolean(task.dueDate) &&
-                    (task.isOverdue || new Date(task.dueDate!) < new Date())
+                  const isTaskOverdue = isDueDateOverdue(task.dueDate, isDoneTask)
 
                   return (
                     <CTableRow key={task.id}>
