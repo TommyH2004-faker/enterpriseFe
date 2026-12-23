@@ -6,6 +6,7 @@ import {
   DepartmentMemberResponse,
   DepartmentResponse,
   PaginatedResponse,
+  UpdateDepartmentMemberPositionRequest,
   UpdateDepartmentMemberRoleRequest,
   UpdateDepartmentRequest,
 } from '../types/Department'
@@ -154,6 +155,20 @@ class DepartmentService {
   ): Promise<void> {
     await axiosClient.put(
       `/department/${departmentId}/members/${userId}/role`,
+      request,
+    )
+  }
+
+  /**
+   * Cập nhật chức vụ (Position) của thành viên trong phòng ban
+   */
+  async updateMemberPosition(
+    departmentId: string,
+    userId: string,
+    request: UpdateDepartmentMemberPositionRequest,
+  ): Promise<void> {
+    await axiosClient.patch(
+      `/department/${departmentId}/members/${userId}/position`,
       request,
     )
   }

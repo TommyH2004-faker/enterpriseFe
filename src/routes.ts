@@ -37,7 +37,7 @@ const SessionManagementPage = React.lazy(() => import('./views/pages/SessionMana
 const CalendarPage = React.lazy(() => import('./views/calendar/CalendarPage'))
 const RecycleBinPage = React.lazy(() => import('./views/recycleBin/RecycleBinPage'))
 
-const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMINS', 'ADMIN', 'ADMINISTRATOR']
+const ADMIN_ROLES = ['SUPER_ADMIN', 'ORG_ADMIN']
 const RECYCLE_BIN_PERMISSIONS = ['PROJECT.RESTORE', 'PROJECT.DELETE', 'TASK.DELETE']
 
 export const routes = [

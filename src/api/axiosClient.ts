@@ -20,6 +20,7 @@ const axiosClient = axios.create({
 type RetryableConfig = InternalAxiosRequestConfig & {
   _retry?: boolean
   skipAuthRedirect403?: boolean
+  skipGlobalToast?: boolean
 }
 
 // Các endpoint này tự xử lý 401/403 của chính chúng:
@@ -129,14 +130,16 @@ axiosClient.interceptors.response.use(
 
     // 409 Conflict: Xung đột cập nhật đồng thời hoặc trùng dữ liệu đăng ký
     if (status === 409) {
-      if (isAuthEndpoint(originalRequest.url)) {
-        return Promise.reject(error)
-      }
-      toast.error(apiErrorInfo.message, { id: 'concurrency-conflict' })
-      ;(error as any)._toastShown = true
-      window.dispatchEvent(new CustomEvent('app:concurrency-conflict'))
+    if (isAuthEndpoint(originalRequest.url)) {
       return Promise.reject(error)
     }
+    if (!originalRequest.skipGlobalToast) {
+      toast.error(apiErrorInfo.message, { id: 'concurrency-conflict' })
+      ;(error as any)._toastShown = true
+    }
+    window.dispatchEvent(new CustomEvent('app:concurrency-conflict'))
+    return Promise.reject(error)
+  }
 
     // 429 Too Many Requests: Vượt giới hạn Rate Limiting
     if (status === 429) {
@@ -219,7 +222,7 @@ axiosClient.interceptors.response.use(
       return Promise.reject(refreshError)
     } finally {
       isRefreshing = false
-    }
+    } 
   },
 )
 

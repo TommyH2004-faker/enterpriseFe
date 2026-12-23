@@ -1093,13 +1093,40 @@ const KanbanBoard: React.FC = () => {
           ? 'Đã hủy'
           : ''
 
+  const getTodayLocalYmd = () => {
+    const now = new Date()
+    const y = now.getFullYear()
+    const m = String(now.getMonth() + 1).padStart(2, '0')
+    const d = String(now.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+
+  const toYmd = (value?: string | null) =>
+    value && value.length >= 10 ? value.slice(0, 10) : ''
+
+  const formatViYmd = (ymd: string) => {
+    if (!ymd) return ''
+    const [y, m, d] = ymd.split('-')
+    return `${d}/${m}/${y}`
+  }
+
+  const todayLocalYmd = getTodayLocalYmd()
+  const projectEndYmd = toYmd(project?.endDate)
   const isProjectExpired = Boolean(
-    !isProjectReadOnly && project?.endDate && new Date(project.endDate).getTime() < Date.now()
+    !isProjectReadOnly && projectEndYmd && projectEndYmd < todayLocalYmd,
   )
 
-  const daysOverdue = isProjectExpired && project?.endDate
-    ? Math.max(1, Math.ceil((Date.now() - new Date(project.endDate).getTime()) / (1000 * 60 * 60 * 24)))
-    : 0
+  const daysOverdue =
+    isProjectExpired && projectEndYmd
+      ? Math.max(
+          1,
+          Math.round(
+            (Date.parse(`${todayLocalYmd}T00:00:00Z`) -
+              Date.parse(`${projectEndYmd}T00:00:00Z`)) /
+              (1000 * 60 * 60 * 24),
+          ),
+        )
+      : 0
 
   // R6: Frontend không tự suy diễn quyền, chỉ bám đúng project.allowedActions từ Backend
   const allowedActionSet = React.useMemo(
@@ -1193,8 +1220,13 @@ const KanbanBoard: React.FC = () => {
       return
     }
 
-    if (new Date(newEndDate).getTime() <= Date.now()) {
-      toast.error('Ngày gia hạn mới phải lớn hơn ngày hiện tại.')
+    if (newEndDate < todayLocalYmd) {
+      toast.error('Ngày gia hạn mới phải từ hôm nay trở đi.')
+      return
+    }
+
+    if (project?.startDate && newEndDate < toYmd(project.startDate)) {
+      toast.error('Ngày gia hạn mới không được nhỏ hơn ngày bắt đầu dự án.')
       return
     }
 
@@ -1205,17 +1237,16 @@ const KanbanBoard: React.FC = () => {
       await projectService.updateProject(projectId, {
         name: project.name,
         description: project.description,
-        startDate: project.startDate,
-        endDate: `${newEndDate}T23:59:59Z`,
+        startDate: project.startDate ? `${toYmd(project.startDate)}T00:00:00Z` : null,
+        endDate: `${newEndDate}T00:00:00Z`,
         priority: normalizeProjectPriority(project.priority),
       })
 
       toast.success('Gia hạn dự án thành công!')
       setExtendModalVisible(false)
+      await silentSyncProjectBoard(board?.id)
       if (board?.id) {
         await loadBoard(board.id, projectId)
-      } else {
-        window.location.reload()
       }
     } catch (err: any) {
       if (!err?._toastShown) {
@@ -1601,27 +1632,6 @@ const KanbanBoard: React.FC = () => {
         </div>
       )}
 
-      {/* Banner thông báo khi dự án ở giai đoạn Lên kế hoạch (Planning) */}
-      {isProjectPlanning && (
-        <div className="alert alert-info border-info shadow-sm d-flex align-items-center justify-content-between p-3 mb-4 rounded-3 flex-wrap gap-2">
-          <div className="d-flex align-items-center gap-3">
-            <div className="bg-info text-white p-2 rounded-circle d-flex align-items-center justify-content-center flex-shrink-0">
-              <CIcon icon={cilInfo} size="lg" />
-            </div>
-            <div>
-              <div className="fw-bold text-dark mb-1">
-                Dự án đang ở giai đoạn Lên kế hoạch
-              </div>
-              <div className="small text-secondary">
-                {isProjectManagerOrAdmin
-                  ? 'Các thành viên hiện chỉ có thể chuẩn bị đầu việc ở cột Cần làm và chưa thể kéo chuyển thực thi. Bấm "Kích hoạt dự án" ở góc trên để mở khóa triển khai và thông báo cho toàn đội.'
-                  : `Bạn có thể chuẩn bị danh sách công việc ở cột Cần làm. Thao tác kéo chuyển tiến độ sang các cột khác sẽ mở khi Quản lý dự án${project?.managerName ? ` (${project.managerName})` : ''} kích hoạt dự án.`}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Banner cảnh báo dự án quá hạn */}
       {isProjectExpired && (
         <div className="alert alert-warning border-warning shadow-sm d-flex align-items-center justify-content-between p-3 mb-4 rounded-3 flex-wrap gap-2">
@@ -1631,10 +1641,10 @@ const KanbanBoard: React.FC = () => {
             </div>
             <div>
               <div className="fw-bold text-dark mb-1">
-                Dự án đã quá hạn kết thúc ({daysOverdue} ngày trước - Hạn chót: {project.endDate ? new Date(project.endDate).toLocaleDateString('vi-VN') : ''})
+                Dự án đã quá hạn kết thúc ({daysOverdue} ngày trước - Hạn chót: {formatViYmd(projectEndYmd)})
               </div>
               <div className="small text-secondary">
-                Dự án đã quá hạn kết thúc. Bạn vẫn có thể tạo hoặc nhập công việc (hạn chót ≤ ngày kết thúc dự án); nếu cần đặt hạn muộn hơn, Quản lý dự án vui lòng gia hạn dự án.
+                Hệ thống tạm khóa tạo mới / nhập công việc và không cho dời hạn công việc vượt quá ngày kết thúc dự án. Các công việc hiện có vẫn được xử lý, duyệt và hoàn thành bình thường; Quản lý dự án vui lòng gia hạn dự án để mở khóa.
               </div>
             </div>
           </div>
@@ -1643,9 +1653,12 @@ const KanbanBoard: React.FC = () => {
               color="warning"
               className="fw-semibold text-dark shadow-sm text-nowrap ms-auto d-flex align-items-center gap-1"
               onClick={() => {
-                const tomorrow = new Date()
-                tomorrow.setDate(tomorrow.getDate() + 7)
-                setNewEndDate(tomorrow.toISOString().slice(0, 10))
+                const nextWeek = new Date()
+                nextWeek.setDate(nextWeek.getDate() + 7)
+                const y = nextWeek.getFullYear()
+                const m = String(nextWeek.getMonth() + 1).padStart(2, '0')
+                const d = String(nextWeek.getDate()).padStart(2, '0')
+                setNewEndDate(`${y}-${m}-${d}`)
                 setExtendModalVisible(true)
               }}
             >
@@ -1849,7 +1862,7 @@ const KanbanBoard: React.FC = () => {
             <CFormInput
               type="date"
               value={newEndDate}
-              min={new Date().toISOString().slice(0, 10)}
+              min={todayLocalYmd}
               onChange={(e) => setNewEndDate(e.target.value)}
             />
           </div>

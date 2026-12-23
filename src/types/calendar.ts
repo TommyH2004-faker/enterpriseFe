@@ -10,6 +10,8 @@ export type CalendarViewMode = 'week' | 'month' | 'agenda' | 'workload'
 
 export type CalendarScopeMode = 'mine' | 'project' | 'all'
 
+export type CalendarRelationFilter = 'assignedToMe' | 'delegatedByMe' | 'colleague' | null
+
 export type CalendarRemindTargetScope = 'project' | 'task' | 'assignees'
 
 export interface CalendarMetaDto {
@@ -46,6 +48,10 @@ export interface CalendarTaskDto {
   spanType: CalendarSpanType
   canEdit: boolean
   canRemind: boolean
+  version?: number
+  isAssignedToMe?: boolean
+  isCreatedByMe?: boolean
+  isDelegatedByMe?: boolean
 }
 
 export interface CalendarTasksResponseDto {
@@ -137,4 +143,5 @@ export interface CalendarQueryParams {
   onlyMine?: boolean
   includeCreatedByMe?: boolean
   unassignedOnly?: boolean
+  overdueOnly?: boolean
 }

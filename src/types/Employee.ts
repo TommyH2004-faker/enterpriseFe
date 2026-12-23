@@ -39,6 +39,8 @@ export interface PositionResponse {
   code: string
   name: string
   description: string
+  departmentId?: string | null
+  departmentName?: string | null
   level: number
   levelName: string
   isActive: boolean

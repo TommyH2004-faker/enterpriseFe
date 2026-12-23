@@ -19,7 +19,7 @@ import {
   cilPlus,
   cilSearch,
 } from '@coreui/icons'
-import { Sparkles, Wand2 } from 'lucide-react'
+import { CalendarDays, Sparkles, Wand2 } from 'lucide-react'
 import { ProjectDetail } from 'src/types/ProjectType/project'
 import { KanbanBoardSummary } from 'src/types/KanbanType/kanban'
 import { ProjectViewerDto } from 'src/hooks/useNotificationConnection'
@@ -207,6 +207,15 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
             </CButton>
           )}
 
+          <Link
+            to={`/calendar?projectId=${project.id}&scope=project`}
+            className="btn btn-outline-secondary d-flex align-items-center gap-2 shadow-sm px-3 py-2 fw-semibold text-decoration-none bg-white"
+            title="Xem lịch tiến độ công việc của dự án này"
+          >
+            <CalendarDays size={16} className="text-primary" />
+            <span>Lịch dự án</span>
+          </Link>
+
           {onOpenRiskForecast && (
             <CButton
               color="warning"
@@ -224,13 +233,15 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
               color="primary"
               variant="outline"
               className="d-flex align-items-center gap-2 shadow-sm px-3 py-2 fw-semibold"
-              disabled={isProjectReadOnly}
+              disabled={isProjectReadOnly || isProjectExpired}
               title={
                 isProjectReadOnly
                   ? 'Dự án đang ở chế độ chỉ đọc — Khóa tạo công việc'
-                  : 'Mô tả bằng chat để AI gợi ý và tạo nhanh công việc'
+                  : isProjectExpired
+                    ? 'Dự án đã quá hạn — Quản lý dự án cần gia hạn dự án trước khi tạo công việc mới'
+                    : 'Mô tả bằng chat để AI gợi ý và tạo nhanh công việc'
               }
-              onClick={!isProjectReadOnly ? onOpenAICreateTask : undefined}
+              onClick={!isProjectReadOnly && !isProjectExpired ? onOpenAICreateTask : undefined}
             >
               <Wand2 size={16} />
               <span>AI Tạo việc nhanh</span>
@@ -242,15 +253,15 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
               color="success"
               variant="outline"
               className="d-flex align-items-center shadow-sm px-3 py-2 fw-semibold"
-              disabled={isProjectReadOnly}
+              disabled={isProjectReadOnly || isProjectExpired}
               title={
                 isProjectReadOnly
                   ? 'Dự án đang ở chế độ chỉ đọc — Khóa nhập công việc'
                   : isProjectExpired
-                    ? 'Cảnh báo: Dự án đã quá hạn kết thúc'
+                    ? 'Dự án đã quá hạn — Quản lý dự án cần gia hạn dự án trước khi nhập công việc'
                     : undefined
               }
-              onClick={!isProjectReadOnly ? onOpenImportTask : undefined}
+              onClick={!isProjectReadOnly && !isProjectExpired ? onOpenImportTask : undefined}
             >
               <CIcon icon={cilCloudUpload} className="me-2" /> Nhập Excel / CSV
             </CButton>
@@ -259,15 +270,15 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
           <CButton
             color="primary"
             className="d-flex align-items-center shadow-sm px-3 py-2 fw-semibold"
-            disabled={isProjectReadOnly}
+            disabled={isProjectReadOnly || isProjectExpired}
             title={
               isProjectReadOnly
                 ? 'Dự án đang ở chế độ chỉ đọc — Khóa tạo công việc'
                 : isProjectExpired
-                  ? 'Cảnh báo: Dự án đã quá hạn kết thúc'
+                  ? 'Dự án đã quá hạn — Quản lý dự án cần gia hạn dự án trước khi thêm công việc mới'
                   : undefined
             }
-            onClick={!isProjectReadOnly ? onOpenCreateTask : undefined}
+            onClick={!isProjectReadOnly && !isProjectExpired ? onOpenCreateTask : undefined}
           >
             <CIcon icon={cilPlus} className="me-2" /> Thêm công việc
           </CButton>

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { CCard, CCardBody, CSpinner } from '@coreui/react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { confirmToast } from 'src/utils/confirmToast'
 import AppPagination from 'src/components/common/AppPagination'
 import ToastAlert from 'src/components/ToastAlert'
 import { useProjectsListRealtime } from 'src/hooks/useProjectRealtime'
@@ -23,7 +22,9 @@ import ProjectEmptyState from './components/ProjectEmptyState'
 import ProjectFiltersComponent from './components/ProjectFilters'
 import ProjectGrid from './components/ProjectGrid'
 import ProjectList from './components/ProjectList'
-import ProjectStatusModal from './components/ProjectStatusModal'
+import ProjectStatusModal, {
+  ForceCompletePromptState,
+} from './components/ProjectStatusModal'
 import ProjectToolbar from './components/ProjectToolbar'
 import { useProjectActions } from './hooks/useProjectActions'
 import { buildSuggestedProjectCode, useProjectForm } from './hooks/useProjectForm'
@@ -49,6 +50,8 @@ const Projects: React.FC = () => {
   const [showCreate, setShowCreate] = useState(false)
   const [deletingProject, setDeletingProject] = useState<ProjectSummary | null>(null)
   const [statusProject, setStatusProject] = useState<ProjectSummary | null>(null)
+  const [forceCompletePrompt, setForceCompletePrompt] =
+    useState<ForceCompletePromptState | null>(null)
   const [formLoading, setFormLoading] = useState(false)
 
   const { data, loading, error, refetch, silentRefetch } = useProjects(filters)
@@ -432,6 +435,7 @@ const Projects: React.FC = () => {
   ) => {
     const result = await action()
     if (result.success) {
+      setForceCompletePrompt(null)
       setStatusProject(null)
       toast.success('Cập nhật trạng thái thành công.')
       await refetch()
@@ -445,6 +449,7 @@ const Projects: React.FC = () => {
 
     const result = await actions.complete(statusProject.id, false)
     if (result.success) {
+      setForceCompletePrompt(null)
       setStatusProject(null)
       toast.success('Đã hoàn thành dự án thành công.')
       await refetch()
@@ -453,28 +458,28 @@ const Projects: React.FC = () => {
 
     if (result.errorCode === 'Project.IncompleteTasksExist') {
       const match = result.error?.match(/(\d+)/)
-      const countText = match ? `${match[1]} công việc` : 'một số công việc'
-      const confirmed = await confirmToast({
-        title: `Dự án "${statusProject.name}" vẫn còn ${countText} chưa hoàn thành`,
-        description: 'Bạn vẫn muốn đánh dấu hoàn thành dự án này ngay bây giờ?',
-        confirmText: 'Vẫn hoàn thành',
-        cancelText: 'Hủy',
-        variant: 'warning',
+      const incompleteCount = match ? Number(match[1]) : 0
+      setForceCompletePrompt({
+        incompleteCount,
+        message: result.error ?? undefined,
       })
-      if (!confirmed) return
-
-      const forcedResult = await actions.complete(statusProject.id, true)
-      if (forcedResult.success) {
-        setStatusProject(null)
-        toast.success('Đã hoàn thành dự án thành công.')
-        await refetch()
-      } else {
-        toast.error(forcedResult.error || 'Không thể hoàn thành dự án.')
-      }
       return
     }
 
     toast.error(result.error || 'Không thể hoàn thành dự án.')
+  }
+
+  const handleConfirmForceComplete = async (reason: string) => {
+    if (!statusProject) return
+    const forcedResult = await actions.complete(statusProject.id, true, reason)
+    if (forcedResult.success) {
+      setForceCompletePrompt(null)
+      setStatusProject(null)
+      toast.success('Đã hoàn thành dự án thành công.')
+      await refetch()
+    } else {
+      toast.error(forcedResult.error || 'Không thể hoàn thành dự án.')
+    }
   }
 
   return (
@@ -666,14 +671,17 @@ const Projects: React.FC = () => {
         allowedActions={statusProject?.allowedActions}
         progress={statusProject?.progress ?? 0}
         loading={actions.loading}
-        onClose={() => setStatusProject(null)}
+        forceCompletePrompt={forceCompletePrompt}
+        onClose={() => {
+          setForceCompletePrompt(null)
+          setStatusProject(null)
+        }}
         onStart={() => runStatusAction(() => actions.start(statusProject!.id))}
         onHold={(reason) => runStatusAction(() => actions.hold(statusProject!.id, reason))}
         onResume={() => runStatusAction(() => actions.resume(statusProject!.id))}
-        onReturnToPlanning={() =>
-          runStatusAction(() => actions.returnToPlanning(statusProject!.id))
-        }
         onComplete={() => void handleCompleteProject()}
+        onConfirmForceComplete={(reason) => void handleConfirmForceComplete(reason)}
+        onCancelForceComplete={() => setForceCompletePrompt(null)}
         onCancel={(reason) => runStatusAction(() => actions.cancel(statusProject!.id, reason))}
         onReopen={() => runStatusAction(() => actions.reopen(statusProject!.id))}
       />

@@ -4,6 +4,7 @@ import {
   CalendarAiSummaryResponseDto,
   CalendarQueryParams,
   CalendarRemindTargetScope,
+  CalendarScopeMode,
   CalendarSummaryDto,
   CalendarTaskDto,
   CalendarTaskRemindResultDto,
@@ -51,7 +52,13 @@ export const calendarService = {
   },
 
   async getUnscheduledTasks(
-    params: Omit<CalendarQueryParams, 'startDate' | 'endDate'> = {},
+    params: {
+      scope?: CalendarScopeMode
+      projectId?: string
+      assigneeId?: string
+      onlyMine?: boolean
+      includeCreatedByMe?: boolean
+    } = {},
   ): Promise<CalendarTasksResponseDto> {
     const response = await axiosClient.get<ApiResponse<CalendarTasksResponseDto>>(
       `${BASE_URL}/unscheduled`,

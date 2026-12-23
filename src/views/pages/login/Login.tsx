@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import {
   CButton,
@@ -29,6 +29,7 @@ import './Login.scss'
 
 const Login: React.FC = () => {
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   const activationStatus = searchParams.get('activated')
 
@@ -135,9 +136,24 @@ const Login: React.FC = () => {
         result.data.mustChangePassword,
       )
 
-      navigate(result.data.mustChangePassword ? '/change-password' : '/dashboard', {
-        replace: true,
-      })
+      const stateFrom = (location.state as { from?: string } | null)?.from
+      const queryRedirect = searchParams.get('redirect')
+      const rawRedirect = (stateFrom || queryRedirect || '').trim()
+      const safePostLoginTarget =
+        rawRedirect.startsWith('/') &&
+        !rawRedirect.startsWith('//') &&
+        !rawRedirect.startsWith('/login') &&
+        !rawRedirect.startsWith('/register') &&
+        !rawRedirect.startsWith('/change-password')
+          ? rawRedirect
+          : '/dashboard'
+
+      navigate(
+        result.data.mustChangePassword ? '/change-password' : safePostLoginTarget,
+        {
+          replace: true,
+        },
+      )
     } catch (err: any) {
       console.error('Login error:', err)
 

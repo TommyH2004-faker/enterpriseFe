@@ -12,6 +12,11 @@ import {
   PositionResponse,
   UpdateEmployeeRequest,
 } from '../../types/Employee'
+import {
+  FieldErrors,
+  parseApiFieldErrors,
+  validateEmployeeForm,
+} from '../../utils/employeeFormErrors'
 
 export const emptyEmployeeForm: CreateEmployeeRequest = {
   employeeCode: '',
@@ -43,7 +48,7 @@ const getErrorMessage = (error: unknown) => {
     const data = response?.data
     if (data?.message) return data.message
     if (data?.title) return data.title
-    if (data?.errors) {
+    if (data?.errors && !Array.isArray(data.errors)) {
       return Object.values(data.errors).flat().join(', ')
     }
     if (data?.errorCode) return data.errorCode
@@ -81,6 +86,56 @@ export const useEmployees = () => {
   const [pageSize, setPageSizeState] = useState(10)
   const [totalCount, setTotalCount] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
+
+  // ---- Lỗi theo từng ô của form ----
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [generalError, setGeneralError] = useState('')
+
+  const clearFieldError = useCallback((field: keyof CreateEmployeeRequest) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev
+      const { [field]: _removed, ...rest } = prev
+      return rest
+    })
+    setGeneralError('')
+  }, [])
+
+  const resetFormErrors = useCallback(() => {
+    setFieldErrors({})
+    setGeneralError('')
+  }, [])
+
+  const validateField = useCallback(
+    (
+      form: CreateEmployeeRequest,
+      field: keyof CreateEmployeeRequest,
+      opts: { isEditing: boolean; isOnboardingPending: boolean },
+    ) => {
+      const all = validateEmployeeForm(form, opts)
+      setFieldErrors((prev) => {
+        const next = { ...prev }
+        if (all[field]) {
+          next[field] = all[field]
+        } else {
+          delete next[field]
+        }
+        return next
+      })
+    },
+    [],
+  )
+
+  const handleSubmitError = (error: any) => {
+    const { fieldErrors: serverErrors, generalMessage } = parseApiFieldErrors(error)
+    setFieldErrors(serverErrors)
+    const hasFieldErrors = Object.keys(serverErrors).length > 0
+    // Lỗi 5xx/mạng đã có toast từ axios interceptor -> không hiện thêm
+    if (!hasFieldErrors && !error?._toastShown) {
+      setGeneralError(generalMessage || getErrorMessage(error))
+    } else {
+      setGeneralError('')
+    }
+  }
 
   const setSearch = useCallback((val: string) => {
     setSearchState(val)
@@ -232,16 +287,13 @@ export const useEmployees = () => {
   const createEmployee = async (
     formData: CreateEmployeeRequest,
   ): Promise<CreateEmployeeResponse | null> => {
-    const requiredFields: Array<
-      keyof Pick<CreateEmployeeRequest, 'employeeCode' | 'fullName' | 'email' | 'departmentId' | 'positionId'>
-    > = formData.pendingUserId
-      ? ['fullName', 'email', 'departmentId', 'positionId']
-      : ['employeeCode', 'fullName', 'email', 'departmentId', 'positionId']
-
-    if (requiredFields.some((field) => !formData[field].trim())) {
-      toast.error('Vui lòng nhập đầy đủ thông tin bắt buộc')
-      return null
-    }
+    const clientErrors = validateEmployeeForm(formData, {
+      isEditing: false,
+      isOnboardingPending: Boolean(formData.pendingUserId),
+    })
+    setFieldErrors(clientErrors)
+    setGeneralError('')
+    if (Object.keys(clientErrors).length) return null
 
     try {
       setLoading(true)
@@ -267,7 +319,7 @@ export const useEmployees = () => {
       await Promise.all([loadEmployees(), loadPendingAccounts(), loadDepartments()])
       return response.data
     } catch (error: any) {
-      toast.error(getErrorMessage(error))
+      handleSubmitError(error)
       if (error?.response?.status === 409) {
         void Promise.all([loadEmployees(), loadPendingAccounts()])
       }
@@ -281,18 +333,13 @@ export const useEmployees = () => {
     id: string,
     formData: UpdateEmployeeRequest,
   ): Promise<boolean> => {
-    const requiredFields: Array<keyof CreateEmployeeRequest> = [
-      'employeeCode',
-      'fullName',
-      'email',
-      'departmentId',
-      'positionId',
-    ]
-
-    if (requiredFields.some((field) => !formData[field].trim())) {
-      toast.error('Vui lòng nhập đầy đủ thông tin bắt buộc')
-      return false
-    }
+    const clientErrors = validateEmployeeForm(formData, {
+      isEditing: true,
+      isOnboardingPending: false,
+    })
+    setFieldErrors(clientErrors)
+    setGeneralError('')
+    if (Object.keys(clientErrors).length) return false
 
     try {
       setLoading(true)
@@ -309,7 +356,7 @@ export const useEmployees = () => {
       await Promise.all([loadEmployees(), loadDepartments()])
       return true
     } catch (error) {
-      toast.error(getErrorMessage(error))
+      handleSubmitError(error)
       return false
     } finally {
       setLoading(false)
@@ -361,6 +408,11 @@ export const useEmployees = () => {
     pageSize,
     totalCount,
     totalPages,
+    fieldErrors,
+    generalError,
+    clearFieldError,
+    resetFormErrors,
+    validateField,
     setPageNumber,
     setPageSize,
     loadEmployees,

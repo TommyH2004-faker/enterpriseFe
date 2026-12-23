@@ -287,14 +287,7 @@ export const authStorage = {
   isAdmin: (): boolean => {
     return memoryRoles.some((r) => {
       const normalized = r.replace(/[_\-\s]/g, '').toLowerCase()
-      return (
-        normalized === 'admin' ||
-        normalized === 'admins' ||
-        normalized === 'superadmin' ||
-        normalized === 'super_admin' ||
-        normalized === 'administrator' ||
-        normalized === 'system'
-      )
+      return normalized === 'superadmin' || normalized === 'orgadmin'
     })
   },
 
@@ -331,9 +324,7 @@ export const authStorage = {
     if (authStorage.isSuperAdmin() || authStorage.isAdmin()) return true
     const higherRoles = [
       'SUPER_ADMIN',
-      'ADMINS',
-      'ADMIN',
-      'ADMINISTRATOR',
+      'ORG_ADMIN',
       'DIRECTOR',
       'DEPARTMENT_MANAGER',
       'TEAM_LEADER',

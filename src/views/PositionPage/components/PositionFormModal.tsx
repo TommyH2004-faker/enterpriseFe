@@ -12,6 +12,7 @@ import {
   CSpinner,
 } from '@coreui/react'
 import { Position } from 'src/types/position'
+import { DepartmentResponse } from 'src/types/Department'
 import { PositionFormState } from '../hooks/usePositionForm'
 import { FORM_LABELS, POSITION_MESSAGES } from '../contants/positionConstants'
 import ToastAlert from 'src/components/ToastAlert'
@@ -21,6 +22,7 @@ interface PositionFormModalProps {
   visible: boolean
   loading: boolean
   editingPosition: Position | null
+  departments?: DepartmentResponse[]
   form: PositionFormState
   formError: string | null
   onClose: () => void
@@ -32,6 +34,7 @@ const PositionFormModal: React.FC<PositionFormModalProps> = ({
   visible,
   loading,
   editingPosition,
+  departments = [],
   form,
   formError,
   onClose,
@@ -108,6 +111,31 @@ const PositionFormModal: React.FC<PositionFormModalProps> = ({
               onFormChange({ description: e.target.value })
             }
           />
+        </div>
+
+        {/* Phạm vi áp dụng (Dùng chung / Thuộc phòng ban) */}
+        <div className="mb-3">
+          <CFormLabel className="fw-semibold">
+            Phạm vi áp dụng
+          </CFormLabel>
+          <CFormSelect
+            value={form.departmentId}
+            onChange={(e) =>
+              onFormChange({ departmentId: e.target.value })
+            }
+          >
+            <option value="">Dùng chung toàn công ty</option>
+            {departments
+              .filter((d) => d.isActive)
+              .map((dept) => (
+                <option key={dept.id} value={dept.id}>
+                  Riêng phòng: {dept.name} ({dept.code})
+                </option>
+              ))}
+          </CFormSelect>
+          <div className="form-text text-muted small mt-1">
+            Chọn &ldquo;Dùng chung toàn công ty&rdquo; nếu phòng ban nào cũng gán được (như Nhân viên, Thực tập sinh), hoặc gắn cố định cho một phòng ban.
+          </div>
         </div>
 
         {/* Status */}

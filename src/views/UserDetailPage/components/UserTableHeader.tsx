@@ -26,7 +26,8 @@ interface Props {
 
 const DEFAULT_ROLE_OPTIONS: RoleFilterOption[] = [
   { id: 'SUPER_ADMIN', code: 'SUPER_ADMIN', displayName: 'Quản trị viên cấp cao' },
-  { id: 'ADMINS', code: 'ADMINS', displayName: 'Quản trị viên doanh nghiệp' },
+  { id: 'ORG_ADMIN', code: 'ORG_ADMIN', displayName: 'Quản trị viên doanh nghiệp' },
+  { id: 'HR', code: 'HR', displayName: 'Nhân sự (HR)' },
   { id: 'EMPLOYEE', code: 'EMPLOYEE', displayName: 'Nhân viên' },
 ]
 

@@ -22,7 +22,7 @@ export interface SystemRoleMeta {
   description: string
 }
 
-export const SYSTEM_ROLE_CODES = ['SUPER_ADMIN', 'ADMINS', 'EMPLOYEE'] as const
+export const SYSTEM_ROLE_CODES = ['SUPER_ADMIN', 'ORG_ADMIN', 'HR', 'EMPLOYEE'] as const
 
 export const SYSTEM_ROLE_METADATA: Record<string, SystemRoleMeta> = {
   SUPER_ADMIN: {
@@ -31,22 +31,17 @@ export const SYSTEM_ROLE_METADATA: Record<string, SystemRoleMeta> = {
     description:
       'Toàn quyền quản trị hệ thống, quản lý vai trò, phân quyền và giám sát vận hành.',
   },
-  ADMINS: {
-    code: 'ADMINS',
+  ORG_ADMIN: {
+    code: 'ORG_ADMIN',
     label: 'Quản trị viên doanh nghiệp',
     description:
-      'Quản lý vận hành doanh nghiệp bao gồm phòng ban, nhân sự, dự án, công việc, báo cáo và tài khoản.',
+      'Quản lý vận hành doanh nghiệp bao gồm phòng ban, nhân sự, dự án, công việc, báo cáo và tài khoản (không chỉnh sửa vai trò/phân quyền).',
   },
-  ADMIN: {
-    code: 'ADMIN',
-    label: 'Quản trị viên doanh nghiệp',
+  HR: {
+    code: 'HR',
+    label: 'Nhân sự (HR)',
     description:
-      'Quản lý vận hành doanh nghiệp bao gồm phòng ban, nhân sự, dự án, công việc, báo cáo và tài khoản.',
-  },
-  ADMINISTRATOR: {
-    code: 'ADMINISTRATOR',
-    label: 'Quản trị viên hệ thống',
-    description: 'Quản lý vận hành hệ thống và hỗ trợ quản trị tài khoản.',
+      'Quản lý hồ sơ nhân sự toàn công ty, duyệt tài khoản tự đăng ký và phân công phòng ban/chức vụ.',
   },
   EMPLOYEE: {
     code: 'EMPLOYEE',
@@ -164,6 +159,11 @@ const PERMISSION_MAP: Record<string, { label: string; description: string; modul
     module: 'AUTH',
     label: 'Thu hồi phiên đăng nhập',
     description: 'Cho phép đăng xuất từ xa các phiên đăng nhập đang hoạt động.',
+  },
+  'AUTH.REVOKE_ALL_SESSIONS': {
+    module: 'AUTH',
+    label: 'Đăng xuất tất cả phiên toàn hệ thống',
+    description: 'Cho phép thu hồi đồng loạt toàn bộ phiên đăng nhập đang hoạt động của mọi tài khoản.',
   },
   'AUTH.UNLOCK_ACCOUNT': {
     module: 'AUTH',

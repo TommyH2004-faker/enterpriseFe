@@ -1,8 +1,11 @@
-import React from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  CAlert,
   CButton,
   CCol,
   CForm,
+  CFormCheck,
+  CFormFeedback,
   CFormInput,
   CFormLabel,
   CFormSelect,
@@ -15,11 +18,16 @@ import {
   CRow,
   CSpinner,
 } from '@coreui/react'
+import {
+  groupPositionsForDepartment,
+  isPositionCompatibleWithDepartment,
+} from 'src/utils/positionDepartmentHelper'
 import { DepartmentResponse } from '../../types/Department'
 import {
   UpdateEmployeeRequest,
   PendingAccountResponse,
   PositionResponse,
+  CreateEmployeeRequest,
 } from '../../types/Employee'
 
 interface Props {
@@ -28,11 +36,16 @@ interface Props {
   loading: boolean
   departments: DepartmentResponse[]
   departmentsLoading: boolean
+  
+  
   positions: PositionResponse[]
   positionsLoading: boolean
   positionsError: string
   pendingAccounts?: PendingAccountResponse[]
   formData: UpdateEmployeeRequest
+  fieldErrors?: Record<string, string>,
+  generalError?: string,
+  onBlurField?: (field: keyof CreateEmployeeRequest) => void,
   onClose: () => void
   onSave: () => void
   onChange: (field: keyof UpdateEmployeeRequest, value: string | boolean) => void
@@ -51,12 +64,81 @@ const EmployeeModal: React.FC<Props> = ({
   positionsError,
   pendingAccounts = [],
   formData,
+  fieldErrors = {},
+  generalError = '',
+  onBlurField,
   onClose,
   onSave,
   onChange,
   onSelectPendingAccount,
   onClearPendingAccount,
 }) => {
+  const [showOtherDeptPositions, setShowOtherDeptPositions] = useState(false)
+  const [pendingFocusOnError, setPendingFocusOnError] = useState(false)
+
+  const employeeCodeRef = useRef<HTMLInputElement>(null)
+  const fullNameRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
+  const departmentRef = useRef<HTMLSelectElement>(null)
+  const positionRef = useRef<HTMLSelectElement>(null)
+
+  useEffect(() => {
+    if (!visible) {
+      setShowOtherDeptPositions(false)
+      setPendingFocusOnError(false)
+    }
+  }, [visible])
+
+  useEffect(() => {
+    if (!pendingFocusOnError || loading) return
+
+    const fieldOrder: Array<{
+      key: keyof CreateEmployeeRequest
+      ref: React.RefObject<HTMLInputElement | HTMLSelectElement | null>
+    }> = [
+      { key: 'employeeCode', ref: employeeCodeRef },
+      { key: 'fullName', ref: fullNameRef },
+      { key: 'email', ref: emailRef },
+      { key: 'departmentId', ref: departmentRef },
+      { key: 'positionId', ref: positionRef },
+    ]
+
+    const firstInvalid = fieldOrder.find((item) => Boolean(fieldErrors[item.key]))
+    if (firstInvalid?.ref.current) {
+      firstInvalid.ref.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      firstInvalid.ref.current.focus()
+      setPendingFocusOnError(false)
+    } else if (generalError) {
+      setPendingFocusOnError(false)
+    }
+  }, [pendingFocusOnError, loading, fieldErrors, generalError])
+
+  const selectedDepartment = useMemo(
+    () => departments.find((d) => d.id === formData.departmentId),
+    [departments, formData.departmentId],
+  )
+
+  const positionSections = useMemo(
+    () =>
+      groupPositionsForDepartment(
+        positions,
+        selectedDepartment,
+        showOtherDeptPositions,
+        formData.positionId,
+      ),
+    [positions, selectedDepartment, showOtherDeptPositions, formData.positionId],
+  )
+
+  const handleDepartmentChange = (nextDepartmentId: string) => {
+    onChange('departmentId', nextDepartmentId)
+    if (!formData.positionId || showOtherDeptPositions) return
+    const nextDept = departments.find((d) => d.id === nextDepartmentId)
+    const currentPos = positions.find((p) => p.id === formData.positionId)
+    if (nextDept && currentPos && !isPositionCompatibleWithDepartment(currentPos, nextDept)) {
+      onChange('positionId', '')
+    }
+  }
+
   const isOnboardingPending = !isEditing && Boolean(formData.pendingUserId)
   const selectedPendingUserId =
     formData.pendingUserId ||
@@ -82,6 +164,11 @@ const EmployeeModal: React.FC<Props> = ({
       </CModalTitle>
     </CModalHeader>
     <CModalBody>
+      {generalError && (
+        <CAlert color="danger" className="mb-3 py-2">
+          {generalError}
+        </CAlert>
+      )}
       <CForm>
         {!isEditing && pendingAccounts.length > 0 && onSelectPendingAccount && (
           <div className="mb-3 p-3 rounded border bg-light">
@@ -123,14 +210,20 @@ const EmployeeModal: React.FC<Props> = ({
               Mã nhân viên {!isOnboardingPending && <span className="text-danger">*</span>}
             </CFormLabel>
             <CFormInput
+              ref={employeeCodeRef}
               value={formData.employeeCode}
               placeholder={
                 isOnboardingPending
                   ? 'Tự động cấp nếu để trống (VD: EMP026)'
                   : 'VD: EMP001'
               }
+              invalid={Boolean(fieldErrors.employeeCode)}
               onChange={(event) => onChange('employeeCode', event.target.value)}
+              onBlur={() => onBlurField?.('employeeCode')}
             />
+            {fieldErrors.employeeCode && (
+              <CFormFeedback invalid>{fieldErrors.employeeCode}</CFormFeedback>
+            )}
             {isOnboardingPending && (
               <div className="form-text">
                 Hệ thống tự gợi ý mã nhân viên chưa trùng; có thể giữ nguyên hoặc để trống để tự cấp.
@@ -142,12 +235,18 @@ const EmployeeModal: React.FC<Props> = ({
               Họ và tên <span className="text-danger">*</span>
             </CFormLabel>
             <CFormInput
+              ref={fullNameRef}
               value={formData.fullName}
               placeholder="VD: Nguyễn Văn A"
               readOnly={isEditing}
               disabled={isEditing}
+              invalid={Boolean(fieldErrors.fullName)}
               onChange={(event) => onChange('fullName', event.target.value)}
+              onBlur={() => onBlurField?.('fullName')}
             />
+            {fieldErrors.fullName && (
+              <CFormFeedback invalid>{fieldErrors.fullName}</CFormFeedback>
+            )}
             {isEditing && (
               <div className="form-text">
                 Họ và tên được đồng bộ theo tài khoản đăng nhập; quản trị viên có thể chỉnh tại mục
@@ -162,13 +261,19 @@ const EmployeeModal: React.FC<Props> = ({
               Email <span className="text-danger">*</span>
             </CFormLabel>
             <CFormInput
+              ref={emailRef}
               type="email"
               value={formData.email}
               placeholder="VD: email@company.com"
               readOnly={isOnboardingPending}
               disabled={isOnboardingPending || loading}
+              invalid={Boolean(fieldErrors.email)}
               onChange={(event) => onChange('email', event.target.value)}
+              onBlur={() => onBlurField?.('email')}
             />
+            {fieldErrors.email && (
+              <CFormFeedback invalid>{fieldErrors.email}</CFormFeedback>
+            )}
             {isOnboardingPending && (
               <div className="form-text">
                 Email cố định theo tài khoản đã tự đăng ký đang chờ duyệt.
@@ -190,9 +295,12 @@ const EmployeeModal: React.FC<Props> = ({
               Phòng ban <span className="text-danger">*</span>
             </CFormLabel>
             <CFormSelect
+              ref={departmentRef}
               value={formData.departmentId}
               disabled={departmentsLoading}
-              onChange={(event) => onChange('departmentId', event.target.value)}
+              invalid={Boolean(fieldErrors.departmentId)}
+              onChange={(event) => handleDepartmentChange(event.target.value)}
+              onBlur={() => onBlurField?.('departmentId')}
             >
               <option value="">
                 {departmentsLoading ? 'Đang tải phòng ban...' : 'Chọn phòng ban'}
@@ -203,6 +311,9 @@ const EmployeeModal: React.FC<Props> = ({
                 </option>
               ))}
             </CFormSelect>
+            {fieldErrors.departmentId && (
+              <CFormFeedback invalid>{fieldErrors.departmentId}</CFormFeedback>
+            )}
             {!departmentsLoading && !departments.length && (
               <div className="small text-danger mt-1">
                 Chưa có phòng ban đang hoạt động.
@@ -214,19 +325,43 @@ const EmployeeModal: React.FC<Props> = ({
               Chức vụ <span className="text-danger">*</span>
             </CFormLabel>
             <CFormSelect
+              ref={positionRef}
               value={formData.positionId}
               disabled={positionsLoading}
+              invalid={Boolean(fieldErrors.positionId)}
               onChange={(event) => onChange('positionId', event.target.value)}
+              onBlur={() => onBlurField?.('positionId')}
             >
               <option value="">
-                {positionsLoading ? 'Đang tải chức vụ...' : 'Chọn chức vụ'}
+                {positionsLoading
+                  ? 'Đang tải chức vụ...'
+                  : selectedDepartment
+                    ? `Chọn chức vụ (${selectedDepartment.name})`
+                    : 'Chọn chức vụ'}
               </option>
-              {positions.map((position) => (
-                <option key={position.id} value={position.id}>
-                  {position.name} ({position.code})
-                </option>
+              {positionSections.map((section) => (
+                <optgroup key={section.key} label={section.label}>
+                  {section.positions.map((position) => (
+                    <option key={position.id} value={position.id}>
+                      {position.name} ({position.code})
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </CFormSelect>
+            {fieldErrors.positionId && (
+              <CFormFeedback invalid>{fieldErrors.positionId}</CFormFeedback>
+            )}
+            {selectedDepartment && (
+              <div className="mt-1">
+                <CFormCheck
+                  id="toggle-other-dept-positions"
+                  label="Hiện thêm chức vụ của phòng ban khác"
+                  checked={showOtherDeptPositions}
+                  onChange={(event) => setShowOtherDeptPositions(event.target.checked)}
+                />
+              </div>
+            )}
             {!positionsLoading && !positions.length && (
               <div className="small text-danger mt-1">
                 {positionsError || 'Chưa có chức vụ đang hoạt động.'}
@@ -248,7 +383,14 @@ const EmployeeModal: React.FC<Props> = ({
       <CButton color="secondary" onClick={onClose} disabled={loading}>
         Hủy
       </CButton>
-      <CButton color="primary" onClick={onSave} disabled={loading}>
+      <CButton
+        color="primary"
+        onClick={() => {
+          setPendingFocusOnError(true)
+          onSave()
+        }}
+        disabled={loading}
+      >
         {loading && <CSpinner size="sm" className="me-2" variant="border" />}
         {isEditing
           ? 'Lưu thay đổi'

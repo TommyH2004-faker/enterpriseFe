@@ -5,6 +5,7 @@ export interface PositionFormState {
   code: string
   name: string
   description: string
+  departmentId: string
   isActive: boolean
 }
 
@@ -12,6 +13,7 @@ const INITIAL_FORM_STATE: PositionFormState = {
   code: '',
   name: '',
   description: '',
+  departmentId: '',
   isActive: true,
 }
 
@@ -38,6 +40,7 @@ export const usePositionForm = (
       code: position.code,
       name: position.name,
       description: position.description || '',
+      departmentId: position.departmentId || '',
       isActive: position.isActive,
     })
     setFormError(null)
@@ -70,17 +73,16 @@ export const usePositionForm = (
           code: form.code.trim().toUpperCase(),
           name: editingPosition.name,
           description: form.description.trim(),
+          departmentId: form.departmentId || null,
           isActive: form.isActive,
         }
-        console.log('UPDATE POSITION ID:', editingPosition.id)
-        console.log('UPDATE POSITION DATA:', data)
         await updatePosition(editingPosition.id, data)
-        console.log('UPDATE POSITION SUCCESS')
       } else {
         const data: CreatePositionDTO = {
           code: form.code.trim().toUpperCase(),
           name: form.name.trim(),
           description: form.description.trim(),
+          departmentId: form.departmentId || null,
         }
         await createPosition(data)
       }

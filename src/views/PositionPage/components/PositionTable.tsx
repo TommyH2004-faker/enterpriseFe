@@ -79,6 +79,7 @@ const PositionTable: React.FC<PositionTableProps> = ({
           <CTableRow>
             <CTableHeaderCell>Mã</CTableHeaderCell>
             <CTableHeaderCell>Tên chức vụ</CTableHeaderCell>
+            <CTableHeaderCell>Phạm vi phòng ban</CTableHeaderCell>
             <CTableHeaderCell>Mô tả</CTableHeaderCell>
             <CTableHeaderCell>Nhân viên</CTableHeaderCell>
             <CTableHeaderCell>Trạng thái</CTableHeaderCell>
@@ -103,6 +104,19 @@ const PositionTable: React.FC<PositionTableProps> = ({
                 <div className="fw-semibold">
                   {position.name}
                 </div>
+              </CTableDataCell>
+
+              {/* Department scope */}
+              <CTableDataCell>
+                {position.departmentName ? (
+                  <CBadge color="info" className="text-dark bg-info bg-opacity-25 border border-info-subtle">
+                    {position.departmentName}
+                  </CBadge>
+                ) : (
+                  <CBadge color="light" className="text-secondary border">
+                    Dùng chung toàn công ty
+                  </CBadge>
+                )}
               </CTableDataCell>
 
               {/* Description */}

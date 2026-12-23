@@ -102,10 +102,7 @@ export const AIQuickCreateTaskModal: React.FC<AIQuickCreateTaskModalProps> = ({
     () => safeColumns.filter((column) => isInitialCreateColumn(column)),
     [safeColumns],
   )
-  const selectableCreateColumns = useMemo(
-    () => (isProjectPlanning ? createColumns.filter(isTodoColumn) : createColumns),
-    [createColumns, isProjectPlanning],
-  )
+  const selectableCreateColumns = createColumns
   const today = useMemo(() => {
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -263,14 +260,10 @@ export const AIQuickCreateTaskModal: React.FC<AIQuickCreateTaskModalProps> = ({
   useEffect(() => {
     if (!visible || selectableCreateColumns.length === 0) return
     const todoCol = selectableCreateColumns.find(isTodoColumn) || selectableCreateColumns[0]
-    if (isProjectPlanning) {
-      if (todoCol?.id && columnId !== todoCol.id) {
-        setColumnId(todoCol.id)
-      }
-    } else if (!columnId || !selectableCreateColumns.some((c) => c.id === columnId)) {
+    if (!columnId || !selectableCreateColumns.some((c) => c.id === columnId)) {
       setColumnId(todoCol?.id || '')
     }
-  }, [visible, selectableCreateColumns, isProjectPlanning, columnId])
+  }, [visible, selectableCreateColumns, columnId])
 
   // Tự động cuộn khung chat xuống tin nhắn mới nhất của AI
   useEffect(() => {
@@ -322,9 +315,7 @@ export const AIQuickCreateTaskModal: React.FC<AIQuickCreateTaskModalProps> = ({
 
       const todoCol = selectableCreateColumns.find(isTodoColumn) || selectableCreateColumns[0]
       let resolvedColId = columnId || todoCol?.id || ''
-      if (isProjectPlanning) {
-        resolvedColId = selectableCreateColumns.find(isTodoColumn)?.id || ''
-      } else if (draftRes.columnId && selectableCreateColumns.some((c) => c.id === draftRes.columnId)) {
+      if (draftRes.columnId && selectableCreateColumns.some((c) => c.id === draftRes.columnId)) {
         resolvedColId = draftRes.columnId
       }
       setColumnId(resolvedColId)
@@ -631,7 +622,7 @@ export const AIQuickCreateTaskModal: React.FC<AIQuickCreateTaskModalProps> = ({
                 value={columnId}
                 onChange={(e) => setColumnId(e.target.value)}
                 className="bg-light"
-                disabled={selectableCreateColumns.length === 0 || isProjectPlanning}
+                disabled={selectableCreateColumns.length === 0}
               >
                 {selectableCreateColumns.length === 0 ? (
                   <option value="">Không có cột Cần làm hoặc Đang thực hiện</option>

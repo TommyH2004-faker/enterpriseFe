@@ -23,10 +23,8 @@ import {
   cilCheckCircle,
   cilBan,
   cilReload,
-  cilListRich,
 } from '@coreui/icons'
 import { ProjectStatus } from 'src/types/ProjectType/project'
-import { confirmToast } from 'src/utils/confirmToast'
 
 interface StatusAction {
   label: string
@@ -37,6 +35,11 @@ interface StatusAction {
   handler: () => void
 }
 
+export interface ForceCompletePromptState {
+  incompleteCount: number
+  message?: string
+}
+
 interface Props {
   visible: boolean
   projectName: string
@@ -45,12 +48,14 @@ interface Props {
   allowedActions?: string[]
   progress?: number
   loading?: boolean
+  forceCompletePrompt?: ForceCompletePromptState | null
   onClose: () => void
   onStart: () => void
   onHold: (reason: string) => void
   onResume: () => void
-  onReturnToPlanning?: () => void
   onComplete: () => void
+  onConfirmForceComplete?: (reason: string) => void
+  onCancelForceComplete?: () => void
   onCancel: (reason: string) => void
   onReopen: () => void
 }
@@ -71,12 +76,14 @@ const ProjectStatusModal: React.FC<Props> = ({
   allowedActions,
   progress = 0,
   loading = false,
+  forceCompletePrompt = null,
   onClose,
   onStart,
   onHold,
   onResume,
-  onReturnToPlanning,
   onComplete,
+  onConfirmForceComplete,
+  onCancelForceComplete,
   onCancel,
   onReopen,
 }) => {
@@ -92,6 +99,14 @@ const ProjectStatusModal: React.FC<Props> = ({
     }
   }, [visible])
 
+  useEffect(() => {
+    if (forceCompletePrompt) {
+      setPendingReasonAction(null)
+      setReason('')
+      setReasonError('')
+    }
+  }, [forceCompletePrompt])
+
   const statusInfo = STATUS_LABEL[currentStatus] ?? { label: currentStatus, color: 'secondary' }
 
   const allowedSet = allowedActions
@@ -99,56 +114,68 @@ const ProjectStatusModal: React.FC<Props> = ({
     : null
   const isAllowed = (actionKey: string) => (allowedSet ? allowedSet.has(actionKey) : true)
 
-  const handleConfirmReturnToPlanning = async () => {
-    if (!onReturnToPlanning) return
-    const confirmed = await confirmToast({
-      title: `Chuyển dự án "${projectName}" về Đang lên kế hoạch?`,
-      description:
-        'Toàn bộ trạng thái và dữ liệu công việc hiện có vẫn được giữ nguyên (không xóa tiến độ); hệ thống chỉ tạm khóa kéo thả ngoài cột Cần làm cho đến khi dự án được kích hoạt lại.',
-      confirmText: 'Chuyển về lên kế hoạch',
-      cancelText: 'Hủy',
-      variant: 'info',
-    })
-    if (confirmed) {
-      onReturnToPlanning()
-    }
-  }
-
   const openReasonConfirm = (mode: 'hold' | 'cancel') => {
     setPendingReasonAction(mode)
     setReason('')
     setReasonError('')
   }
 
+  const activeReasonMode: 'hold' | 'cancel' | 'force-complete' | null = forceCompletePrompt
+    ? 'force-complete'
+    : pendingReasonAction
+
   const handleSubmitReasonConfirm = () => {
     const trimmed = reason.trim()
     if (!trimmed) {
       setReasonError(
-        pendingReasonAction === 'cancel'
+        activeReasonMode === 'cancel'
           ? 'Vui lòng nhập lý do hủy dự án.'
-          : 'Vui lòng nhập lý do tạm dừng dự án.',
+          : activeReasonMode === 'force-complete'
+            ? 'Vui lòng nhập lý do hoàn thành dự án sớm.'
+            : 'Vui lòng nhập lý do tạm dừng dự án.',
       )
       return
     }
 
-    if (pendingReasonAction === 'hold') {
+    if (activeReasonMode === 'force-complete') {
+      if (trimmed.length < 5) {
+        setReasonError('Lý do hoàn thành sớm phải có tối thiểu 5 ký tự.')
+        return
+      }
+      onConfirmForceComplete?.(trimmed)
+      return
+    }
+
+    if (activeReasonMode === 'hold') {
       onHold(trimmed)
-    } else if (pendingReasonAction === 'cancel') {
+    } else if (activeReasonMode === 'cancel') {
       onCancel(trimmed)
     }
   }
 
   const actions: StatusAction[] = []
 
-  if (currentStatus === 'Planning' && isAllowed('start')) {
-    actions.push({
-      label: 'Bắt đầu dự án',
-      description: 'Chuyển dự án sang trạng thái Đang hoạt động',
-      icon: cilMediaPlay,
-      color: 'success',
-      badgeColor: 'success',
-      handler: onStart,
-    })
+  if (currentStatus === 'Planning') {
+    if (isAllowed('start')) {
+      actions.push({
+        label: 'Bắt đầu dự án',
+        description: 'Chuyển dự án sang trạng thái Đang hoạt động',
+        icon: cilMediaPlay,
+        color: 'success',
+        badgeColor: 'success',
+        handler: onStart,
+      })
+    }
+    if (isAllowed('cancel')) {
+      actions.push({
+        label: 'Hủy dự án',
+        description: 'Ngừng triển khai dự án (chỉ Quản trị viên mới có thể mở lại sau khi hủy)',
+        icon: cilBan,
+        color: 'danger',
+        badgeColor: 'danger',
+        handler: () => openReasonConfirm('cancel'),
+      })
+    }
   }
 
   if (currentStatus === 'Active') {
@@ -217,6 +244,16 @@ const ProjectStatusModal: React.FC<Props> = ({
         handler: onResume,
       })
     }
+    if (isAllowed('cancel')) {
+      actions.push({
+        label: 'Hủy dự án',
+        description: 'Ngừng triển khai dự án (chỉ Quản trị viên mới có thể mở lại sau khi hủy)',
+        icon: cilBan,
+        color: 'danger',
+        badgeColor: 'danger',
+        handler: () => openReasonConfirm('cancel'),
+      })
+    }
   }
 
   return (
@@ -224,11 +261,13 @@ const ProjectStatusModal: React.FC<Props> = ({
       <CModalHeader>
         <CModalTitle>
           <div className="d-flex align-items-center gap-2">
-            {pendingReasonAction === 'hold'
+            {activeReasonMode === 'hold'
               ? 'Xác nhận tạm dừng dự án'
-              : pendingReasonAction === 'cancel'
+              : activeReasonMode === 'cancel'
                 ? 'Xác nhận hủy dự án'
-                : 'Thay đổi trạng thái dự án'}
+                : activeReasonMode === 'force-complete'
+                  ? 'Xác nhận hoàn thành dự án sớm'
+                  : 'Thay đổi trạng thái dự án'}
           </div>
         </CModalTitle>
       </CModalHeader>
@@ -255,13 +294,24 @@ const ProjectStatusModal: React.FC<Props> = ({
           </div>
         </div>
 
-        {pendingReasonAction ? (
+        {activeReasonMode ? (
           <div>
-            <CAlert color={pendingReasonAction === 'cancel' ? 'danger' : 'warning'} className="mb-3">
-              {pendingReasonAction === 'cancel' ? (
+            <CAlert
+              color={activeReasonMode === 'cancel' ? 'danger' : 'warning'}
+              className="mb-3"
+            >
+              {activeReasonMode === 'cancel' ? (
                 <>
                   <strong>Lưu ý quan trọng:</strong> Hủy dự án sẽ khóa toàn bộ công việc, bình luận và
                   tài liệu trong dự án. Chỉ Quản trị viên mới có thể mở lại dự án sau khi đã hủy.
+                </>
+              ) : activeReasonMode === 'force-complete' ? (
+                <>
+                  <strong>Lưu ý hoàn thành sớm:</strong> Dự án hiện còn{' '}
+                  <strong>{forceCompletePrompt?.incompleteCount ?? 'một số'}</strong> công việc chưa
+                  hoàn thành. Chỉ <strong>Quản trị viên</strong> hoặc{' '}
+                  <strong>Trưởng phòng ban chủ quản</strong> mới được phép ép hoàn thành dự án sớm
+                  kèm lý do lưu nhật ký hệ thống.
                 </>
               ) : (
                 <>
@@ -273,7 +323,11 @@ const ProjectStatusModal: React.FC<Props> = ({
 
             <div className="mb-2">
               <CFormLabel htmlFor="project-status-reason" className="fw-semibold">
-                {pendingReasonAction === 'cancel' ? 'Lý do hủy dự án' : 'Lý do tạm dừng dự án'}{' '}
+                {activeReasonMode === 'cancel'
+                  ? 'Lý do hủy dự án'
+                  : activeReasonMode === 'force-complete'
+                    ? 'Lý do hoàn thành sớm (tối thiểu 5 ký tự)'
+                    : 'Lý do tạm dừng dự án'}{' '}
                 <span className="text-danger">*</span>
               </CFormLabel>
               <CFormTextarea
@@ -283,9 +337,11 @@ const ProjectStatusModal: React.FC<Props> = ({
                 disabled={loading}
                 invalid={Boolean(reasonError)}
                 placeholder={
-                  pendingReasonAction === 'cancel'
+                  activeReasonMode === 'cancel'
                     ? 'Ví dụ: Thay đổi kế hoạch kinh doanh, gộp sang dự án khác...'
-                    : 'Ví dụ: Chờ phê duyệt ngân sách hoặc bổ sung nhân sự...'
+                    : activeReasonMode === 'force-complete'
+                      ? 'Ví dụ: Các công việc còn lại đã thống nhất chuyển sang giai đoạn 2...'
+                      : 'Ví dụ: Chờ phê duyệt ngân sách hoặc bổ sung nhân sự...'
                 }
                 onChange={(e) => {
                   setReason(e.target.value)
@@ -347,7 +403,7 @@ const ProjectStatusModal: React.FC<Props> = ({
       </CModalBody>
 
       <CModalFooter>
-        {pendingReasonAction ? (
+        {activeReasonMode ? (
           <>
             <CButton
               color="light"
@@ -356,19 +412,30 @@ const ProjectStatusModal: React.FC<Props> = ({
                 setPendingReasonAction(null)
                 setReason('')
                 setReasonError('')
+                if (activeReasonMode === 'force-complete') {
+                  onCancelForceComplete?.()
+                }
               }}
             >
               Quay lại
             </CButton>
             <CButton
-              color={pendingReasonAction === 'cancel' ? 'danger' : 'warning'}
+              color={
+                activeReasonMode === 'cancel'
+                  ? 'danger'
+                  : activeReasonMode === 'force-complete'
+                    ? 'primary'
+                    : 'warning'
+              }
               disabled={loading}
               onClick={handleSubmitReasonConfirm}
             >
               {loading ? (
                 <CSpinner size="sm" />
-              ) : pendingReasonAction === 'cancel' ? (
+              ) : activeReasonMode === 'cancel' ? (
                 'Xác nhận hủy dự án'
+              ) : activeReasonMode === 'force-complete' ? (
+                'Xác nhận hoàn thành sớm'
               ) : (
                 'Xác nhận tạm dừng'
               )}

@@ -101,6 +101,7 @@ const VIETNAMESE_LOG_LABELS: Record<string, string> = {
   TaskDeleted: 'Xóa công việc',
   TaskApproved: 'Phê duyệt công việc',
   TaskRejected: 'Yêu cầu chỉnh sửa',
+  TaskReviewWithdrawn: 'Chuyển khỏi Chờ duyệt',
   CommentAdded: 'Thêm bình luận',
   CommentDeleted: 'Xóa bình luận',
   AttachmentAdded: 'Tải lên tệp đính kèm',

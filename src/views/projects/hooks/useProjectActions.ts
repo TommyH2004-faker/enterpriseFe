@@ -58,9 +58,9 @@ export const useProjectActions = () => {
     returnToPlanning: (id: string, reason = 'Chuyển về Đang lên kế hoạch để lập kế hoạch lại') =>
       run(() => projectService.returnToPlanning(id, reason)),
 
-    complete: (id: string, force = false) =>
+    complete: (id: string, force = false, reason?: string) =>
       run(() =>
-        projectService.complete(id, force),
+        projectService.complete(id, force, reason),
       ),
 
     cancel: (id: string, reason = 'Hủy dự án') =>

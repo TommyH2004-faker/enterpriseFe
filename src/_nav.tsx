@@ -65,7 +65,7 @@ const _nav = [
     name: 'Chức vụ phòng ban',
     to: '/positionuser',
     icon: <CIcon icon={cilPeople} customClassName="nav-icon" />,
-    roles: ['SUPER_ADMIN', 'ADMINS', 'ADMIN', 'ADMINISTRATOR'],
+    roles: ['SUPER_ADMIN', 'ORG_ADMIN'],
     permission: 'POSITION.VIEW',
   },
   {
@@ -108,7 +108,7 @@ const _nav = [
     name: 'Quản lý phiên',
     to: '/sessions',
     icon: <CIcon icon={cilHistory} customClassName="nav-icon" />,
-    roles: ['SUPER_ADMIN', 'ADMINS', 'ADMIN', 'ADMINISTRATOR'],
+    roles: ['SUPER_ADMIN', 'ORG_ADMIN'],
   },
   {
     component: CNavItem,

@@ -23,7 +23,8 @@ const STATUS_MESSAGES: Partial<Record<ProjectStatus, string>> = {
   Cancelled: 'Dự án đã bị hủy, không thể thao tác ghi.',
 }
 
-const normalize = (action: string) => action.trim().toLowerCase()
+const normalize = (action: string) =>
+  action.trim().toLowerCase().replace(/[_\-\s]/g, '')
 
 export const useProjectPermissions = () => {
   const can = (project: ProjectSummary, permission: ProjectPermission) => {

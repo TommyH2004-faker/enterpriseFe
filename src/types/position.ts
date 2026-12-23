@@ -3,6 +3,8 @@ export interface Position {
   code: string;
   name: string;
   description: string;
+  departmentId?: string | null;
+  departmentName?: string | null;
   isActive: boolean;
   employeeCount: number;
   createdDate: string;
@@ -11,14 +13,15 @@ export interface CreatePositionDTO {
   code: string;
   name: string;
   description: string;
-
+  departmentId?: string | null;
 }
- 
+
 export interface UpdatePositionDTO {
-    id: string;
+  id: string;
   code: string;
   name: string;
   description: string;
+  departmentId?: string | null;
   isActive: boolean
 }
  

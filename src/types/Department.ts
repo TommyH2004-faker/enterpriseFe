@@ -22,13 +22,17 @@ export interface DepartmentMemberResponse {
   id: string
   departmentId: string
   userId: string
+  employeeId?: string | null
   employeeCode: string
   fullName: string
   email: string
   avatarUrl?: string
   role: DepartmentMemberRole
   roleName: string
+  positionId?: string | null
+  positionCode?: string | null
   positionName?: string
+  userStatus?: string
   joinedDate: string
   leftDate?: string
   isActive: boolean
@@ -41,6 +45,10 @@ export interface AddDepartmentMemberRequest {
 
 export interface UpdateDepartmentMemberRoleRequest {
   role: DepartmentMemberRole
+}
+
+export interface UpdateDepartmentMemberPositionRequest {
+  positionId: string
 }
 
 export interface PaginationData {

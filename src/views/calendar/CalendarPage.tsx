@@ -1,12 +1,13 @@
-import React, { useRef, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { CAlert, CButton, CCard, CCardBody, CSpinner } from '@coreui/react'
-import { AlertTriangle, RotateCw } from 'lucide-react'
-import { CalendarTaskDto } from 'src/types/calendar'
+import { AlertTriangle, Info, RotateCw } from 'lucide-react'
+import { CalendarScopeMode, CalendarTaskDto } from 'src/types/calendar'
 import { TaskDetailModal } from 'src/views/TaskDetail/components/TaskDetailModal'
 import { DayTaskEntry, QuickSummaryBucket } from './calendarHelpers'
 import { CalendarAgendaView } from './components/CalendarAgendaView'
 import { CalendarAiSummaryModal } from './components/CalendarAiSummaryModal'
 import { CalendarGridView } from './components/CalendarGridView'
+import { CalendarLegend } from './components/CalendarLegend'
 import { CalendarRemindTaskModal } from './components/CalendarRemindTaskModal'
 import { CalendarSidePanel } from './components/CalendarSidePanel'
 import { CalendarSummaryBar } from './components/CalendarSummaryBar'
@@ -33,6 +34,12 @@ export const CalendarPage: React.FC = () => {
   const transitioningToFullDetailRef = useRef(false)
 
   const handleSelectSummaryBucket = (bucket: QuickSummaryBucket) => {
+    if (bucket === 'overdue') {
+      setSideDrawerFocusTab('overdue')
+      setSideDrawerOpen(true)
+      ctrl.handleSelectBucket(null)
+      return
+    }
     if (bucket === 'unscheduled') {
       setSideDrawerFocusTab('unscheduled')
       setSideDrawerOpen(true)
@@ -43,6 +50,35 @@ export const CalendarPage: React.FC = () => {
   }
 
   const attentionCount = ctrl.overdueTasksForPanel.length + ctrl.unscheduledTasks.length
+  const projectBoundsById = useMemo(() => {
+    const map: Record<string, { startDate?: string | null; endDate?: string | null }> = {}
+    for (const p of ctrl.projects) {
+      map[p.id] = { startDate: p.startDate, endDate: p.endDate }
+    }
+    return map
+  }, [ctrl.projects])
+  const isMineScope = ctrl.scopeMode === 'mine'
+  const showMixedRelation =
+    !isMineScope || ctrl.includeCreatedByMe || ctrl.relationFilter !== null
+  const widerScopeMode: CalendarScopeMode = ctrl.meta.canFilterByMember ? 'all' : 'project'
+  const widerScopeLabel = ctrl.meta.canFilterByMember ? 'Xem toàn hệ thống' : 'Xem cả dự án'
+  const hasActiveFilters = Boolean(
+    ctrl.selectedProjectId ||
+      ctrl.selectedAssigneeId ||
+      ctrl.unassignedOnly ||
+      ctrl.selectedStatus ||
+      ctrl.selectedPriority ||
+      ctrl.relationFilter ||
+      ctrl.overdueGridFilter ||
+      ctrl.activeBucket ||
+      ctrl.searchQuery.trim() ||
+      (isMineScope && ctrl.viewMode !== 'workload' && ctrl.includeCreatedByMe),
+  )
+  const showEmptyGridBanner =
+    !ctrl.loading &&
+    (ctrl.viewMode === 'week' || ctrl.viewMode === 'month') &&
+    ctrl.displayedTasks.length === 0 &&
+    (hasActiveFilters || isMineScope)
 
   return (
     <div className="calendar-page pb-2">
@@ -82,36 +118,19 @@ export const CalendarPage: React.FC = () => {
           periodLabel={ctrl.periodLabel}
           viewMode={ctrl.viewMode}
           onChangeViewMode={ctrl.handleChangeViewMode}
-          scopeMode={ctrl.scopeMode}
-          onChangeScopeMode={ctrl.handleChangeScopeMode}
-          includeCreatedByMe={ctrl.includeCreatedByMe}
-          onChangeIncludeCreatedByMe={ctrl.setIncludeCreatedByMe}
-          projects={ctrl.projects}
-          selectedProjectId={ctrl.selectedProjectId}
-          onChangeProjectId={ctrl.setSelectedProjectId}
-          employees={ctrl.employees}
-          selectedAssigneeId={ctrl.selectedAssigneeId}
-          unassignedOnly={ctrl.unassignedOnly}
-          onChangeMemberFilter={(assigneeId, unassigned) => {
-            ctrl.setSelectedAssigneeId(assigneeId)
-            ctrl.setUnassignedOnly(unassigned)
-            if (ctrl.activeBucket === 'unassigned' && !unassigned) {
-              ctrl.setActiveBucket(null)
-            }
-          }}
-          selectedStatus={ctrl.selectedStatus}
-          onChangeStatus={ctrl.setSelectedStatus}
-          selectedPriority={ctrl.selectedPriority}
-          onChangePriority={ctrl.setSelectedPriority}
-          activeBucket={ctrl.activeBucket}
+          searchQuery={ctrl.searchQuery}
+          onChangeSearchQuery={ctrl.setSearchQuery}
           attentionCount={attentionCount}
           onOpenSideDrawer={() => {
+            if (sideDrawerOpen) {
+              setSideDrawerOpen(false)
+              return
+            }
             setSideDrawerFocusTab(
               ctrl.overdueTasksForPanel.length > 0 ? 'overdue' : 'unscheduled',
             )
             setSideDrawerOpen(true)
           }}
-          onClearAllFilters={ctrl.handleClearAllFilters}
           onPrev={ctrl.handlePrevPeriod}
           onNext={ctrl.handleNextPeriod}
           onToday={() => ctrl.setCurrentDate(new Date())}
@@ -121,12 +140,53 @@ export const CalendarPage: React.FC = () => {
           }
         />
 
+        <CalendarLegend
+          meta={ctrl.meta}
+          viewMode={ctrl.viewMode}
+          scopeMode={ctrl.scopeMode}
+          onSelectAllScope={ctrl.handleSelectAllScope}
+          relationFilter={ctrl.relationFilter}
+          onToggleRelation={ctrl.handleToggleRelationFilter}
+          overdueGridFilter={ctrl.overdueGridFilter}
+          onToggleOverdueGrid={ctrl.handleToggleOverdueGridFilter}
+          selectedStatus={ctrl.selectedStatus}
+          onToggleStatus={ctrl.handleToggleStatusFilter}
+          selectedPriority={ctrl.selectedPriority}
+          onChangePriority={ctrl.setSelectedPriority}
+          projects={ctrl.projects}
+          selectedProjectId={ctrl.selectedProjectId}
+          onChangeProjectId={ctrl.setSelectedProjectId}
+          employees={ctrl.employees}
+          selectedAssigneeId={ctrl.selectedAssigneeId}
+          unassignedOnly={ctrl.unassignedOnly}
+          onChangeMemberFilter={(assigneeId, unassigned) => {
+            ctrl.setSelectedAssigneeId(assigneeId)
+            ctrl.setUnassignedOnly(unassigned)
+            if (unassigned) {
+              ctrl.handleSelectAllScope()
+            }
+            if (ctrl.activeBucket === 'unassigned' && !unassigned) {
+              ctrl.setActiveBucket(null)
+            }
+          }}
+          activeBucket={ctrl.activeBucket}
+          onClearBucket={() => {
+            if (ctrl.activeBucket === 'unassigned') {
+              ctrl.handleSelectBucket(null)
+            } else {
+              ctrl.setActiveBucket(null)
+            }
+          }}
+          hasActiveFilters={hasActiveFilters}
+          onClearAllFilters={ctrl.handleClearAllFilters}
+        />
+
         <CCardBody className="p-0 overflow-hidden rounded-bottom-3">
           {ctrl.viewMode === 'workload' && ctrl.meta.canFilterByMember ? (
             <CalendarWorkloadView
               days={ctrl.days}
               rows={ctrl.workloadRows}
-              loading={ctrl.loadingWorkload || ctrl.loading}
+              loading={ctrl.loadingWorkload}
               onSelectTask={(t) => setPeekTask(t)}
               onOpenCellTasks={(day, entries) => setOverflowDay({ day, entries })}
             />
@@ -140,40 +200,96 @@ export const CalendarPage: React.FC = () => {
               days={ctrl.days}
               tasks={ctrl.displayedTasks}
               canCreate={ctrl.meta.canCreate}
-              hasActiveFilters={Boolean(
-                ctrl.selectedProjectId ||
-                  ctrl.selectedAssigneeId ||
-                  ctrl.unassignedOnly ||
-                  ctrl.selectedStatus ||
-                  ctrl.selectedPriority ||
-                  ctrl.activeBucket ||
-                  ctrl.includeCreatedByMe,
-              )}
+              hasActiveFilters={hasActiveFilters}
+              showRelationBadge={showMixedRelation}
               onSelectTask={(t) => setPeekTask(t)}
               onRemindTask={(t) => setRemindTask(t)}
               onQuickCreateOnDay={
                 ctrl.meta.canCreate ? (day) => setQuickCreateDate(day) : undefined
               }
               onClearFilters={ctrl.handleClearAllFilters}
+              onShowWiderScope={
+                isMineScope ? () => ctrl.handleChangeScopeMode(widerScopeMode) : undefined
+              }
+              widerScopeLabel={isMineScope ? widerScopeLabel : undefined}
             />
           ) : (
-            <CalendarGridView
-              days={ctrl.days}
-              currentDate={ctrl.currentDate}
-              viewMode={ctrl.viewMode === 'week' ? 'week' : 'month'}
-              tasks={ctrl.displayedTasks}
-              canCreate={ctrl.meta.canCreate}
-              canDragReschedule={ctrl.meta.canDragReschedule}
-              onSelectTask={(t) => setPeekTask(t)}
-              onRemindTask={(t) => setRemindTask(t)}
-              onOpenDayOverflow={(day, entries) => setOverflowDay({ day, entries })}
-              onQuickCreateOnDay={
-                ctrl.meta.canCreate ? (day) => setQuickCreateDate(day) : undefined
-              }
-              onDropReschedule={(task, src, dst) =>
-                void ctrl.handleDropReschedule(task, src, dst)
-              }
-            />
+            <>
+              {showEmptyGridBanner && (
+                <div className="px-3 py-2 bg-light border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <div className="d-flex align-items-center gap-2 small text-dark">
+                    <Info size={16} className="text-primary flex-shrink-0" />
+                    <span>
+                      {ctrl.overdueGridFilter && ctrl.overdueTasksForPanel.length > 0
+                        ? `Không có việc quá hạn nào nằm trong khoảng ngày đang mở, nhưng đang có ${ctrl.overdueTasksForPanel.length} việc quá hạn ở các kỳ trước.`
+                        : hasActiveFilters
+                          ? 'Không có việc nào khớp bộ lọc trong khoảng thời gian này.'
+                          : 'Không có việc nào trong khoảng thời gian này.'}
+                      {isMineScope && !ctrl.overdueGridFilter
+                        ? ' Bạn đang xem phạm vi cá nhân nên chưa thấy việc của đồng nghiệp.'
+                        : ''}
+                    </span>
+                  </div>
+                  <div className="d-flex flex-wrap align-items-center gap-2">
+                    {ctrl.overdueGridFilter && ctrl.overdueTasksForPanel.length > 0 && (
+                      <CButton
+                        size="sm"
+                        color="danger"
+                        variant="outline"
+                        onClick={() => {
+                          setSideDrawerFocusTab('overdue')
+                          setSideDrawerOpen(true)
+                        }}
+                        style={{ minHeight: '32px' }}
+                      >
+                        Xem tất cả {ctrl.overdueTasksForPanel.length} việc quá hạn
+                      </CButton>
+                    )}
+                    {isMineScope && (
+                      <CButton
+                        size="sm"
+                        color="dark"
+                        variant="outline"
+                        onClick={() => ctrl.handleChangeScopeMode(widerScopeMode)}
+                        style={{ minHeight: '32px' }}
+                      >
+                        {widerScopeLabel}
+                      </CButton>
+                    )}
+                    {hasActiveFilters && (
+                      <CButton
+                        size="sm"
+                        color="secondary"
+                        variant="outline"
+                        onClick={ctrl.handleClearAllFilters}
+                        style={{ minHeight: '32px' }}
+                      >
+                        Xóa bộ lọc
+                      </CButton>
+                    )}
+                  </div>
+                </div>
+              )}
+              <CalendarGridView
+                days={ctrl.days}
+                currentDate={ctrl.currentDate}
+                viewMode={ctrl.viewMode === 'week' ? 'week' : 'month'}
+                tasks={ctrl.displayedTasks}
+                unscheduledTasks={ctrl.unscheduledTasks}
+                canCreate={ctrl.meta.canCreate}
+                canDragReschedule={ctrl.meta.canDragReschedule}
+                showRelationMarker={showMixedRelation}
+                onSelectTask={(t) => setPeekTask(t)}
+                onRemindTask={(t) => setRemindTask(t)}
+                onOpenDayOverflow={(day, entries) => setOverflowDay({ day, entries })}
+                onQuickCreateOnDay={
+                  ctrl.meta.canCreate ? (day) => setQuickCreateDate(day) : undefined
+                }
+                onDropReschedule={(task, src, dst) =>
+                  void ctrl.handleDropReschedule(task, src, dst)
+                }
+              />
+            </>
           )}
         </CCardBody>
       </CCard>
@@ -184,14 +300,20 @@ export const CalendarPage: React.FC = () => {
         onClose={() => setSideDrawerOpen(false)}
         overdueTasks={ctrl.overdueTasksForPanel}
         unscheduledTasks={ctrl.unscheduledTasks}
+        projectBoundsById={projectBoundsById}
         loadingUnscheduled={ctrl.loadingUnscheduled}
+        canDragReschedule={ctrl.meta.canDragReschedule}
+        showRelationBadge={showMixedRelation}
         focusTab={sideDrawerFocusTab}
         onSelectTask={(t) => setPeekTask(t)}
         onRemindTask={(t) => setRemindTask(t)}
+        onQuickScheduleTask={ctrl.handleQuickScheduleTask}
       />
 
       <TaskPeekModal
         task={peekTask}
+        projectStartDate={peekTask ? projectBoundsById[peekTask.projectId]?.startDate : undefined}
+        projectEndDate={peekTask ? projectBoundsById[peekTask.projectId]?.endDate : undefined}
         onClose={() => {
           setPeekTask(null)
           if (returnToAiSummaryRef.current && !transitioningToFullDetailRef.current) {
@@ -206,6 +328,41 @@ export const CalendarPage: React.FC = () => {
           void ctrl.handleOpenFullDetail(t)
         }}
         onRemindTask={(t) => setRemindTask(t)}
+        onQuickStatusChange={async (t, nextStatus) => {
+          const ok = await ctrl.handleQuickStatusChange(t, nextStatus)
+          if (ok) {
+            setPeekTask((prev) =>
+              prev && prev.id === t.id
+                ? {
+                    ...prev,
+                    status: nextStatus,
+                    version: prev.version ? prev.version + 1 : undefined,
+                  }
+                : prev,
+            )
+          }
+          return ok
+        }}
+        onQuickDueDateChange={async (t, nextDueYmd) => {
+          const ok = await ctrl.handleQuickScheduleTask(t, nextDueYmd)
+          if (ok) {
+            const nextDueIso = `${nextDueYmd}T00:00:00Z`
+            setPeekTask((prev) =>
+              prev && prev.id === t.id
+                ? {
+                    ...prev,
+                    dueDate: nextDueIso,
+                    startDate:
+                      prev.startDate && prev.startDate.slice(0, 10) <= nextDueYmd
+                        ? prev.startDate
+                        : nextDueIso,
+                    version: prev.version ? prev.version + 1 : undefined,
+                  }
+                : prev,
+            )
+          }
+          return ok
+        }}
       />
 
       <CalendarRemindTaskModal

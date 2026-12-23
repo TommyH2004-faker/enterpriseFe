@@ -110,9 +110,7 @@ export function getSystemOrMemberRoleLabel(role?: string | null): string {
   if (!raw) return 'Thành viên thực hiện'
   switch (raw.toLowerCase()) {
     case 'super_admin':
-    case 'admin':
-    case 'admins':
-    case 'administrator':
+    case 'org_admin':
       return 'Quản trị viên'
     case 'manager':
     case 'department_manager':

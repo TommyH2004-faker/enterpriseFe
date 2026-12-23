@@ -99,42 +99,28 @@ class EmployeeService {
     return response.data.data
   }
 
-  async createEmployee(
-    request: CreateEmployeeRequest,
-  ): Promise<{ data: CreateEmployeeResponse; message?: string }> {
-    const response = await axiosClient.post<
-      EmployeeApiResponse<CreateEmployeeResponse>
-    >('/api/v1/employees', request)
-    // log ra loi 
-    console.log('createEmployee response:', response.data)
-    return response.data
-  }
+async createEmployee(
+  request: CreateEmployeeRequest,
+): Promise<{ data: CreateEmployeeResponse; message?: string }> {
+  const response = await axiosClient.post<EmployeeApiResponse<CreateEmployeeResponse>>(
+    '/api/v1/employees',
+    request,
+    { skipGlobalToast: true } as any,
+  )
+  return response.data
+}
 
-  async updateEmployee(
-    id: string,
-    request: UpdateEmployeeRequest,
-  ): Promise<EmployeeActionResponse> {
-    const url = `/api/v1/employees/${id}`
-    console.log('updateEmployee request:', {
-      url,
-      employeeId: id,
-      payload: JSON.stringify(request, null, 2),
-    })
-
-    try {
-      const response = await axiosClient.put<EmployeeActionResponse>(
-        url,
-        request,
-      )
-      return response.data
-    } catch (error: any) {
-      console.error('updateEmployee error response:', {
-        status: error.response?.status,
-        data: JSON.stringify(error.response?.data, null, 2),
-      })
-      throw error
-    }
-  }
+async updateEmployee(
+  id: string,
+  request: UpdateEmployeeRequest,
+): Promise<EmployeeActionResponse> {
+  const response = await axiosClient.put<EmployeeActionResponse>(
+    `/api/v1/employees/${id}`,
+    request,
+    { skipGlobalToast: true } as any,
+  )
+  return response.data
+}
 
   async deleteEmployee(id: string): Promise<EmployeeActionResponse> {
     const response = await axiosClient.delete<EmployeeActionResponse>(

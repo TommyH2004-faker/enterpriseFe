@@ -67,14 +67,14 @@ export const KanbanColumnView: React.FC<KanbanColumnViewProps> = ({
   const isDragLocked =
     isProjectReadOnly ||
     isCurrentUserViewerOnly ||
-    (!isProjectManagerOrAdmin && (isReviewColumn || isDoneColumn))
+    (!isProjectManagerOrAdmin && isDoneColumn)
   const wipLimit = Number((column as any).wipLimit ?? 0)
   const isWipFull = wipLimit > 0 && tasks.length >= wipLimit
   const disableAdd =
     isProjectReadOnly ||
+    isProjectExpired ||
     isCurrentUserViewerOnly ||
     isDoneColumn ||
-    (isProjectPlanning && !isTodoColumn) ||
     isWipFull
 
   const normalizedMyIds = new Set(currentUserMatchIds.map((id) => String(id).toLowerCase()))
@@ -177,10 +177,10 @@ export const KanbanColumnView: React.FC<KanbanColumnViewProps> = ({
                 title={
                   isProjectReadOnly
                     ? 'Dự án đang ở chế độ chỉ đọc'
-                    : isWipFull
-                      ? `Cột đã đạt giới hạn WIP (${wipLimit})`
-                      : isProjectExpired
-                        ? 'Cảnh báo: Dự án đã quá hạn kết thúc'
+                    : isProjectExpired
+                      ? 'Dự án đã quá hạn — Quản lý dự án cần gia hạn dự án trước khi thêm công việc mới'
+                      : isWipFull
+                        ? `Cột đã đạt giới hạn WIP (${wipLimit})`
                         : undefined
                 }
                 className="w-100 mt-2 text-secondary bg-white border-0 shadow-none d-flex align-items-center justify-content-center py-2 fw-medium"

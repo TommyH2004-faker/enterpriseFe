@@ -423,17 +423,6 @@ export const useKanban = () => {
     const srcKind = classifyCol(sourceColumn)
     const destKind = classifyCol(destinationColumn)
 
-    if (projStatus === 'planning' && (sourceColumnId !== destinationColumnId || destKind !== 'todo')) {
-      toast.error(
-        'Dự án đang ở trạng thái Đang lên kế hoạch. Chỉ cho phép sắp xếp công việc trong cột Cần làm; Quản lý dự án cần kích hoạt dự án trước khi kéo chuyển tiến độ.',
-      )
-      return
-    }
-
-    if (srcKind === 'todo' && destKind === 'review') {
-      toast.error('Công việc cần chuyển sang Đang thực hiện trước khi gửi sang Chờ duyệt.')
-      return
-    }
     const currentUserId = authStorage.getCurrentUserId()
     const isPmOrAdmin =
       authStorage.isAdmin() ||
@@ -454,10 +443,6 @@ export const useKanban = () => {
     }
 
     if (!isPmOrAdmin) {
-      if (srcKind === 'review' && sourceColumnId !== destinationColumnId) {
-        toast.error('Công việc đang chờ duyệt. Chỉ Quản lý dự án hoặc Quản trị viên mới có quyền phê duyệt hoặc yêu cầu chỉnh sửa.')
-        return
-      }
       if (srcKind === 'done' && sourceColumnId !== destinationColumnId) {
         toast.error('Công việc đã hoàn thành. Chỉ Quản lý dự án hoặc Quản trị viên mới có quyền mở lại.')
         return
@@ -467,10 +452,6 @@ export const useKanban = () => {
         return
       }
     } else {
-      if (srcKind === 'review' && destKind !== 'review' && destKind !== 'done') {
-        toast.error('Vui lòng mở chi tiết công việc và dùng nút "Yêu cầu sửa lại" (kèm lý do) thay vì kéo thả khỏi cột Chờ duyệt.')
-        return
-      }
       if (srcKind === 'done' && destKind !== 'done' && destKind !== 'inprogress') {
         toast.error('Mở lại công việc đã hoàn thành chỉ được phép đưa về cột Đang thực hiện.')
         return

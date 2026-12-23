@@ -65,7 +65,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
         to="/login"
         replace
         state={{
-          from: location.pathname,
+          from: `${location.pathname}${location.search}`,
         }}
       />
     )

@@ -9,10 +9,18 @@ import { TaskMoveSection, type TaskMoveColumn } from './TaskMoveSection'
 import { TaskWatcherSection } from './TaskWatcherSection'
 
 const toDateOnly = (value?: string | null) => (value ? value.slice(0, 10) : '')
+const getTodayLocalYmd = () => {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
 const formatVnDate = (value?: string | null) => {
-  if (!value) return '—'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? toDateOnly(value) : date.toLocaleDateString('vi-VN')
+  const ymd = toDateOnly(value)
+  if (!ymd) return '—'
+  const [y, m, d] = ymd.split('-')
+  return y && m && d ? `${d}/${m}/${y}` : ymd
 }
 
 interface TaskDetailRightSidebarProps {
@@ -80,10 +88,14 @@ export const TaskDetailRightSidebar: React.FC<TaskDetailRightSidebarProps> = ({
   onDeleteLabel,
   onFinish,
 }) => {
-  const maxProjectDate =
-    task.projectEndDate && toDateOnly(task.projectEndDate) >= new Date().toISOString().slice(0, 10)
-      ? toDateOnly(task.projectEndDate)
-      : undefined
+  const todayLocalYmd = getTodayLocalYmd()
+  const projectStartYmd = toDateOnly(task.projectStartDate)
+  const projectEndYmd = toDateOnly(task.projectEndDate)
+  const maxProjectDate = projectEndYmd || undefined
+  const isProjectExpired = Boolean(projectEndYmd && projectEndYmd < todayLocalYmd)
+  const draftStartYmd = toDateOnly(draft.startDate)
+  const dueMinDate =
+    [projectStartYmd, draftStartYmd].filter(Boolean).sort().pop() || undefined
 
   return (
     <div className="bg-light bg-opacity-50 p-3 rounded-3 border border-light d-flex flex-column gap-3">
@@ -210,7 +222,7 @@ export const TaskDetailRightSidebar: React.FC<TaskDetailRightSidebarProps> = ({
             type="date"
             size="sm"
             value={toDateOnly(draft.dueDate)}
-            min={toDateOnly(task.projectStartDate) || toDateOnly(draft.startDate)}
+            min={dueMinDate}
             max={maxProjectDate}
             disabled={!canEditSchedule}
             onChange={(e) =>
@@ -246,8 +258,13 @@ export const TaskDetailRightSidebar: React.FC<TaskDetailRightSidebarProps> = ({
             </div>
           )}
           {task.projectEndDate && (
-            <div className="text-muted small mt-1" style={{ fontSize: '10px' }}>
-              Hạn chót dự án: {formatVnDate(task.projectEndDate)}
+            <div
+              className={`small mt-1 ${isProjectExpired ? 'text-warning-emphasis fw-semibold' : 'text-muted'}`}
+              style={{ fontSize: '10.5px' }}
+            >
+              {isProjectExpired
+                ? `Dự án đã quá hạn ngày ${formatVnDate(task.projectEndDate)} — Quản lý dự án cần gia hạn dự án trước khi dời hạn muộn hơn.`
+                : `Hạn chót dự án: ${formatVnDate(task.projectEndDate)}`}
             </div>
           )}
         </div>

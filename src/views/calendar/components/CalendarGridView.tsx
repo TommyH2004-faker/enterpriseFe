@@ -8,9 +8,15 @@ import {
   getInitials,
   getPriorityLabelVi,
   getStatusLabelVi,
+  getTaskCardVisualStyle,
   getTasksForDay,
+  getTaskRelationTooltipVi,
+  isTaskAssignedToMe,
+  isTaskDelegatedByMe,
+  isTaskUnassigned,
   normalizePriority,
   normalizeStatus,
+  TASK_RELATION_COLORS,
   WEEKDAY_LABELS_VI,
 } from '../calendarHelpers'
 
@@ -19,8 +25,10 @@ interface CalendarGridViewProps {
   currentDate: Date
   viewMode: 'week' | 'month'
   tasks: CalendarTaskDto[]
+  unscheduledTasks?: CalendarTaskDto[]
   canCreate: boolean
   canDragReschedule: boolean
+  showRelationMarker?: boolean
   onSelectTask: (task: CalendarTaskDto) => void
   onRemindTask: (task: CalendarTaskDto) => void
   onOpenDayOverflow: (day: Date, entries: DayTaskEntry[]) => void
@@ -56,8 +64,10 @@ export const CalendarGridView: React.FC<CalendarGridViewProps> = ({
   currentDate,
   viewMode,
   tasks,
+  unscheduledTasks = [],
   canCreate,
   canDragReschedule,
+  showRelationMarker = false,
   onSelectTask,
   onRemindTask,
   onOpenDayOverflow,
@@ -118,7 +128,9 @@ export const CalendarGridView: React.FC<CalendarGridViewProps> = ({
                     if (!raw) return
                     const parsed = JSON.parse(raw) as { taskId: string; sourceDateKey: string }
                     if (!parsed.taskId || parsed.sourceDateKey === dayKey) return
-                    const matched = tasks.find((t) => t.id === parsed.taskId)
+                    const matched =
+                      tasks.find((t) => t.id === parsed.taskId) ??
+                      unscheduledTasks.find((t) => t.id === parsed.taskId)
                     if (matched && matched.canEdit) {
                       onDropReschedule(matched, parsed.sourceDateKey, dayKey)
                     }
@@ -183,13 +195,27 @@ export const CalendarGridView: React.FC<CalendarGridViewProps> = ({
                     {visibleEntries.map((entry) => {
                       const t = entry.task
                       const isDone = normalizeStatus(t.status) === 'Done'
-                      const isOverdue = Boolean(t.isOverdue) && !isDone
                       const isDraggable = Boolean(
                         canDragReschedule && onDropReschedule && t.canEdit && !isDone,
                       )
                       const accent = getStatusAccentColor(t)
                       const priorityDot = getPriorityDotColor(t.priority)
-                      const tooltip = `${t.title}\nDự án: ${t.projectName}\nTrạng thái: ${getStatusLabelVi(t.status)} • Ưu tiên: ${getPriorityLabelVi(t.priority)}\nThời gian: ${formatDisplayDate(t.startDate)} - ${formatDisplayDate(t.dueDate)}`
+                      const cardStyle = getTaskCardVisualStyle(t)
+                      const relationHint = getTaskRelationTooltipVi(t)
+                      const isMineTask = isTaskAssignedToMe(t)
+                      const isDelegatedByMe = !isMineTask && isTaskDelegatedByMe(t)
+                      const isUnassigned = isTaskUnassigned(t)
+                      const showMineBadge = Boolean(showRelationMarker && isMineTask)
+                      const showDelegatedBadge = isDelegatedByMe
+                      const tooltip = [
+                        t.title,
+                        `Dự án: ${t.projectName}`,
+                        `Trạng thái: ${getStatusLabelVi(t.status)} • Ưu tiên: ${getPriorityLabelVi(t.priority)}`,
+                        `Thời gian: ${formatDisplayDate(t.startDate)} - ${formatDisplayDate(t.dueDate)}`,
+                        relationHint ? `Vai trò: ${relationHint}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join('\n')
 
                       return (
                         <div
@@ -208,17 +234,14 @@ export const CalendarGridView: React.FC<CalendarGridViewProps> = ({
                             onSelectTask(t)
                           }}
                           title={tooltip}
-                          className={`px-2 py-1 rounded-2 d-flex align-items-center justify-content-between gap-1 w-100 border ${
-                            isDone
-                              ? 'bg-light border-light-subtle text-secondary opacity-75'
-                              : isOverdue
-                                ? 'bg-danger bg-opacity-10 border-danger-subtle text-dark'
-                                : entry.spanType !== 'single'
-                                  ? 'bg-primary bg-opacity-10 border-primary-subtle text-dark'
-                                  : 'bg-white border-light-subtle text-dark shadow-xs'
-                          }`}
+                          className="px-2 py-1 rounded-2 d-flex align-items-center justify-content-between gap-1 w-100 text-dark"
                           style={{
-                            borderLeft: `3px solid ${accent}`,
+                            backgroundColor: cardStyle.backgroundColor,
+                            borderTop: `1px solid ${cardStyle.borderColor}`,
+                            borderRight: `1px solid ${cardStyle.borderColor}`,
+                            borderBottom: `1px solid ${cardStyle.borderColor}`,
+                            borderLeft: `3.5px solid ${accent}`,
+                            opacity: cardStyle.opacity,
                             minWidth: 0,
                             minHeight: '30px',
                             cursor: isDraggable ? 'grab' : 'pointer',
@@ -274,9 +297,55 @@ export const CalendarGridView: React.FC<CalendarGridViewProps> = ({
                               </button>
                             )}
 
-                            {t.assignees && t.assignees.length > 0 && (
+                            {showMineBadge && (
                               <span
-                                className="rounded-circle bg-secondary bg-opacity-10 text-dark d-inline-flex align-items-center justify-content-center fw-semibold flex-shrink-0"
+                                className="rounded-1 px-1 fw-semibold flex-shrink-0"
+                                style={{
+                                  fontSize: '10px',
+                                  lineHeight: '16px',
+                                  backgroundColor: TASK_RELATION_COLORS.assignedToMe.badgeBg,
+                                  color: TASK_RELATION_COLORS.assignedToMe.badgeText,
+                                  border: `1px solid ${TASK_RELATION_COLORS.assignedToMe.badgeBorder}`,
+                                }}
+                                title={
+                                  t.assignees && t.assignees.length > 0
+                                    ? `Việc bạn thực hiện (${t.assignees.map((a) => a.name).join(', ')})`
+                                    : 'Việc bạn thực hiện'
+                                }
+                              >
+                                Tôi làm
+                              </span>
+                            )}
+
+                            {showDelegatedBadge && (
+                              <span
+                                className="rounded-1 px-1 fw-semibold flex-shrink-0"
+                                style={{
+                                  fontSize: '10px',
+                                  lineHeight: '16px',
+                                  backgroundColor: TASK_RELATION_COLORS.createdByMe.badgeBg,
+                                  color: TASK_RELATION_COLORS.createdByMe.badgeText,
+                                  border: `1px solid ${TASK_RELATION_COLORS.createdByMe.badgeBorder}`,
+                                }}
+                                title="Việc bạn tạo hoặc phân công cho thành viên khác"
+                              >
+                                Tôi giao
+                              </span>
+                            )}
+
+                            {isUnassigned && (
+                              <span
+                                className="rounded-1 px-1 bg-warning bg-opacity-25 text-dark border border-warning-subtle fw-semibold flex-shrink-0"
+                                style={{ fontSize: '10px', lineHeight: '16px' }}
+                                title="Chưa có người nhận việc"
+                              >
+                                Chưa giao
+                              </span>
+                            )}
+
+                            {!showMineBadge && t.assignees && t.assignees.length > 0 && (
+                              <span
+                                className="rounded-circle bg-white bg-opacity-75 border text-dark d-inline-flex align-items-center justify-content-center fw-semibold flex-shrink-0"
                                 style={{ width: '20px', height: '20px', fontSize: '10px' }}
                                 title={t.assignees.map((a) => a.name).join(', ')}
                               >

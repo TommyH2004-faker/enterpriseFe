@@ -79,7 +79,8 @@ export const activityLogQueryService = {
         sortBy: params.sortBy ?? 'CreatedAt',
         sortDirection: params.sortDirection ?? 'desc',
       },
-    })
+      skipAuthRedirect403: true,
+    } as Record<string, unknown>)
 
     return response.data.data
   },

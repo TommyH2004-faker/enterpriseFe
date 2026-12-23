@@ -16,12 +16,18 @@ import {
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
 import { cilCalendar, cilPlus } from '@coreui/icons'
-import { format } from 'date-fns'
+import { addDays, format, parseISO } from 'date-fns'
 import { AlertTriangle } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { authStorage } from 'src/services/authStorage'
 import { ProjectMemberResponse, projectService } from 'src/services/projectService'
 import taskService from 'src/services/taskService'
 import { ProjectSummary } from 'src/types/ProjectType/project'
+import {
+  canAssignMember,
+  mapProjectMemberToAssigneeOption,
+} from 'src/utils/taskAssigneePermissions'
+import type { TaskAssigneeOption } from 'src/views/TaskDetail/components/TaskAssigneesSection'
 
 interface QuickCreateCalendarTaskModalProps {
   visible: boolean
@@ -30,6 +36,78 @@ interface QuickCreateCalendarTaskModalProps {
   defaultProjectId?: string
   onClose: () => void
   onCreated: () => void | Promise<void>
+}
+
+const isInitialCreateColumn = (col: any): boolean => {
+  const t = String(col?.columnType ?? '').trim().toLowerCase()
+  const n = String(col?.name ?? '').trim().toLowerCase()
+  if (t === 'done' || t === '4' || n.includes('hoàn thành') || n === 'done') return false
+  if (t === 'review' || t === '3' || n.includes('review') || n.includes('duyệt')) return false
+  return true
+}
+
+const toYmd = (iso?: string | null): string | null => {
+  if (!iso) return null
+  const s = String(iso).slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null
+}
+
+const formatViShort = (ymd: string | null): string => {
+  if (!ymd) return 'Không giới hạn'
+  const [y, m, d] = ymd.split('-')
+  return `${d}/${m}/${y}`
+}
+
+const doesProjectCoverDate = (p: ProjectSummary, dateYmd: string): boolean => {
+  const pStart = toYmd(p.startDate)
+  const pEnd = toYmd(p.endDate)
+  if (pStart && dateYmd < pStart) return false
+  if (pEnd && dateYmd > pEnd) return false
+  return true
+}
+
+const clampDatesToProject = (
+  targetYmd: string,
+  todayYmd: string,
+  project?: ProjectSummary,
+): { start: string; due: string; adjustedNote: string | null } => {
+  let start = targetYmd
+  let due = targetYmd < todayYmd ? todayYmd : targetYmd
+  let adjusted = false
+
+  const pStart = toYmd(project?.startDate)
+  const pEnd = toYmd(project?.endDate)
+
+  if (pStart && start < pStart) {
+    start = pStart
+    adjusted = true
+  }
+  if (pStart && due < pStart) {
+    due = pStart
+    adjusted = true
+  }
+  if (pEnd) {
+    if (due > pEnd) {
+      due = pEnd
+      adjusted = true
+    }
+    if (start > pEnd) {
+      start = pEnd
+      adjusted = true
+    }
+  }
+  if (due < start) {
+    due = start
+    adjusted = true
+  }
+
+  return {
+    start,
+    due,
+    adjustedNote: adjusted
+      ? `Đã tự động căn ngày theo khung thời gian của dự án (${formatViShort(pStart)} – ${formatViShort(pEnd)}).`
+      : null,
+  }
 }
 
 export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModalProps> = ({
@@ -49,11 +127,13 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
     [projects],
   )
 
+  const todayYmd = useMemo(() => format(new Date(), 'yyyy-MM-dd'), [])
+
   const [projectId, setProjectId] = useState('')
   const [boardId, setBoardId] = useState('')
   const [columnId, setColumnId] = useState('')
   const [columns, setColumns] = useState<Array<{ id: string; name: string }>>([])
-  const [members, setMembers] = useState<Array<{ id: string; name: string; email: string }>>([])
+  const [members, setMembers] = useState<TaskAssigneeOption[]>([])
   const [loadingProjectMeta, setLoadingProjectMeta] = useState(false)
 
   const [title, setTitle] = useState('')
@@ -61,32 +141,53 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
   const [priority, setPriority] = useState<number>(2)
   const [startDate, setStartDate] = useState('')
   const [dueDate, setDueDate] = useState('')
+  const [dateHint, setDateHint] = useState<string | null>(null)
   const [assigneeIds, setAssigneeIds] = useState<string[]>([])
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Khởi tạo form mỗi khi mở modal
+  const selectedProject = useMemo(
+    () => writableProjects.find((p) => p.id === projectId),
+    [writableProjects, projectId],
+  )
+
+  // Khởi tạo form mỗi khi mở modal: ưu tiên dự án đang lọc hoặc dự án có khung ngày bao phủ ngày vừa bấm
   useEffect(() => {
     if (!visible) return
 
-    const dateStr = format(initialDate ?? new Date(), 'yyyy-MM-dd')
+    const clickedYmd = format(initialDate ?? new Date(), 'yyyy-MM-dd')
     setTitle('')
     setDescription('')
     setPriority(2)
-    setStartDate(dateStr)
-    setDueDate(dateStr)
     setAssigneeIds([])
     setError(null)
 
-    const preferredProject =
-      writableProjects.find((p) => p.id === defaultProjectId)?.id ??
-      writableProjects[0]?.id ??
-      ''
-    setProjectId(preferredProject)
-  }, [visible, initialDate, defaultProjectId, writableProjects])
+    const isNotExpired = (p: ProjectSummary) => {
+      const pEnd = toYmd(p.endDate)
+      return !pEnd || pEnd >= todayYmd
+    }
+    const defaultProj = writableProjects.find((p) => p.id === defaultProjectId)
+    const coveringProj =
+      (defaultProj && isNotExpired(defaultProj) && doesProjectCoverDate(defaultProj, clickedYmd)
+        ? defaultProj
+        : undefined) ??
+      writableProjects.find((p) => isNotExpired(p) && doesProjectCoverDate(p, clickedYmd)) ??
+      (defaultProj && isNotExpired(defaultProj) ? defaultProj : undefined) ??
+      writableProjects.find((p) => isNotExpired(p)) ??
+      defaultProj ??
+      writableProjects[0]
 
-  // Tải Board / Cột Todo / Thành viên khi đổi dự án
+    const chosenId = coveringProj?.id ?? ''
+    setProjectId(chosenId)
+
+    const clamped = clampDatesToProject(clickedYmd, todayYmd, coveringProj)
+    setStartDate(clamped.start)
+    setDueDate(clamped.due)
+    setDateHint(clamped.adjustedNote)
+  }, [visible, initialDate, defaultProjectId, writableProjects, todayYmd])
+
+  // Tải Board / Cột Todo-InProgress / Thành viên được phép giao khi đổi dự án
   useEffect(() => {
     if (!visible || !projectId) {
       setBoardId('')
@@ -108,14 +209,36 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
 
         if (cancelled) return
 
-        const mappedMembers = (rawMembers ?? [])
-          .map((m) => ({
-            id: m.employeeId || m.id || '',
-            name: m.name || 'Thành viên',
-            email: m.email || '',
-          }))
-          .filter((m) => Boolean(m.id))
-        setMembers(mappedMembers)
+        const currentUserId = authStorage.getCurrentUserId()
+        const isCurrentUserAdmin = authStorage.isAdmin()
+        const proj = writableProjects.find((p) => p.id === projectId)
+        const mappedOptions = (rawMembers ?? [])
+          .map(mapProjectMemberToAssigneeOption)
+          .filter((m): m is TaskAssigneeOption => Boolean(m))
+
+        const isCurrentUserManager =
+          isCurrentUserAdmin ||
+          Boolean(
+            currentUserId &&
+              proj?.managerId &&
+              proj.managerId.toLowerCase() === currentUserId.toLowerCase(),
+          ) ||
+          mappedOptions.some(
+            (m) =>
+              (m.isProjectManager || m.isDepartmentManager) &&
+              [m.id, m.userId, m.employeeId]
+                .filter(Boolean)
+                .some((id) => String(id).toLowerCase() === (currentUserId || '').toLowerCase()),
+          )
+
+        const assignable = mappedOptions.filter((m) =>
+          canAssignMember(m, {
+            currentUserId,
+            isCurrentUserAdmin,
+            isCurrentUserManager,
+          }),
+        )
+        setMembers(assignable)
 
         const targetBoard = boards?.find((b) => b.isDefault) ?? boards?.[0]
         if (!targetBoard) {
@@ -130,12 +253,14 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
         const boardDetail = await projectService.getBoard(projectId, targetBoard.id)
         if (cancelled) return
 
-        const boardCols = (boardDetail?.columns ?? []).map((c: any) => ({
-          id: c.id,
-          name: c.name,
-        }))
-        setColumns(boardCols)
-        setColumnId(boardCols[0]?.id ?? '')
+        const validCols = (boardDetail?.columns ?? [])
+          .filter(isInitialCreateColumn)
+          .map((c: any) => ({
+            id: c.id,
+            name: c.name,
+          }))
+        setColumns(validCols)
+        setColumnId(validCols[0]?.id ?? '')
       } catch (err: any) {
         if (!cancelled) {
           setError(
@@ -152,7 +277,29 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
     return () => {
       cancelled = true
     }
-  }, [visible, projectId])
+  }, [visible, projectId, writableProjects])
+
+  const handleChangeProject = (nextProjectId: string) => {
+    setProjectId(nextProjectId)
+    setAssigneeIds([])
+    const nextProj = writableProjects.find((p) => p.id === nextProjectId)
+    const baseYmd = startDate || format(initialDate ?? new Date(), 'yyyy-MM-dd')
+    const clamped = clampDatesToProject(baseYmd, todayYmd, nextProj)
+    setStartDate(clamped.start)
+    setDueDate(clamped.due)
+    setDateHint(clamped.adjustedNote)
+  }
+
+  const applyDurationDays = (daysToAdd: number) => {
+    const base = startDate || todayYmd
+    let targetDue = format(addDays(parseISO(base), daysToAdd), 'yyyy-MM-dd')
+    if (targetDue < todayYmd) targetDue = todayYmd
+    const pEnd = toYmd(selectedProject?.endDate)
+    if (pEnd && targetDue > pEnd) {
+      targetDue = pEnd
+    }
+    setDueDate(targetDue)
+  }
 
   const toggleAssignee = (id: string) => {
     setAssigneeIds((prev) =>
@@ -167,7 +314,7 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
       return
     }
     if (!boardId || !columnId) {
-      setError('Không tìm thấy cột Kanban hợp lệ cho dự án đã chọn.')
+      setError('Không tìm thấy cột Cần làm / Đang thực hiện cho dự án đã chọn.')
       return
     }
     if (!title.trim()) {
@@ -221,6 +368,11 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
     }
   }
 
+  const projStartYmd = toYmd(selectedProject?.startDate)
+  const projEndYmd = toYmd(selectedProject?.endDate)
+  const maxAllowedDate = projEndYmd ?? undefined
+  const isSelectedProjectExpired = Boolean(projEndYmd && projEndYmd < todayYmd)
+
   return (
     <CModal visible={visible} onClose={onClose} alignment="center" size="lg">
       <form onSubmit={(e) => void handleSubmit(e)}>
@@ -228,7 +380,7 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
           <CModalTitle className="d-flex align-items-center gap-2 fs-5 fw-bold">
             <CIcon icon={cilCalendar} className="text-primary" />
             <span>
-              Tạo nhanh công việc
+              Tạo nhanh công việc trên Lịch
               {initialDate ? ` (${format(initialDate, 'dd/MM/yyyy')})` : ''}
             </span>
           </CModalTitle>
@@ -241,9 +393,23 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
             </CAlert>
           )}
 
+          {isSelectedProjectExpired && !error && (
+            <CAlert color="warning" className="py-2 small">
+              <strong>Dự án đã quá hạn ({formatViShort(projEndYmd)}):</strong> Hệ thống tạm khóa
+              tạo công việc mới. Vui lòng chọn dự án khác hoặc nhờ Quản lý dự án gia hạn dự án này
+              trước.
+            </CAlert>
+          )}
+
+          {dateHint && !error && !isSelectedProjectExpired && (
+            <CAlert color="info" className="py-2 small">
+              {dateHint}
+            </CAlert>
+          )}
+
           {writableProjects.length === 0 ? (
             <CAlert color="warning" className="mb-0">
-              Hiện chưa có dự án nào ở trạng thái Đang lập kế hoạch hoặc Đang thực hiện để tạo công việc mới.
+              Hiện chưa có dự án nào đang hoạt động để tạo công việc mới.
             </CAlert>
           ) : (
             <div className="row g-3">
@@ -253,22 +419,25 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
                 </CFormLabel>
                 <CFormSelect
                   value={projectId}
-                  onChange={(e) => {
-                    setProjectId(e.target.value)
-                    setAssigneeIds([])
-                  }}
+                  onChange={(e) => handleChangeProject(e.target.value)}
                   style={{ minHeight: '38px' }}
                 >
-                  {writableProjects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} {p.code ? `(${p.code})` : ''}
-                    </option>
-                  ))}
+                  {writableProjects.map((p) => {
+                    const s = formatViShort(toYmd(p.startDate))
+                    const eYmd = toYmd(p.endDate)
+                    const e = formatViShort(eYmd)
+                    const expiredTag = eYmd && eYmd < todayYmd ? ' [Quá hạn — cần gia hạn]' : ''
+                    return (
+                      <option key={p.id} value={p.id}>
+                        {p.name} {p.code ? `(${p.code})` : ''} — [{s} → {e}]{expiredTag}
+                      </option>
+                    )
+                  })}
                 </CFormSelect>
               </div>
 
               <div className="col-12 col-md-5">
-                <CFormLabel className="fw-semibold small">Cột trạng thái ban đầu</CFormLabel>
+                <CFormLabel className="fw-semibold small">Cột quy trình ban đầu</CFormLabel>
                 <CFormSelect
                   value={columnId}
                   onChange={(e) => setColumnId(e.target.value)}
@@ -301,7 +470,12 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
                 <CFormInput
                   type="date"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  min={projStartYmd ?? undefined}
+                  max={maxAllowedDate}
+                  onChange={(e) => {
+                    setStartDate(e.target.value)
+                    setDateHint(null)
+                  }}
                   style={{ minHeight: '38px' }}
                 />
               </div>
@@ -311,9 +485,40 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
                 <CFormInput
                   type="date"
                   value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
+                  min={startDate && startDate > todayYmd ? startDate : projStartYmd && projStartYmd > todayYmd ? projStartYmd : todayYmd}
+                  max={maxAllowedDate}
+                  onChange={(e) => {
+                    setDueDate(e.target.value)
+                    setDateHint(null)
+                  }}
                   style={{ minHeight: '38px' }}
                 />
+                <div className="d-flex flex-wrap gap-1 mt-1">
+                  <button
+                    type="button"
+                    className="btn btn-light border btn-sm py-0 px-2"
+                    style={{ fontSize: '11px' }}
+                    onClick={() => applyDurationDays(0)}
+                  >
+                    Trong ngày
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-light border btn-sm py-0 px-2"
+                    style={{ fontSize: '11px' }}
+                    onClick={() => applyDurationDays(2)}
+                  >
+                    +3 ngày
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-light border btn-sm py-0 px-2"
+                    style={{ fontSize: '11px' }}
+                    onClick={() => applyDurationDays(6)}
+                  >
+                    +1 tuần
+                  </button>
+                </div>
               </div>
 
               <div className="col-12 col-sm-4">
@@ -350,7 +555,7 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
                   </div>
                 ) : members.length === 0 ? (
                   <div className="small text-secondary">
-                    Chưa có thành viên nào trong dự án này.
+                    Không có thành viên khả dụng để phân công trong dự án này.
                   </div>
                 ) : (
                   <div
@@ -386,7 +591,12 @@ export const QuickCreateCalendarTaskModal: React.FC<QuickCreateCalendarTaskModal
           <CButton
             type="submit"
             color="primary"
-            disabled={submitting || loadingProjectMeta || writableProjects.length === 0}
+            disabled={
+              submitting ||
+              loadingProjectMeta ||
+              writableProjects.length === 0 ||
+              isSelectedProjectExpired
+            }
             style={{ minHeight: '38px' }}
           >
             {submitting ? (

@@ -18,10 +18,12 @@ import {
   DayTaskEntry,
   formatDisplayDate,
   getInitials,
+  getTaskCardVisualStyle,
   getTasksForDay,
   normalizeStatus,
   renderPriorityBadge,
   renderStatusBadge,
+  renderTaskRelationBadge,
 } from '../calendarHelpers'
 
 interface CalendarAgendaViewProps {
@@ -29,10 +31,13 @@ interface CalendarAgendaViewProps {
   tasks: CalendarTaskDto[]
   canCreate: boolean
   hasActiveFilters: boolean
+  showRelationBadge?: boolean
   onSelectTask: (task: CalendarTaskDto) => void
   onRemindTask?: (task: CalendarTaskDto) => void
   onQuickCreateOnDay?: (day: Date) => void
   onClearFilters: () => void
+  onShowWiderScope?: () => void
+  widerScopeLabel?: string
 }
 
 export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
@@ -40,10 +45,13 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
   tasks,
   canCreate,
   hasActiveFilters,
+  showRelationBadge = false,
   onSelectTask,
   onRemindTask,
   onQuickCreateOnDay,
   onClearFilters,
+  onShowWiderScope,
+  widerScopeLabel,
 }) => {
   const groupedDays = useMemo(() => {
     const today = new Date()
@@ -111,9 +119,22 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
         <p className="text-secondary small mb-3">
           {hasActiveFilters
             ? 'Thử xóa bớt bộ lọc hoặc chuyển sang tuần/tháng khác để xem thêm công việc.'
-            : 'Lịch biểu của kỳ này hiện đang trống.'}
+            : 'Danh sách của kỳ này hiện đang trống.'}
+          {onShowWiderScope && widerScopeLabel
+            ? ' Bạn đang xem phạm vi cá nhân nên chưa thấy việc của đồng nghiệp.'
+            : ''}
         </p>
-        <div className="d-flex justify-content-center gap-2">
+        <div className="d-flex flex-wrap justify-content-center gap-2">
+          {onShowWiderScope && widerScopeLabel && (
+            <CButton
+              color="dark"
+              variant="outline"
+              onClick={onShowWiderScope}
+              style={{ minHeight: '38px' }}
+            >
+              {widerScopeLabel}
+            </CButton>
+          )}
           {hasActiveFilters && (
             <CButton
               color="secondary"
@@ -191,6 +212,7 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
                   const t = entry.task
                   const isDone = normalizeStatus(t.status) === 'Done'
                   const isOverdue = Boolean(t.isOverdue) && !isDone
+                  const cardStyle = getTaskCardVisualStyle(t)
 
                   return (
                     <div
@@ -204,14 +226,13 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
                           onSelectTask(t)
                         }
                       }}
-                      className={`p-3 rounded-3 border ${
-                        isOverdue
-                          ? 'border-danger-subtle bg-danger bg-opacity-10'
-                          : isDone
-                            ? 'border-success-subtle bg-light opacity-75'
-                            : 'border-secondary-subtle bg-white'
-                      }`}
-                      style={{ cursor: 'pointer' }}
+                      className="p-3 rounded-3"
+                      style={{
+                        cursor: 'pointer',
+                        backgroundColor: cardStyle.backgroundColor,
+                        border: `1px solid ${cardStyle.borderColor}`,
+                        opacity: cardStyle.opacity,
+                      }}
                     >
                       <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
                         <div className="d-flex align-items-center gap-2">
@@ -225,7 +246,8 @@ export const CalendarAgendaView: React.FC<CalendarAgendaViewProps> = ({
                           </span>
                         </div>
 
-                        <div className="d-flex align-items-center gap-2">
+                        <div className="d-flex align-items-center gap-2 flex-wrap">
+                          {renderTaskRelationBadge(t, showRelationBadge)}
                           {renderStatusBadge(t.status)}
                           {renderPriorityBadge(t.priority)}
                           {!isDone && t.canRemind && onRemindTask && (

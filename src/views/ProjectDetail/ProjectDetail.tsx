@@ -1,8 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
+  CAlert,
   CButton,
   CCard,
   CCardBody,
+  CFormInput,
+  CFormLabel,
+  CModal,
+  CModalBody,
+  CModalFooter,
+  CModalHeader,
+  CModalTitle,
   CSpinner,
 } from '@coreui/react'
 import {
@@ -18,7 +26,9 @@ import ProjectDetailTabs from './components/ProjectDetailTabs'
 
 import ProjectDeleteModal from '../projects/components/ProjectDeleteModal'
 import ProjectEditDrawer from '../projects/components/ProjectEditDrawer'
-import ProjectStatusModal from '../projects/components/ProjectStatusModal'
+import ProjectStatusModal, {
+  ForceCompletePromptState,
+} from '../projects/components/ProjectStatusModal'
 
 import { useProjectActions } from '../projects/hooks/useProjectActions'
 import { projectService } from 'src/services/projectService'
@@ -70,6 +80,26 @@ const PRIORITY_NUM_MAP: Record<
   Critical: 4,
 }
 
+const getTodayLocalYmd = () => {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const toYmd = (value?: string | null) => {
+  if (!value) return ''
+  return value.length >= 10 ? value.slice(0, 10) : ''
+}
+
+const formatViDate = (value?: string | null) => {
+  const ymd = toYmd(value)
+  if (!ymd) return ''
+  const [y, m, d] = ymd.split('-')
+  return `${d}/${m}/${y}`
+}
+
 const ProjectDetailInner: React.FC<{
   projectId: string
 }> = ({ projectId }) => {
@@ -93,6 +123,11 @@ const ProjectDetailInner: React.FC<{
   const [showEdit, setShowEdit] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showStatusModal, setShowStatusModal] = useState(false)
+  const [forceCompletePrompt, setForceCompletePrompt] =
+    useState<ForceCompletePromptState | null>(null)
+  const [showExtendModal, setShowExtendModal] = useState(false)
+  const [extendEndDate, setExtendEndDate] = useState('')
+  const [extendingProject, setExtendingProject] = useState(false)
   const [requestingActivation, setRequestingActivation] = useState(false)
   const [localActivationRequested, setLocalActivationRequested] = useState(false)
 
@@ -344,11 +379,86 @@ const ProjectDetailInner: React.FC<{
     (project.allowedActions ?? []).map((a) => String(a).trim().toLowerCase()),
   )
   const canStartProject = allowedSet.has('start')
-  const canReturnToPlanning = allowedSet.has('planning')
-  const canManageStatus = ['start', 'planning', 'complete', 'hold', 'resume', 'cancel', 'reopen'].some((a) =>
+  const canCompleteProject = allowedSet.has('complete') && project.status === 'Active'
+  const canManageStatus = ['start', 'complete', 'hold', 'resume', 'cancel', 'reopen'].some((a) =>
     allowedSet.has(a),
   )
   const canEditProject = permissions.can(project, 'edit')
+  const allTasksCompleted =
+    Boolean(progress) &&
+    (progress?.totalTasks ?? 0) > 0 &&
+    progress?.completedTasks === progress?.totalTasks &&
+    (progress?.incompleteTaskCount ?? 0) === 0 &&
+    progress?.overallProgress === 100
+
+  const handleQuickCompleteProject = async () => {
+    const confirmed = await confirmToast({
+      title: `Hoàn thành dự án "${project.name}"?`,
+      description: `Tất cả ${progress?.totalTasks ?? 0} công việc trong dự án đã hoàn thành. Sau khi đóng, dự án sẽ chuyển sang chế độ chỉ đọc (có thể mở lại sau nếu cần).`,
+      confirmText: 'Xác nhận hoàn thành',
+      cancelText: 'Để sau',
+      variant: 'info',
+    })
+    if (!confirmed) return
+
+    const result = await actions.complete(project.id, false)
+    if (result.success) {
+      toast.success('Đã đánh dấu hoàn thành dự án thành công.')
+      await refetch()
+    } else if (result.error) {
+      toast.error(result.error)
+    }
+  }
+  const todayLocalYmd = getTodayLocalYmd()
+  const projectEndYmd = toYmd(project.endDate)
+  const isProjectExpired =
+    (project.status === 'Active' || project.status === 'Planning') &&
+    Boolean(projectEndYmd) &&
+    projectEndYmd < todayLocalYmd
+
+  const handleOpenExtendModal = () => {
+    setExtendEndDate(todayLocalYmd)
+    setShowExtendModal(true)
+  }
+
+  const handleExtendProjectSubmit = async () => {
+    if (!extendEndDate) {
+      toast.error('Vui lòng chọn ngày kết thúc mới cho dự án.')
+      return
+    }
+    if (extendEndDate < todayLocalYmd) {
+      toast.error('Ngày kết thúc mới phải từ hôm nay trở đi.')
+      return
+    }
+    if (project.startDate && extendEndDate < toYmd(project.startDate)) {
+      toast.error('Ngày kết thúc mới không được nhỏ hơn ngày bắt đầu dự án.')
+      return
+    }
+
+    try {
+      setExtendingProject(true)
+      const priority: ProjectPriority =
+        PRIORITY_NUM_MAP[toProjectPriorityLabel(project.priority)]
+      await projectService.updateProject(project.id, {
+        name: project.name,
+        description: project.description || undefined,
+        startDate: project.startDate ? `${toYmd(project.startDate)}T00:00:00Z` : null,
+        endDate: `${extendEndDate}T00:00:00Z`,
+        priority,
+      })
+      setShowExtendModal(false)
+      toast.success('Đã gia hạn dự án thành công.')
+      await refetch()
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.response?.data?.error?.description ||
+          'Không thể gia hạn dự án.',
+      )
+    } finally {
+      setExtendingProject(false)
+    }
+  }
 
   const runDetailStatusAction = async (
     action: () => Promise<{
@@ -359,6 +469,7 @@ const ProjectDetailInner: React.FC<{
   ) => {
     const result = await action()
     if (result.success) {
+      setForceCompletePrompt(null)
       setShowStatusModal(false)
       toast.success('Cập nhật trạng thái dự án thành công.')
       await refetch()
@@ -370,6 +481,7 @@ const ProjectDetailInner: React.FC<{
   const handleCompleteProjectInDetail = async () => {
     const result = await actions.complete(project.id, false)
     if (result.success) {
+      setForceCompletePrompt(null)
       setShowStatusModal(false)
       toast.success('Đã hoàn thành dự án thành công.')
       await refetch()
@@ -378,29 +490,28 @@ const ProjectDetailInner: React.FC<{
 
     if (result.errorCode === 'Project.IncompleteTasksExist') {
       const match = result.error?.match(/(\d+)/)
-      const countText = match ? `${match[1]} công việc` : 'một số công việc'
-      const confirmed = await confirmToast({
-        title: `Dự án "${project.name}" vẫn còn ${countText} chưa hoàn thành`,
-        description: 'Bạn vẫn muốn đánh dấu hoàn thành dự án này ngay bây giờ?',
-        confirmText: 'Vẫn hoàn thành',
-        cancelText: 'Hủy',
-        variant: 'warning',
+      const incompleteCount = match ? Number(match[1]) : 0
+      setForceCompletePrompt({
+        incompleteCount,
+        message: result.error ?? undefined,
       })
-      if (!confirmed) return
-
-      const forcedResult = await actions.complete(project.id, true)
-      if (forcedResult.success) {
-        setShowStatusModal(false)
-        toast.success('Đã hoàn thành dự án thành công.')
-        await refetch()
-      } else if (forcedResult.error) {
-        toast.error(forcedResult.error)
-      }
       return
     }
 
     if (result.error) {
       toast.error(result.error)
+    }
+  }
+
+  const handleConfirmForceCompleteInDetail = async (reason: string) => {
+    const forcedResult = await actions.complete(project.id, true, reason)
+    if (forcedResult.success) {
+      setForceCompletePrompt(null)
+      setShowStatusModal(false)
+      toast.success('Đã hoàn thành dự án thành công.')
+      await refetch()
+    } else if (forcedResult.error) {
+      toast.error(forcedResult.error)
     }
   }
 
@@ -429,6 +540,50 @@ const ProjectDetailInner: React.FC<{
       ===================================================== */}
 
    
+
+      {canCompleteProject && allTasksCompleted && (
+        <CAlert
+          color="success"
+          className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 py-2 px-3 small"
+        >
+          <div>
+            <strong>Tất cả {progress?.totalTasks}/{progress?.totalTasks} công việc đã hoàn thành (100%):</strong>{' '}
+            Bạn có thể đóng và đánh dấu Hoàn thành dự án ngay, hoặc bỏ qua nếu vẫn cần thêm công việc mới.
+          </div>
+          <CButton
+            color="success"
+            size="sm"
+            className="text-white fw-semibold flex-shrink-0"
+            disabled={actions.loading}
+            onClick={() => void handleQuickCompleteProject()}
+          >
+            {actions.loading ? <CSpinner size="sm" /> : 'Đánh dấu Hoàn thành dự án'}
+          </CButton>
+        </CAlert>
+      )}
+
+      {isProjectExpired && (
+        <CAlert
+          color="warning"
+          className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 py-2 px-3 small"
+        >
+          <div>
+            <strong>Dự án đã quá hạn (hạn kết thúc: {formatViDate(project.endDate)}):</strong>{' '}
+            Hệ thống tạm khóa tạo/nhập công việc mới và dời hạn công việc vượt quá ngày kết thúc dự án.
+            Các công việc hiện có vẫn được phép xử lý, duyệt và hoàn thành bình thường.
+          </div>
+          {canEditProject && (
+            <CButton
+              color="warning"
+              size="sm"
+              className="fw-semibold flex-shrink-0"
+              onClick={handleOpenExtendModal}
+            >
+              Gia hạn dự án nhanh
+            </CButton>
+          )}
+        </CAlert>
+      )}
 
       {project.hasInvalidManager && canManageStatus && (
         <div className="alert alert-warning border-warning d-flex align-items-start gap-2 mb-3 py-2 px-3 small">
@@ -582,19 +737,64 @@ const ProjectDetailInner: React.FC<{
         allowedActions={project.allowedActions}
         progress={progress?.overallProgress ?? 0}
         loading={actions.loading}
-        onClose={() => setShowStatusModal(false)}
+        forceCompletePrompt={forceCompletePrompt}
+        onClose={() => {
+          setForceCompletePrompt(null)
+          setShowStatusModal(false)
+        }}
         onStart={() => void runDetailStatusAction(() => actions.start(project.id))}
         onHold={(reason) => void runDetailStatusAction(() => actions.hold(project.id, reason))}
         onResume={() => void runDetailStatusAction(() => actions.resume(project.id))}
-        onReturnToPlanning={
-          canReturnToPlanning
-            ? () => void runDetailStatusAction(() => actions.returnToPlanning(project.id))
-            : undefined
-        }
         onComplete={() => void handleCompleteProjectInDetail()}
+        onConfirmForceComplete={(reason) => void handleConfirmForceCompleteInDetail(reason)}
+        onCancelForceComplete={() => setForceCompletePrompt(null)}
         onCancel={(reason) => void runDetailStatusAction(() => actions.cancel(project.id, reason))}
         onReopen={() => void runDetailStatusAction(() => actions.reopen(project.id))}
       />
+
+      <CModal
+        visible={showExtendModal}
+        onClose={() => !extendingProject && setShowExtendModal(false)}
+        alignment="center"
+      >
+        <CModalHeader>
+          <CModalTitle>Gia hạn thời gian dự án</CModalTitle>
+        </CModalHeader>
+        <CModalBody>
+          <div className="small text-body-secondary mb-3">
+            Dự án <strong>{project.name}</strong> đã hết hạn vào ngày{' '}
+            <strong>{formatViDate(project.endDate)}</strong>. Chọn ngày kết thúc mới để mở khóa tạo
+            công việc mới và dời hạn công việc.
+          </div>
+          <CFormLabel htmlFor="detail-extend-end-date" className="fw-semibold">
+            Ngày kết thúc mới <span className="text-danger">*</span>
+          </CFormLabel>
+          <CFormInput
+            id="detail-extend-end-date"
+            type="date"
+            min={todayLocalYmd}
+            value={extendEndDate}
+            disabled={extendingProject}
+            onChange={(e) => setExtendEndDate(e.target.value)}
+          />
+        </CModalBody>
+        <CModalFooter>
+          <CButton
+            color="light"
+            disabled={extendingProject}
+            onClick={() => setShowExtendModal(false)}
+          >
+            Hủy
+          </CButton>
+          <CButton
+            color="primary"
+            disabled={extendingProject || !extendEndDate}
+            onClick={() => void handleExtendProjectSubmit()}
+          >
+            {extendingProject ? <CSpinner size="sm" /> : 'Lưu gia hạn'}
+          </CButton>
+        </CModalFooter>
+      </CModal>
     </div>
   )
 }

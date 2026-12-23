@@ -229,10 +229,10 @@ export const projectService = {
   },
 
   /** POST /api/v1/projects/{projectId}/complete */
-  async complete(projectId: string, force = false): Promise<void> {
+  async complete(projectId: string, force = false, reason?: string): Promise<void> {
     await axiosClient.post(
       `${BASE_URL}/${projectId}/complete`,
-      null,
+      reason ? { reason } : null,
       force ? { params: { force: true } } : undefined,
     )
   },

@@ -2,6 +2,8 @@ import React from 'react'
 import { CBadge } from '@coreui/react'
 import { format } from 'date-fns'
 import {
+  CalendarRelationFilter,
+  CalendarScopeMode,
   CalendarSpanType,
   CalendarTaskDto,
   CalendarTaskPriority,
@@ -101,6 +103,178 @@ export const renderPriorityBadge = (priority: CalendarTaskPriority | string | nu
     )
   }
   return <CBadge color="secondary">Thấp</CBadge>
+}
+
+export interface TaskCardVisualStyle {
+  backgroundColor: string
+  borderColor: string
+  opacity?: number
+}
+
+export const TASK_RELATION_COLORS = {
+  assignedToMe: {
+    cardBg: '#e8f2ff',
+    cardBorder: '#9ec5fe',
+    badgeBg: '#dbeafe',
+    badgeText: '#1e40af',
+    badgeBorder: '#93c5fd',
+  },
+  createdByMe: {
+    cardBg: '#f3edff',
+    cardBorder: '#c9b2ff',
+    badgeBg: '#ede9fe',
+    badgeText: '#6d28d9',
+    badgeBorder: '#c4b5fd',
+  },
+  colleague: {
+    cardBg: '#ffffff',
+    cardBorder: '#dee2e6',
+  },
+  overdue: {
+    cardBg: '#fdecec',
+    cardBorder: '#f5b5b5',
+  },
+  done: {
+    cardBg: '#f3f4f6',
+    cardBorder: '#dee2e6',
+  },
+} as const
+
+export const isTaskUnassigned = (task: CalendarTaskDto): boolean =>
+  (task.assignees ?? []).length === 0
+
+export const isTaskAssignedToMe = (task: CalendarTaskDto): boolean =>
+  Boolean(task.isAssignedToMe)
+
+export const isTaskDelegatedByMe = (task: CalendarTaskDto): boolean => {
+  if (typeof task.isDelegatedByMe === 'boolean') {
+    return task.isDelegatedByMe
+  }
+  const assigneesCount = (task.assignees ?? []).length
+  const hasOtherAssignee =
+    assigneesCount > 0 && (!task.isAssignedToMe || assigneesCount > 1)
+  return Boolean(task.isCreatedByMe && hasOtherAssignee)
+}
+
+export const matchesCalendarRoleScope = (
+  task: CalendarTaskDto,
+  scopeMode: CalendarScopeMode,
+  relationFilter: CalendarRelationFilter,
+  includeCreatedByMe = false,
+): boolean => {
+  if (relationFilter === 'assignedToMe') {
+    return isTaskAssignedToMe(task)
+  }
+  if (relationFilter === 'delegatedByMe') {
+    return isTaskDelegatedByMe(task)
+  }
+  if (relationFilter === 'colleague') {
+    return !isTaskUnassigned(task) && !isTaskAssignedToMe(task)
+  }
+  if (scopeMode === 'mine') {
+    return includeCreatedByMe
+      ? isTaskAssignedToMe(task) || Boolean(task.isCreatedByMe)
+      : isTaskAssignedToMe(task)
+  }
+  return true
+}
+
+export const getTaskCardVisualStyle = (task: CalendarTaskDto): TaskCardVisualStyle => {
+  const isDone = normalizeStatus(task.status) === 'Done'
+  if (isDone) {
+    return {
+      backgroundColor: TASK_RELATION_COLORS.done.cardBg,
+      borderColor: TASK_RELATION_COLORS.done.cardBorder,
+      opacity: 0.78,
+    }
+  }
+  if (task.isOverdue) {
+    return {
+      backgroundColor: TASK_RELATION_COLORS.overdue.cardBg,
+      borderColor: TASK_RELATION_COLORS.overdue.cardBorder,
+    }
+  }
+  if (isTaskAssignedToMe(task)) {
+    return {
+      backgroundColor: TASK_RELATION_COLORS.assignedToMe.cardBg,
+      borderColor: TASK_RELATION_COLORS.assignedToMe.cardBorder,
+    }
+  }
+  if (isTaskDelegatedByMe(task)) {
+    return {
+      backgroundColor: TASK_RELATION_COLORS.createdByMe.cardBg,
+      borderColor: TASK_RELATION_COLORS.createdByMe.cardBorder,
+    }
+  }
+  return {
+    backgroundColor: TASK_RELATION_COLORS.colleague.cardBg,
+    borderColor: TASK_RELATION_COLORS.colleague.cardBorder,
+  }
+}
+
+export const getTaskRelationTooltipVi = (task: CalendarTaskDto): string | null => {
+  if (isTaskUnassigned(task)) {
+    return task.isCreatedByMe
+      ? 'Bạn tạo (chưa giao người thực hiện)'
+      : 'Chưa có người nhận việc'
+  }
+  if (isTaskAssignedToMe(task) && isTaskDelegatedByMe(task)) {
+    return 'Bạn cùng thực hiện & giao cho thành viên khác'
+  }
+  if (isTaskAssignedToMe(task)) return 'Giao cho bạn thực hiện'
+  if (isTaskDelegatedByMe(task)) return 'Bạn giao cho thành viên khác'
+  return null
+}
+
+export const renderTaskRelationBadge = (
+  task: CalendarTaskDto,
+  showContextBadges = true,
+) => {
+  if (!showContextBadges) return null
+  if (isTaskAssignedToMe(task)) {
+    return (
+      <span
+        className="badge rounded-pill fw-semibold"
+        style={{
+          fontSize: '11px',
+          backgroundColor: TASK_RELATION_COLORS.assignedToMe.badgeBg,
+          color: TASK_RELATION_COLORS.assignedToMe.badgeText,
+          border: `1px solid ${TASK_RELATION_COLORS.assignedToMe.badgeBorder}`,
+        }}
+        title="Công việc giao cho bạn thực hiện"
+      >
+        Tôi làm
+      </span>
+    )
+  }
+  if (isTaskDelegatedByMe(task)) {
+    return (
+      <span
+        className="badge rounded-pill fw-semibold"
+        style={{
+          fontSize: '11px',
+          backgroundColor: TASK_RELATION_COLORS.createdByMe.badgeBg,
+          color: TASK_RELATION_COLORS.createdByMe.badgeText,
+          border: `1px solid ${TASK_RELATION_COLORS.createdByMe.badgeBorder}`,
+        }}
+        title="Công việc do bạn tạo hoặc phân công cho thành viên khác"
+      >
+        Tôi giao
+      </span>
+    )
+  }
+  if (isTaskUnassigned(task)) {
+    return (
+      <span
+        className="badge rounded-pill bg-warning bg-opacity-25 text-dark border border-warning-subtle fw-semibold"
+        style={{ fontSize: '11px' }}
+        title="Công việc chưa có người nhận"
+      >
+        Chưa giao
+      </span>
+    )
+  }
+  return null
 }
 
 export const renderStatusBadge = (status: CalendarTaskStatus | string | number) => {

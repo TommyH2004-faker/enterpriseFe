@@ -39,6 +39,7 @@ type AppLanguage = 'vi' | 'en'
 type ThemeMode = 'light' | 'dark' | 'auto'
 
 interface NotificationPreferences {
+  emailNotificationEnabled: boolean
   taskReminderEnabled: boolean
   projectNotificationEnabled: boolean
   mentionNotificationEnabled: boolean
@@ -174,8 +175,9 @@ const Settings: React.FC = () => {
     toast.success(COPY[language].savedAppearanceToast)
   }
 
-  // ---------- Notification Settings (S12: không dùng Web Push) ----------
+  // ---------- Notification Settings ----------
   const [notiSettings, setNotiSettings] = useState<NotificationPreferences>({
+    emailNotificationEnabled: true,
     taskReminderEnabled: true,
     projectNotificationEnabled: true,
     mentionNotificationEnabled: true,
@@ -191,6 +193,7 @@ const Settings: React.FC = () => {
       const res = await axiosClient.get<NotificationPreferences>('/api/notifications/settings')
       if (res.data) {
         setNotiSettings({
+          emailNotificationEnabled: res.data.emailNotificationEnabled ?? true,
           taskReminderEnabled: res.data.taskReminderEnabled ?? true,
           projectNotificationEnabled: res.data.projectNotificationEnabled ?? true,
           mentionNotificationEnabled: res.data.mentionNotificationEnabled ?? true,
@@ -211,11 +214,14 @@ const Settings: React.FC = () => {
     setSavingSettings(true)
     try {
       const res = await axiosClient.put<NotificationPreferences>('/api/notifications/settings', {
+        emailNotificationEnabled: notiSettings.emailNotificationEnabled,
         taskReminderEnabled: notiSettings.taskReminderEnabled,
         projectNotificationEnabled: notiSettings.projectNotificationEnabled,
         mentionNotificationEnabled: notiSettings.mentionNotificationEnabled,
       })
       setNotiSettings({
+        emailNotificationEnabled:
+          res.data.emailNotificationEnabled ?? notiSettings.emailNotificationEnabled,
         taskReminderEnabled: res.data.taskReminderEnabled ?? notiSettings.taskReminderEnabled,
         projectNotificationEnabled: res.data.projectNotificationEnabled ?? notiSettings.projectNotificationEnabled,
         mentionNotificationEnabled: res.data.mentionNotificationEnabled ?? notiSettings.mentionNotificationEnabled,
@@ -295,6 +301,33 @@ const Settings: React.FC = () => {
                   </div>
                 ) : (
                   <CForm>
+                    {/* Thông báo qua Email khi không trực tuyến */}
+                    <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
+                      <div className="flex-grow-1 me-3">
+                        <div className="d-flex align-items-center gap-2">
+                          <span className="fw-medium text-body" style={{ fontSize: '14px' }}>
+                            Thông báo qua Email (Gmail) khi không trực tuyến
+                          </span>
+                          <CBadge color="primary">Khuyên dùng</CBadge>
+                        </div>
+                        <div className="text-body-secondary mt-1" style={{ fontSize: '12px' }}>
+                          Tự động gửi email nhắc nhở khi bạn được giao công việc mới, được nhắc tên (@mention), có việc chờ duyệt/phản hồi hoặc sắp đến hạn trong lúc không mở ứng dụng.
+                        </div>
+                      </div>
+                      <CFormCheck
+                        type="checkbox"
+                        className="form-switch"
+                        id="emailNoti"
+                        checked={notiSettings.emailNotificationEnabled}
+                        onChange={(e) =>
+                          setNotiSettings((prev) => ({
+                            ...prev,
+                            emailNotificationEnabled: e.target.checked,
+                          }))
+                        }
+                      />
+                    </div>
+
                     {/* Thông báo dự án */}
                     <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
                       <div className="flex-grow-1 me-3">

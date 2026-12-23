@@ -74,6 +74,7 @@ const EmployeeManagementContent: React.FC = () => {
   }
 
   const openModal = () => {
+    api.resetFormErrors()
     setEditingEmployeeId(null)
     setFormData({
       ...emptyEmployeeUpdateForm,
@@ -87,6 +88,7 @@ const EmployeeManagementContent: React.FC = () => {
   }
 
   const openOnboardModal = (account: PendingAccountResponse) => {
+    api.resetFormErrors()
     setEditingEmployeeId(null)
     const defaultDeptId =
       account.requestedDepartmentId &&
@@ -110,6 +112,7 @@ const EmployeeManagementContent: React.FC = () => {
   }
 
   const handleSelectPendingAccount = (account: PendingAccountResponse) => {
+    api.resetFormErrors()
     setFormData((previous) => ({
       ...previous,
       employeeCode:
@@ -127,6 +130,7 @@ const EmployeeManagementContent: React.FC = () => {
   }
 
   const handleClearPendingAccount = () => {
+    api.resetFormErrors()
     setFormData((previous) => ({
       ...previous,
       pendingUserId: null,
@@ -134,6 +138,7 @@ const EmployeeManagementContent: React.FC = () => {
   }
 
   const editEmployee = (employee: EmployeeResponse) => {
+    api.resetFormErrors()
     setEditingEmployeeId(employee.id)
     setFormData({
       employeeCode: employee.employeeCode,
@@ -151,11 +156,13 @@ const EmployeeManagementContent: React.FC = () => {
   const handleChange = (
     field: keyof UpdateEmployeeRequest,
     value: string | boolean,
-  ) =>
+  ) => {
+    if (field !== 'isActive') api.clearFieldError(field)
     setFormData((previous) => ({
       ...previous,
       [field]: field === 'joinedDate' && !value ? null : value,
     }))
+  }
 
   const handleSave = async () => {
     if (api.loading) return
@@ -166,6 +173,7 @@ const EmployeeManagementContent: React.FC = () => {
       setVisible(false)
       setEditingEmployeeId(null)
       setFormData({ ...emptyEmployeeUpdateForm })
+      api.resetFormErrors()
     }
   }
 
@@ -333,7 +341,19 @@ const EmployeeManagementContent: React.FC = () => {
             positionsError={api.positionsError}
             pendingAccounts={api.pendingAccounts}
             formData={formData}
-            onClose={() => !api.loading && setVisible(false)}
+            fieldErrors={api.fieldErrors}
+            generalError={api.generalError}
+            onBlurField={(field) =>
+              api.validateField(formData, field, {
+                isEditing: Boolean(editingEmployeeId),
+                isOnboardingPending: !editingEmployeeId && Boolean(formData.pendingUserId),
+              })
+            }
+            onClose={() => {
+              if (api.loading) return
+              setVisible(false)
+              api.resetFormErrors()
+            }}
             onSave={() => void handleSave()}
             onChange={handleChange}
             onSelectPendingAccount={handleSelectPendingAccount}
@@ -432,7 +452,6 @@ const Employees: React.FC = () => {
 
   return (
     <div className="employees-page">
-      {/* Chỉ hiển thị thanh Tab Nhân viên / Chức vụ cho Admin hoặc người có quyền POSITION.VIEW */}
       {canViewPositionTab && (
         <CCard className="border-0 shadow-sm rounded-3 mb-4">
           <CCardBody className="p-2">
@@ -475,10 +494,8 @@ const Employees: React.FC = () => {
         </CCard>
       )}
 
-      {/* TAB 1: NHÂN VIÊN */}
       {(activeTab === 'employees' || !canViewPositionTab) && <EmployeeManagementContent />}
 
-      {/* TAB 2: CHỨC VỤ (Chỉ dành cho Admin / POSITION.VIEW) */}
       {canViewPositionTab && activeTab === 'positions' && (
         <div className="positions-tab-wrapper">
           <PositionRoleUser />

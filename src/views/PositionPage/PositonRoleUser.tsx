@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { CCard } from '@coreui/react'
 import toast from 'react-hot-toast'
@@ -6,6 +6,8 @@ import AppPagination from 'src/components/common/AppPagination'
 import ToastAlert from 'src/components/ToastAlert'
 import { useClientPagination } from 'src/hooks/usePagination'
 import { authStorage } from 'src/services/authStorage'
+import { departmentService } from 'src/services/departmentService'
+import { DepartmentResponse } from 'src/types/Department'
 import { saveLastErrorContext, type ErrorContextPayload } from 'src/utils/errorContext'
 import { usePositionFilters } from './hooks/usePositionFilters'
 import { usePositionForm } from './hooks/usePositionForm'
@@ -57,6 +59,14 @@ const PositionRoleUserInner = () => {
 
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [selectedPosition, setSelectedPosition] = useState<any>(null)
+  const [departments, setDepartments] = useState<DepartmentResponse[]>([])
+
+  useEffect(() => {
+    departmentService
+      .getAllDepartments(1, 200, { sortBy: 'Name', sortDescending: false }, { skipAuthRedirect403: true })
+      .then((res) => setDepartments(res.items ?? []))
+      .catch(() => setDepartments([]))
+  }, [])
 
   const openDeleteModal = (position: any) => {
     setSelectedPosition(position)
@@ -125,6 +135,7 @@ const PositionRoleUserInner = () => {
         visible={showModal}
         loading={loading}
         editingPosition={editingPosition}
+        departments={departments}
         form={form}
         formError={formError}
         onClose={closeModal}

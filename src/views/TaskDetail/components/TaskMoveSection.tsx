@@ -46,29 +46,24 @@ export const TaskMoveSection: React.FC<TaskMoveSectionProps> = ({
   const currentCol = columns.find((c) => c.id === currentColumnId)
   const currentKind = classifyColumn(currentCol)
 
-  // Khóa nếu không có quyền di chuyển việc này; Employee bị khóa ở Review/Done; Planning khóa chuyển cột
+  // Khóa nếu không có quyền di chuyển việc này; Employee bị khóa ở Done (Todo/InProgress/Review kéo qua lại tự do)
   const isSelectLocked =
     saving ||
     isProjectReadOnly ||
-    isProjectPlanning ||
     !canMove ||
-    (!isProjectManagerOrAdmin && (currentKind === 'review' || currentKind === 'done'))
+    (!isProjectManagerOrAdmin && currentKind === 'done')
 
   const isTargetDisabled = (col: TaskMoveColumn): boolean => {
     if (col.id === currentColumnId) return false
-    if (isProjectPlanning) return true
     const targetKind = classifyColumn(col)
 
-    // Không cho nhảy cóc từ Todo thẳng lên Review hoặc Done
-    if (currentKind === 'todo' && targetKind === 'review') return true
+    // Không cho nhảy cóc thẳng lên Done khi chưa ở Review
     if (targetKind === 'done' && currentKind !== 'review') return true
 
     if (!isProjectManagerOrAdmin) {
       if (targetKind === 'done') return true
-      if (currentKind === 'review' || currentKind === 'done') return true
+      if (currentKind === 'done') return true
     } else {
-      // PM/Admin tại Review: chỉ được Approve (-> Done) hoặc dùng nút Reject (không chuyển thẳng về Todo/InProgress)
-      if (currentKind === 'review' && targetKind !== 'done') return true
       // PM/Admin tại Done: Reopen chỉ về InProgress
       if (currentKind === 'done' && targetKind !== 'inprogress') return true
     }
@@ -96,21 +91,14 @@ export const TaskMoveSection: React.FC<TaskMoveSectionProps> = ({
           </option>
         ))}
       </select>
-      {isProjectPlanning && (
-        <div className="text-muted small mt-1" style={{ fontSize: '11px' }}>
-          Dự án đang ở giai đoạn Lên kế hoạch — chờ Quản lý dự án kích hoạt để chuyển cột.
-        </div>
-      )}
-      {!isProjectPlanning && !isProjectReadOnly && !canMove && (
+      {!isProjectReadOnly && !canMove && (
         <div className="text-muted small mt-1" style={{ fontSize: '11px' }}>
           Chỉ người được giao thực hiện, Quản lý dự án hoặc Quản trị viên mới được đổi trạng thái công việc này.
         </div>
       )}
-      {!isProjectPlanning && canMove && !isProjectManagerOrAdmin && (currentKind === 'review' || currentKind === 'done') && (
+      {canMove && !isProjectManagerOrAdmin && currentKind === 'done' && (
         <div className="text-muted small mt-1" style={{ fontSize: '11px' }}>
-          {currentKind === 'review'
-            ? 'Công việc đang chờ Quản lý dự án kiểm duyệt.'
-            : 'Công việc đã hoàn thành và bị khóa chuyển trạng thái.'}
+          Công việc đã hoàn thành và bị khóa chuyển trạng thái.
         </div>
       )}
     </div>

@@ -122,10 +122,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
     () => safeColumns.filter((column) => isInitialCreateColumn(column)),
     [safeColumns],
   )
-  const selectableCreateColumns = useMemo(
-    () => (isProjectPlanning ? createColumns.filter(isTodoColumn) : createColumns),
-    [createColumns, isProjectPlanning],
-  )
+  const selectableCreateColumns = createColumns
 
   const today = useMemo(() => {
     const now = new Date()
@@ -137,12 +134,8 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
     if (visible && !wasVisibleRef.current) {
       wasVisibleRef.current = true
       const todoCol = createColumns.find(isTodoColumn) || createColumns[0]
-      if (isProjectPlanning) {
-        setColumnId(selectableCreateColumns.find(isTodoColumn)?.id || '')
-      } else {
-        const preferred = selectableCreateColumns.find((c) => c.id === defaultColumnId)
-        setColumnId(preferred?.id || todoCol?.id || '')
-      }
+      const preferred = selectableCreateColumns.find((c) => c.id === defaultColumnId)
+      setColumnId(preferred?.id || todoCol?.id || '')
       setTitle('')
       setDescription('')
       setPriority(1)
@@ -198,7 +191,6 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
       )
     }
     if (dueDate && dueDate < today) return failValidation('Hạn hoàn thành không được ở trong quá khứ.')
-    if (startDate && startDate < today) return failValidation('Ngày bắt đầu không được ở trong quá khứ.')
 
     try {
       setSubmitting(true)
@@ -287,7 +279,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
               value={columnId}
               onChange={(e) => setColumnId(e.target.value)}
               className="bg-light"
-              disabled={selectableCreateColumns.length === 0 || isProjectPlanning}
+              disabled={selectableCreateColumns.length === 0}
             >
               {selectableCreateColumns.length === 0 ? (
                 <option value="">Không có cột Cần làm hoặc Đang thực hiện</option>
@@ -300,9 +292,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
               )}
             </CFormSelect>
             <div className="text-muted small mt-1">
-              {isProjectPlanning
-                ? 'Dự án đang ở giai đoạn Lên kế hoạch nên công việc mới được chuẩn bị ở cột Cần làm.'
-                : 'Công việc mới chỉ được tạo ở cột Cần làm hoặc Đang thực hiện; các cột Chờ duyệt và Hoàn thành dùng sau khi tạo.'}
+              Công việc mới được tạo ở cột Cần làm hoặc Đang thực hiện; các cột Chờ duyệt và Hoàn thành dùng sau khi tạo.
             </div>
           </div>
 

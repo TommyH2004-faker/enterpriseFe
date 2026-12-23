@@ -1,6 +1,6 @@
 import type { TaskAssigneeOption } from 'src/views/TaskDetail/components/TaskAssigneesSection'
 
-const ADMIN_ROLE_CODES = new Set(['SUPER_ADMIN', 'ADMINS', 'ADMIN', 'ADMINISTRATOR'])
+const ADMIN_ROLE_CODES = new Set(['SUPER_ADMIN', 'ORG_ADMIN'])
 
 export function mapProjectMemberToAssigneeOption(member: any): TaskAssigneeOption | null {
   const id = member?.id || member?.userId || member?.employeeId || ''

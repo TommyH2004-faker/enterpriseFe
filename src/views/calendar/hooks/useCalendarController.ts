@@ -1,4 +1,5 @@
-import { createElement, useCallback, useEffect, useMemo, useState } from 'react'
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { AlertTriangle } from 'lucide-react'
 import {
   addDays,
@@ -29,6 +30,7 @@ import {
   CalendarAiSummaryResponseDto,
   CalendarMemberWorkloadDto,
   CalendarMetaDto,
+  CalendarRelationFilter,
   CalendarScopeMode,
   CalendarSummaryDto,
   CalendarTaskDto,
@@ -40,6 +42,10 @@ import { ProjectSummary } from 'src/types/ProjectType/project'
 import type { TaskAssigneeOption } from 'src/views/TaskDetail/components/TaskAssigneesSection'
 import {
   formatDisplayDate,
+  isTaskUnassigned,
+  matchesCalendarRoleScope,
+  normalizePriority,
+  normalizeStatus,
   priorityToNumber,
   QuickSummaryBucket,
   toDateKey,
@@ -82,7 +88,18 @@ const saveStoredCalendarPrefs = (prefs: StoredCalendarPrefs) => {
   }
 }
 
+const normalizeVietnamese = (value: string): string =>
+  value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+
 export const useCalendarController = () => {
+  const [searchParams] = useSearchParams()
+  const urlProjectId = searchParams.get('projectId')?.trim() || ''
+  const urlScope = searchParams.get('scope')?.trim().toLowerCase() || ''
+
   const [meta, setMeta] = useState<CalendarMetaDto>(INITIAL_META)
   const [metaInitialized, setMetaInitialized] = useState(false)
 
@@ -90,25 +107,38 @@ export const useCalendarController = () => {
   const [viewMode, setViewMode] = useState<CalendarViewMode>('week')
   const [scopeMode, setScopeMode] = useState<CalendarScopeMode>('mine')
   const [includeCreatedByMe, setIncludeCreatedByMe] = useState(false)
+  const [searchQuery, setSearchQuery] = useState<string>('')
 
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [employees, setEmployees] = useState<EmployeeResponse[]>([])
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(() => urlProjectId)
   const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>('')
   const [unassignedOnly, setUnassignedOnly] = useState<boolean>(false)
   const [selectedStatus, setSelectedStatus] = useState<CalendarTaskStatus | ''>('')
   const [selectedPriority, setSelectedPriority] = useState<CalendarTaskPriority | ''>('')
+  const [relationFilter, setRelationFilter] = useState<CalendarRelationFilter>(null)
+  const [overdueGridFilter, setOverdueGridFilter] = useState<boolean>(false)
   const [activeBucket, setActiveBucket] = useState<QuickSummaryBucket>(null)
 
-  const [summary, setSummary] = useState<CalendarSummaryDto | null>(null)
+  const [rawSummary, setRawSummary] = useState<CalendarSummaryDto | null>(null)
   const [summaryLoading, setSummaryLoading] = useState<boolean>(true)
   const [tasks, setTasks] = useState<CalendarTaskDto[]>([])
-  const [unscheduledTasks, setUnscheduledTasks] = useState<CalendarTaskDto[]>([])
+  const [allOverdueTasks, setAllOverdueTasks] = useState<CalendarTaskDto[]>([])
+  const [allUnscheduledTasks, setAllUnscheduledTasks] = useState<CalendarTaskDto[]>([])
+  const [thisWeekSnapshotTasks, setThisWeekSnapshotTasks] = useState<CalendarTaskDto[] | null>(
+    null,
+  )
   const [workloadRows, setWorkloadRows] = useState<CalendarMemberWorkloadDto[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [loadingUnscheduled, setLoadingUnscheduled] = useState<boolean>(false)
   const [loadingWorkload, setLoadingWorkload] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
+
+  const hasLoadedGridOnceRef = useRef(false)
+  const hasLoadedWorkloadOnceRef = useRef(false)
+  const hasLoadedAttentionOnceRef = useRef(false)
+  const periodReqSeqRef = useRef(0)
+  const summaryReqSeqRef = useRef(0)
 
   // AI Summary Modal state
   const [aiModalVisible, setAiModalVisible] = useState(false)
@@ -140,7 +170,14 @@ export const useCalendarController = () => {
       }
 
       let resolvedScope: CalendarScopeMode = serverMeta.defaultScope
-      if (stored?.scopeMode) {
+      if (urlProjectId) {
+        if (urlScope === 'mine') {
+          resolvedScope = 'mine'
+        } else {
+          resolvedScope = serverMeta.canFilterByMember ? 'all' : 'project'
+        }
+        setSelectedProjectId(urlProjectId)
+      } else if (stored?.scopeMode) {
         if (!serverMeta.canFilterByMember && stored.scopeMode === 'all') {
           resolvedScope = serverMeta.defaultScope
         } else if (serverMeta.canFilterByMember && stored.scopeMode === 'project') {
@@ -150,7 +187,7 @@ export const useCalendarController = () => {
         }
       }
 
-      setSummary(initialSummary)
+      setRawSummary(initialSummary)
       setMeta(serverMeta)
       setViewMode(resolvedView)
       setScopeMode(resolvedScope)
@@ -164,7 +201,7 @@ export const useCalendarController = () => {
     } finally {
       setSummaryLoading(false)
     }
-  }, [])
+  }, [urlProjectId, urlScope])
 
   useEffect(() => {
     void bootstrapMetaAndSummary()
@@ -181,10 +218,81 @@ export const useCalendarController = () => {
   const handleChangeScopeMode = useCallback(
     (nextScope: CalendarScopeMode) => {
       setScopeMode(nextScope)
+      setRelationFilter(null)
       saveStoredCalendarPrefs({ viewMode, scopeMode: nextScope })
     },
     [viewMode],
   )
+
+  const handleSelectAllScope = useCallback(() => {
+    const widerScope: CalendarScopeMode = meta.canFilterByMember ? 'all' : 'project'
+    setScopeMode(widerScope)
+    setRelationFilter(null)
+    saveStoredCalendarPrefs({ viewMode, scopeMode: widerScope })
+  }, [meta.canFilterByMember, viewMode])
+
+  const handleToggleRelationFilter = useCallback(
+    (target: Exclude<CalendarRelationFilter, null>) => {
+      const widerScope: CalendarScopeMode = meta.canFilterByMember ? 'all' : 'project'
+
+      if (target === 'assignedToMe') {
+        const isCurrentlyMineOnly =
+          relationFilter === 'assignedToMe' ||
+          (scopeMode === 'mine' && relationFilter === null)
+        if (isCurrentlyMineOnly) {
+          setScopeMode(widerScope)
+          setRelationFilter(null)
+          saveStoredCalendarPrefs({ viewMode, scopeMode: widerScope })
+          return
+        }
+        setScopeMode('mine')
+        setRelationFilter(null)
+        saveStoredCalendarPrefs({ viewMode, scopeMode: 'mine' })
+        return
+      }
+
+      if (target === 'delegatedByMe') {
+        setRelationFilter((prev) => (prev === 'delegatedByMe' ? null : 'delegatedByMe'))
+        return
+      }
+
+      // target === 'colleague'
+      if (relationFilter === 'colleague') {
+        setRelationFilter(null)
+        return
+      }
+      if (scopeMode === 'mine') {
+        setScopeMode(widerScope)
+        saveStoredCalendarPrefs({ viewMode, scopeMode: widerScope })
+      }
+      setRelationFilter('colleague')
+    },
+    [meta.canFilterByMember, relationFilter, scopeMode, viewMode],
+  )
+
+  const handleToggleStatusFilter = useCallback((status: CalendarTaskStatus) => {
+    setSelectedStatus((prev) => {
+      const next = prev === status ? '' : status
+      if (next === 'Done') {
+        setOverdueGridFilter(false)
+      }
+      return next
+    })
+  }, [])
+
+  const handleTogglePriorityFilter = useCallback((priority: CalendarTaskPriority) => {
+    setSelectedPriority((prev) => (prev === priority ? '' : priority))
+  }, [])
+
+  const handleToggleOverdueGridFilter = useCallback(() => {
+    setOverdueGridFilter((prev) => {
+      const next = !prev
+      if (next) {
+        setSelectedStatus((curStatus) => (curStatus === 'Done' ? '' : curStatus))
+      }
+      return next
+    })
+  }, [])
 
   useEffect(() => {
     void projectService
@@ -225,77 +333,60 @@ export const useCalendarController = () => {
     [dateWindow],
   )
 
-  const loadAllCalendarData = useCallback(
+  const isWorkloadMode = viewMode === 'workload' && meta.canFilterByMember
+  const startStr = useMemo(() => format(dateWindow.start, 'yyyy-MM-dd'), [dateWindow.start])
+  const endStr = useMemo(() => format(dateWindow.end, 'yyyy-MM-dd'), [dateWindow.end])
+
+  const loadPeriodTasks = useCallback(
     async (silent = false) => {
       if (!metaInitialized) return
+      const reqId = ++periodReqSeqRef.current
 
       try {
-        if (!silent) {
-          setLoading(true)
-          setLoadingUnscheduled(true)
-        }
         setError(null)
+        const effectiveAssigneeId = meta.canFilterByMember
+          ? selectedAssigneeId || undefined
+          : undefined
 
-        const startStr = format(dateWindow.start, 'yyyy-MM-dd')
-        const endStr = format(dateWindow.end, 'yyyy-MM-dd')
-        const effectiveUnassigned = unassignedOnly || activeBucket === 'unassigned'
-
-        const summaryPromise = calendarService.getCalendarSummary({
-          scope: scopeMode,
-          projectId: selectedProjectId || undefined,
-          assigneeId: meta.canFilterByMember ? selectedAssigneeId || undefined : undefined,
-          includeCreatedByMe: scopeMode === 'mine' ? includeCreatedByMe : false,
-        })
-
-        if (viewMode === 'workload' && meta.canFilterByMember) {
-          if (!silent) setLoadingWorkload(true)
-          const [workloadRes, summaryRes] = await Promise.all([
-            calendarService.getCalendarWorkload({
-              startDate: startStr,
-              endDate: endStr,
-              projectId: selectedProjectId || undefined,
-              status: selectedStatus || undefined,
-              priority: selectedPriority || undefined,
-            }),
-            summaryPromise,
-          ])
+        if (isWorkloadMode) {
+          if (!silent && !hasLoadedWorkloadOnceRef.current) {
+            setLoadingWorkload(true)
+          }
+          const workloadRes = await calendarService.getCalendarWorkload({
+            startDate: startStr,
+            endDate: endStr,
+            projectId: selectedProjectId || undefined,
+            status: selectedStatus || undefined,
+            priority: selectedPriority || undefined,
+          })
+          if (reqId !== periodReqSeqRef.current) return
+          hasLoadedWorkloadOnceRef.current = true
           setMeta(workloadRes.meta)
           setWorkloadRows(workloadRes.rows)
-          setSummary(summaryRes)
-          setLoadingWorkload(false)
           return
         }
 
-        const [tasksRes, summaryRes, unscheduledRes] = await Promise.all([
-          calendarService.getCalendarTasks({
-            startDate: startStr,
-            endDate: endStr,
-            scope: scopeMode,
-            projectId: selectedProjectId || undefined,
-            assigneeId: meta.canFilterByMember ? selectedAssigneeId || undefined : undefined,
-            status: selectedStatus || undefined,
-            priority: selectedPriority || undefined,
-            includeCreatedByMe: scopeMode === 'mine' ? includeCreatedByMe : false,
-            unassignedOnly: effectiveUnassigned || undefined,
-          }),
-          summaryPromise,
-          calendarService.getUnscheduledTasks({
-            scope: scopeMode,
-            projectId: selectedProjectId || undefined,
-            assigneeId: meta.canFilterByMember ? selectedAssigneeId || undefined : undefined,
-            status: selectedStatus || undefined,
-            priority: selectedPriority || undefined,
-            includeCreatedByMe: scopeMode === 'mine' ? includeCreatedByMe : false,
-            unassignedOnly: effectiveUnassigned || undefined,
-          }),
-        ])
+        if (!silent && !hasLoadedGridOnceRef.current) {
+          setLoading(true)
+        }
 
+        // Luôn nạp trọn tập công việc trong phạm vi dự án được phép của kỳ hiện tại
+        // để chuyển đổi Tôi làm / Tôi giao / Đồng nghiệp / Cả dự án / Trạng thái / Ưu tiên mượt tức thì 0ms, không nháy bảng
+        const fetchScope: CalendarScopeMode = meta.canFilterByMember ? 'all' : 'project'
+        const tasksRes = await calendarService.getCalendarTasks({
+          startDate: startStr,
+          endDate: endStr,
+          scope: fetchScope,
+          projectId: selectedProjectId || undefined,
+          assigneeId: effectiveAssigneeId,
+        })
+
+        if (reqId !== periodReqSeqRef.current) return
+        hasLoadedGridOnceRef.current = true
         setMeta(tasksRes.meta)
         setTasks(tasksRes.items)
-        setSummary(summaryRes)
-        setUnscheduledTasks(unscheduledRes.items)
       } catch (err: any) {
-        if (!silent) {
+        if (!silent && reqId === periodReqSeqRef.current) {
           setError(
             err?.response?.data?.message ||
               err?.message ||
@@ -303,31 +394,144 @@ export const useCalendarController = () => {
           )
         }
       } finally {
-        setLoading(false)
-        setLoadingUnscheduled(false)
-        setLoadingWorkload(false)
+        if (reqId === periodReqSeqRef.current) {
+          setLoading(false)
+          setLoadingWorkload(false)
+        }
       }
     },
     [
       metaInitialized,
-      dateWindow.start,
-      dateWindow.end,
-      viewMode,
-      scopeMode,
+      isWorkloadMode,
+      startStr,
+      endStr,
       selectedProjectId,
       selectedAssigneeId,
       selectedStatus,
       selectedPriority,
-      includeCreatedByMe,
-      unassignedOnly,
-      activeBucket,
       meta.canFilterByMember,
     ],
   )
 
+  // Chỉ tải lại dữ liệu kỳ khi đổi khoảng ngày, dự án, thành viên (hoặc đổi status/priority ở chế độ Theo người)
+  const gridFetchTriggerKey = isWorkloadMode
+    ? `workload:${startStr}:${endStr}:${selectedProjectId}:${selectedStatus}:${selectedPriority}`
+    : `grid:${startStr}:${endStr}:${selectedProjectId}:${selectedAssigneeId}:${meta.canFilterByMember ? '1' : '0'}`
+
+  const loadPeriodTasksRef = useRef(loadPeriodTasks)
+  loadPeriodTasksRef.current = loadPeriodTasks
+
   useEffect(() => {
-    void loadAllCalendarData(false)
-  }, [loadAllCalendarData])
+    if (!metaInitialized) return
+    void loadPeriodTasksRef.current(false)
+  }, [metaInitialized, gridFetchTriggerKey])
+
+  const loadSummaryAndAttention = useCallback(
+    async (silent = false) => {
+      if (!metaInitialized) return
+      const reqId = ++summaryReqSeqRef.current
+
+      try {
+        if (!silent && !hasLoadedAttentionOnceRef.current) {
+          setLoadingUnscheduled(true)
+        }
+
+        const effectiveAssigneeId = meta.canFilterByMember
+          ? selectedAssigneeId || undefined
+          : undefined
+        const widerScope: CalendarScopeMode = meta.canFilterByMember ? 'all' : 'project'
+        const now = new Date()
+        const realWeekStartStr = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')
+        const realWeekEndStr = format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')
+        const periodCoversRealWeek =
+          startStr <= realWeekStartStr && endStr >= realWeekEndStr
+
+        const [summaryRes, overdueRes, unscheduledRes, weekRes] = await Promise.all([
+          calendarService
+            .getCalendarSummary({
+              scope: widerScope,
+              projectId: selectedProjectId || undefined,
+              assigneeId: effectiveAssigneeId,
+            })
+            .catch(() => null),
+          calendarService
+            .getCalendarTasks({
+              startDate: realWeekStartStr,
+              endDate: realWeekEndStr,
+              scope: widerScope,
+              projectId: selectedProjectId || undefined,
+              assigneeId: effectiveAssigneeId,
+              overdueOnly: true,
+            })
+            .catch(() => null),
+          calendarService
+            .getUnscheduledTasks({
+              scope: widerScope,
+              projectId: selectedProjectId || undefined,
+              assigneeId: effectiveAssigneeId,
+            })
+            .catch(() => null),
+          periodCoversRealWeek
+            ? Promise.resolve(null)
+            : calendarService
+                .getCalendarTasks({
+                  startDate: realWeekStartStr,
+                  endDate: realWeekEndStr,
+                  scope: widerScope,
+                  projectId: selectedProjectId || undefined,
+                  assigneeId: effectiveAssigneeId,
+                })
+                .catch(() => null),
+        ])
+
+        if (reqId !== summaryReqSeqRef.current) return
+        hasLoadedAttentionOnceRef.current = true
+        if (summaryRes) setRawSummary(summaryRes)
+        if (overdueRes) setAllOverdueTasks(overdueRes.items)
+        if (unscheduledRes) setAllUnscheduledTasks(unscheduledRes.items)
+        if (periodCoversRealWeek) {
+          setThisWeekSnapshotTasks(null)
+        } else if (weekRes) {
+          setThisWeekSnapshotTasks(weekRes.items)
+        }
+      } finally {
+        if (reqId === summaryReqSeqRef.current) {
+          setLoadingUnscheduled(false)
+        }
+      }
+    },
+    [
+      metaInitialized,
+      selectedProjectId,
+      selectedAssigneeId,
+      meta.canFilterByMember,
+      startStr,
+      endStr,
+    ],
+  )
+
+  const realWeekWindowKey = useMemo(() => {
+    const now = new Date()
+    const rwStart = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')
+    const rwEnd = format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')
+    return startStr <= rwStart && endStr >= rwEnd ? 'covered' : 'external'
+  }, [startStr, endStr])
+
+  const summaryFetchTriggerKey = `${selectedProjectId}:${selectedAssigneeId}:${meta.canFilterByMember ? '1' : '0'}:${realWeekWindowKey}`
+  const loadSummaryRef = useRef(loadSummaryAndAttention)
+  loadSummaryRef.current = loadSummaryAndAttention
+
+  useEffect(() => {
+    if (!metaInitialized) return
+    void loadSummaryRef.current(true)
+  }, [metaInitialized, summaryFetchTriggerKey])
+
+  const loadAllCalendarData = useCallback(
+    async (silent = true) => {
+      await Promise.all([loadPeriodTasks(silent), loadSummaryAndAttention(silent)])
+    },
+    [loadPeriodTasks, loadSummaryAndAttention],
+  )
 
   // Tự động làm mới ngầm khi có thay đổi Realtime trong dự án
   useEffect(() => {
@@ -397,39 +601,145 @@ export const useCalendarController = () => {
     meta.canFilterByMember,
   ])
 
-  const displayedTasks = useMemo(() => {
-    if (!activeBucket) return tasks
-    if (activeBucket === 'overdue') {
-      return tasks.filter((t) => t.isOverdue && t.status !== 'Done')
+  const overdueTasksForPanel = useMemo(
+    () =>
+      allOverdueTasks.filter((t) =>
+        matchesCalendarRoleScope(t, scopeMode, relationFilter, includeCreatedByMe),
+      ),
+    [allOverdueTasks, scopeMode, relationFilter, includeCreatedByMe],
+  )
+
+  const unscheduledTasks = useMemo(
+    () =>
+      allUnscheduledTasks.filter((t) =>
+        matchesCalendarRoleScope(t, scopeMode, relationFilter, includeCreatedByMe),
+      ),
+    [allUnscheduledTasks, scopeMode, relationFilter, includeCreatedByMe],
+  )
+
+  const summary = useMemo<CalendarSummaryDto | null>(() => {
+    if (!metaInitialized && !rawSummary) return null
+
+    const now = new Date()
+    const todayKey = format(now, 'yyyy-MM-dd')
+    const wStart = format(startOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')
+    const wEnd = format(endOfWeek(now, { weekStartsOn: 1 }), 'yyyy-MM-dd')
+    const periodCoversRealWeek = startStr <= wStart && endStr >= wEnd
+    const weekSource = periodCoversRealWeek ? tasks : (thisWeekSnapshotTasks ?? [])
+
+    let todayCount = 0
+    let thisWeekCount = 0
+
+    for (const t of weekSource) {
+      if (normalizeStatus(t.status) === 'Done') continue
+      if (!matchesCalendarRoleScope(t, scopeMode, relationFilter, includeCreatedByMe)) {
+        continue
+      }
+      const s = toDateKey(t.startDate) ?? toDateKey(t.dueDate)
+      const e = toDateKey(t.dueDate) ?? toDateKey(t.startDate)
+      if (!s || !e) continue
+      const effStart = s <= e ? s : e
+      const effEnd = s <= e ? e : s
+
+      if (effStart <= todayKey && effEnd >= todayKey) {
+        todayCount += 1
+      }
+      if (effStart <= wEnd && effEnd >= wStart) {
+        thisWeekCount += 1
+      }
     }
+
+    return {
+      meta,
+      overdue: overdueTasksForPanel.length,
+      today: todayCount,
+      thisWeek: thisWeekCount,
+      unscheduled: unscheduledTasks.length,
+      unassigned: meta.canFilterByMember ? (rawSummary?.unassigned ?? 0) : null,
+    }
+  }, [
+    metaInitialized,
+    rawSummary,
+    meta,
+    startStr,
+    endStr,
+    tasks,
+    thisWeekSnapshotTasks,
+    scopeMode,
+    relationFilter,
+    includeCreatedByMe,
+    overdueTasksForPanel.length,
+    unscheduledTasks.length,
+  ])
+
+  const bucketFilteredTasks = useMemo(() => {
+    let list = tasks.filter((t) =>
+      matchesCalendarRoleScope(t, scopeMode, relationFilter, includeCreatedByMe),
+    )
+
+    if (unassignedOnly || activeBucket === 'unassigned') {
+      list = list.filter((t) => isTaskUnassigned(t))
+    }
+
     if (activeBucket === 'today') {
       const todayKey = format(new Date(), 'yyyy-MM-dd')
-      return tasks.filter((t) => {
-        if (t.status === 'Done') return false
+      list = list.filter((t) => {
+        if (normalizeStatus(t.status) === 'Done') return false
         const s = toDateKey(t.startDate) ?? toDateKey(t.dueDate)
         const e = toDateKey(t.dueDate) ?? toDateKey(t.startDate)
         if (!s || !e) return false
-        return s <= todayKey && e >= todayKey
+        const effStart = s <= e ? s : e
+        const effEnd = s <= e ? e : s
+        return effStart <= todayKey && effEnd >= todayKey
       })
-    }
-    if (activeBucket === 'thisWeek') {
+    } else if (activeBucket === 'thisWeek') {
       const wStart = format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')
       const wEnd = format(endOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')
-      return tasks.filter((t) => {
-        if (t.status === 'Done') return false
+      list = list.filter((t) => {
+        if (normalizeStatus(t.status) === 'Done') return false
         const s = toDateKey(t.startDate) ?? toDateKey(t.dueDate)
         const e = toDateKey(t.dueDate) ?? toDateKey(t.startDate)
         if (!s || !e) return false
-        return s <= wEnd && e >= wStart
+        const effStart = s <= e ? s : e
+        const effEnd = s <= e ? e : s
+        return effStart <= wEnd && effEnd >= wStart
       })
     }
-    return tasks
-  }, [tasks, activeBucket])
 
-  const overdueTasksForPanel = useMemo(
-    () => tasks.filter((t) => t.isOverdue && t.status !== 'Done'),
-    [tasks],
-  )
+    if (selectedStatus) {
+      list = list.filter((t) => normalizeStatus(t.status) === selectedStatus)
+    }
+
+    if (selectedPriority) {
+      list = list.filter((t) => normalizePriority(t.priority) === selectedPriority)
+    }
+
+    if (overdueGridFilter) {
+      list = list.filter(
+        (t) => Boolean(t.isOverdue) && normalizeStatus(t.status) !== 'Done',
+      )
+    }
+
+    return list
+  }, [
+    tasks,
+    scopeMode,
+    includeCreatedByMe,
+    unassignedOnly,
+    activeBucket,
+    selectedStatus,
+    selectedPriority,
+    overdueGridFilter,
+    relationFilter,
+  ])
+
+  const displayedTasks = useMemo(() => {
+    const normalizedQuery = normalizeVietnamese(searchQuery.trim())
+    if (!normalizedQuery) return bucketFilteredTasks
+    return bucketFilteredTasks.filter((t) =>
+      normalizeVietnamese(t.title).includes(normalizedQuery),
+    )
+  }, [bucketFilteredTasks, searchQuery])
 
   const handleSelectBucket = (bucket: QuickSummaryBucket) => {
     setActiveBucket(bucket)
@@ -440,6 +750,9 @@ export const useCalendarController = () => {
       setCurrentDate(new Date())
     }
     if (bucket === 'unassigned') {
+      const widerScope: CalendarScopeMode = meta.canFilterByMember ? 'all' : 'project'
+      setScopeMode(widerScope)
+      setRelationFilter(null)
       setUnassignedOnly(true)
       setSelectedAssigneeId('')
     } else {
@@ -453,8 +766,19 @@ export const useCalendarController = () => {
     setUnassignedOnly(false)
     setSelectedStatus('')
     setSelectedPriority('')
+    setRelationFilter(null)
+    setOverdueGridFilter(false)
     setActiveBucket(null)
     setIncludeCreatedByMe(false)
+    setSearchQuery('')
+  }
+
+  const resolveTaskVersion = async (task: CalendarTaskDto): Promise<number> => {
+    if (typeof task.version === 'number' && task.version > 0) {
+      return task.version
+    }
+    const detail = await taskService.getTaskDetail(task.id).catch(() => null)
+    return detail?.version && detail.version > 0 ? detail.version : 1
   }
 
   const handleDropReschedule = async (
@@ -464,50 +788,62 @@ export const useCalendarController = () => {
   ) => {
     if (!meta.canDragReschedule || !task.canEdit) return
 
-    const deltaDays = differenceInCalendarDays(parseISO(targetDateKey), parseISO(sourceDateKey))
-    if (deltaDays === 0) return
-
+    const isFromUnscheduled = sourceDateKey === 'unscheduled'
     const origStartKey = toDateKey(task.startDate)
     const origDueKey = toDateKey(task.dueDate)
 
     let nextStartKey: string | null = origStartKey
     let nextDueKey: string | null = origDueKey
 
-    if (origStartKey && origDueKey) {
-      nextStartKey = format(addDays(parseISO(origStartKey), deltaDays), 'yyyy-MM-dd')
-      nextDueKey = format(addDays(parseISO(origDueKey), deltaDays), 'yyyy-MM-dd')
-    } else if (origDueKey) {
+    if (isFromUnscheduled) {
+      nextStartKey = origStartKey && origStartKey <= targetDateKey ? origStartKey : targetDateKey
       nextDueKey = targetDateKey
-    } else if (origStartKey) {
-      nextStartKey = targetDateKey
     } else {
-      nextStartKey = targetDateKey
-      nextDueKey = targetDateKey
+      const deltaDays = differenceInCalendarDays(parseISO(targetDateKey), parseISO(sourceDateKey))
+      if (deltaDays === 0) return
+
+      if (origStartKey && origDueKey) {
+        nextStartKey = format(addDays(parseISO(origStartKey), deltaDays), 'yyyy-MM-dd')
+        nextDueKey = format(addDays(parseISO(origDueKey), deltaDays), 'yyyy-MM-dd')
+      } else if (origDueKey) {
+        nextDueKey = targetDateKey
+      } else if (origStartKey) {
+        nextStartKey = targetDateKey
+      } else {
+        nextStartKey = targetDateKey
+        nextDueKey = targetDateKey
+      }
     }
 
     const nextStartIso = nextStartKey ? `${nextStartKey}T00:00:00Z` : null
     const nextDueIso = nextDueKey ? `${nextDueKey}T00:00:00Z` : null
 
     const previousTasks = tasks
-    setTasks((prev) =>
-      prev.map((item) =>
-        item.id === task.id
-          ? { ...item, startDate: nextStartIso, dueDate: nextDueIso }
-          : item,
-      ),
-    )
+    if (!isFromUnscheduled) {
+      setTasks((prev) =>
+        prev.map((item) =>
+          item.id === task.id
+            ? { ...item, startDate: nextStartIso, dueDate: nextDueIso }
+            : item,
+        ),
+      )
+    }
 
     try {
+      const version = await resolveTaskVersion(task)
       const res = await taskService.updateTask(task.id, {
         title: task.title,
         description: task.description ?? '',
         priority: priorityToNumber(task.priority),
         startDate: nextStartIso,
         dueDate: nextDueIso,
+        version,
       })
 
       toast.success(
-        `Đã dời lịch "${task.title}" sang ${formatDisplayDate(nextDueIso ?? nextStartIso)}`,
+        isFromUnscheduled
+          ? `Đã xếp lịch "${task.title}" vào ngày ${formatDisplayDate(nextDueIso)}`
+          : `Đã dời lịch "${task.title}" sang ${formatDisplayDate(nextDueIso ?? nextStartIso)}`,
       )
       if (res?.warnings && res.warnings.length > 0) {
         res.warnings.forEach((w) =>
@@ -526,8 +862,112 @@ export const useCalendarController = () => {
       toast.error(
         err?.response?.data?.message ||
           err?.message ||
-          'Không thể dời ngày công việc này. Đã khôi phục lại lịch cũ.',
+          'Không thể cập nhật ngày công việc này. Vui lòng kiểm tra khung thời gian dự án.',
       )
+    }
+  }
+
+  const handleQuickScheduleTask = async (
+    task: CalendarTaskDto,
+    targetDateKey: string,
+  ): Promise<boolean> => {
+    if (!task.canEdit || !targetDateKey) return false
+
+    const origStartKey = toDateKey(task.startDate)
+    const nextStartKey =
+      origStartKey && origStartKey <= targetDateKey ? origStartKey : targetDateKey
+    const nextStartIso = `${nextStartKey}T00:00:00Z`
+    const nextDueIso = `${targetDateKey}T00:00:00Z`
+
+    try {
+      const version = await resolveTaskVersion(task)
+      const res = await taskService.updateTask(task.id, {
+        title: task.title,
+        description: task.description ?? '',
+        priority: priorityToNumber(task.priority),
+        startDate: nextStartIso,
+        dueDate: nextDueIso,
+        version,
+      })
+
+      toast.success(`Đã đặt hạn "${task.title}" vào ngày ${formatDisplayDate(nextDueIso)}`)
+      if (res?.warnings && res.warnings.length > 0) {
+        res.warnings.forEach((w) =>
+          toast(w, {
+            icon: createElement(AlertTriangle, {
+              size: 16,
+              className: 'text-warning flex-shrink-0',
+            }),
+          }),
+        )
+      }
+      await loadAllCalendarData(true)
+      return true
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Không thể cập nhật hạn hoàn thành cho công việc này.',
+      )
+      return false
+    }
+  }
+
+  const handleQuickStatusChange = async (
+    task: CalendarTaskDto,
+    targetStatus: 'Todo' | 'InProgress' | 'Review',
+  ): Promise<boolean> => {
+    if (!task.canEdit) return false
+    try {
+      let boardId = task.boardId
+      if (!boardId) {
+        const boards = await projectService.getBoards(task.projectId)
+        boardId = boards?.find((b) => b.isDefault)?.id ?? boards?.[0]?.id
+      }
+      if (!boardId) {
+        toast.error('Không tìm thấy bảng Kanban của dự án.')
+        return false
+      }
+
+      const boardDetail = await projectService.getBoard(task.projectId, boardId)
+      const cols = boardDetail?.columns ?? []
+      const classifyCol = (col: any): 'Todo' | 'InProgress' | 'Review' | 'Done' => {
+        const t = String(col?.columnType ?? '').toLowerCase()
+        const n = String(col?.name ?? '').toLowerCase()
+        if (t === 'done' || t === '4' || n.includes('hoàn thành') || n === 'done') return 'Done'
+        if (t === 'review' || t === '3' || n.includes('review') || n.includes('duyệt')) {
+          return 'Review'
+        }
+        if (t === 'inprogress' || t === '2' || n.includes('đang') || n.includes('progress')) {
+          return 'InProgress'
+        }
+        return 'Todo'
+      }
+
+      const targetCol = cols.find((c: any) => classifyCol(c) === targetStatus)
+      if (!targetCol) {
+        toast.error('Không tìm thấy cột tương ứng trên bảng Kanban.')
+        return false
+      }
+
+      const version = await resolveTaskVersion(task)
+      await projectService.moveTask(task.id, {
+        taskId: task.id,
+        columnId: targetCol.id,
+        position: (targetCol.tasks ?? []).length,
+        version,
+      })
+
+      toast.success(`Đã chuyển "${task.title}" sang cột "${targetCol.name}"`)
+      await loadAllCalendarData(true)
+      return true
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Không thể chuyển trạng thái công việc.',
+      )
+      return false
     }
   }
 
@@ -599,8 +1039,11 @@ export const useCalendarController = () => {
     handleChangeViewMode,
     scopeMode,
     handleChangeScopeMode,
+    handleSelectAllScope,
     includeCreatedByMe,
     setIncludeCreatedByMe,
+    searchQuery,
+    setSearchQuery,
     projects,
     employees,
     selectedProjectId,
@@ -611,8 +1054,16 @@ export const useCalendarController = () => {
     setUnassignedOnly,
     selectedStatus,
     setSelectedStatus,
+    handleToggleStatusFilter,
     selectedPriority,
     setSelectedPriority,
+    handleTogglePriorityFilter,
+    relationFilter,
+    setRelationFilter,
+    handleToggleRelationFilter,
+    overdueGridFilter,
+    setOverdueGridFilter,
+    handleToggleOverdueGridFilter,
     activeBucket,
     setActiveBucket,
     handleSelectBucket,
@@ -633,6 +1084,8 @@ export const useCalendarController = () => {
     handlePrevPeriod,
     handleNextPeriod,
     handleDropReschedule,
+    handleQuickScheduleTask,
+    handleQuickStatusChange,
     // AI Summary
     aiModalVisible,
     setAiModalVisible,
