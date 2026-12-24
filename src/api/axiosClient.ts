@@ -14,7 +14,7 @@ import {
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
-  timeout: 10000,
+  timeout: 25000,
 })
 
 type RetryableConfig = InternalAxiosRequestConfig & {

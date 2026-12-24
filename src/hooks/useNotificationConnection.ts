@@ -188,6 +188,9 @@ export function useNotificationConnection() {
       .configureLogging(LogLevel.Warning)
       .build()
 
+    connection.keepAliveIntervalInMilliseconds = 15000
+    connection.serverTimeoutInMilliseconds = 60000
+
     sharedConnection = connection
 
     connection.on('NotificationReceived', (raw: NotificationDto) => {
