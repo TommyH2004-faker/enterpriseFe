@@ -1,11 +1,12 @@
 /**
  * Cấu hình tập trung duy nhất cho toàn bộ API & SignalR Realtime Hub của Frontend.
- * Khi deploy lên website chính thức có domain thật, chỉ cần đổi duy nhất biến:
- *   VITE_API_BASE_URL=https://api.yourdomain.com
- * trong file .env.production (hoặc biến môi trường lúc build).
+ * Mặc định trỏ tới Backend production trên VPS: https://api.minhhiep2534.id.vn
+ * Có thể ghi đè qua biến môi trường VITE_API_BASE_URL (vd: http://localhost:5000 trong .env.local khi dev local).
  */
 
-const rawApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000').trim()
+const rawApiBaseUrl = (
+  import.meta.env.VITE_API_BASE_URL || 'https://api.minhhiep2534.id.vn'
+).trim()
 
 /** Base URL cho Axios / REST API (đã chuẩn hóa bỏ dấu '/' dư ở cuối) */
 export const API_BASE_URL = rawApiBaseUrl.replace(/\/+$/, '')
