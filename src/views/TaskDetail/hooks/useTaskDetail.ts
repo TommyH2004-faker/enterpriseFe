@@ -119,11 +119,18 @@ export function useTaskDetail({
           (task as any)?.data?.assignees ||
           []
 
-        const taskAssigneeIds: string[] = Array.isArray(rawAssignees)
+        const rawAssigneeIds =
+          (task as any)?.assigneeIds ||
+          (task as any)?.data?.assigneeIds ||
+          []
+
+        const taskAssigneeIds: string[] = Array.isArray(rawAssignees) && rawAssignees.length > 0
           ? rawAssignees
               .map((assignee: any) => assignee?.id)
               .filter((id: any): id is string => typeof id === 'string' && id.length > 0)
-          : []
+          : Array.isArray(rawAssigneeIds)
+            ? rawAssigneeIds.filter((id: any): id is string => typeof id === 'string' && id.length > 0)
+            : []
 
       // Chỉ dùng thành viên hợp lệ của dự án (tránh gọi toàn công ty /employees gây lỗi 403 hoặc gán nhầm người ngoài dự án)
       const combinedMembersList: ProjectMemberResponse[] = [...(projectMembers || [])]
@@ -138,7 +145,7 @@ export function useTaskDetail({
         taskLabels,
         projectMembers: combinedMembersList,
         activities,
-        assigneeIds: taskAssigneeIds.length > 0 ? taskAssigneeIds : current.assigneeIds,
+        assigneeIds: taskAssigneeIds,
         labelIds: task.labelIds ?? (task as any)?.data?.labelIds ?? [],
       }))
       setAssigneeInitialized(true)

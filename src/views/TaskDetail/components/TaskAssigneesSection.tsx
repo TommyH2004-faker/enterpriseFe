@@ -52,16 +52,31 @@ export const TaskAssigneesSection: React.FC<TaskAssigneesSectionProps> = ({
     [selectedIds],
   )
 
-  const toggle = (id: string, checked: boolean) => {
+  const memberMatchesId = (member: TaskAssigneeOption, targetLower: string) =>
+    member.id.toLowerCase() === targetLower ||
+    (member.userId ? member.userId.toLowerCase() === targetLower : false) ||
+    (member.employeeId ? member.employeeId.toLowerCase() === targetLower : false)
+
+  const isMemberSelected = (member: TaskAssigneeOption) =>
+    selectedSet.has(member.id.toLowerCase()) ||
+    (member.userId ? selectedSet.has(member.userId.toLowerCase()) : false) ||
+    (member.employeeId ? selectedSet.has(member.employeeId.toLowerCase()) : false)
+
+  const toggle = (member: TaskAssigneeOption, checked: boolean) => {
+    const aliases = [member.id, member.userId, member.employeeId]
+      .filter((v): v is string => Boolean(v))
+      .map((v) => v.toLowerCase())
+
     const next = new Set(selectedSet)
+    for (const alias of aliases) {
+      next.delete(alias)
+    }
     if (checked) {
-      next.add(id.toLowerCase())
-    } else {
-      next.delete(id.toLowerCase())
+      next.add(member.id.toLowerCase())
     }
     // Match back original IDs from members or selectedIds
     const updated = Array.from(next).map((lowId) => {
-      const foundMember = members.find((m) => m.id.toLowerCase() === lowId)
+      const foundMember = members.find((m) => memberMatchesId(m, lowId))
       if (foundMember) return foundMember.id
       const foundSelected = selectedIds.find((sid) => sid.toLowerCase() === lowId)
       return foundSelected || lowId
@@ -135,9 +150,8 @@ export const TaskAssigneesSection: React.FC<TaskAssigneesSectionProps> = ({
             style={{ maxHeight: 100, overflowY: 'auto' }}
           >
             {selectedIds.map((id) => {
-              const member = members.find(
-                (item) => item.id.toLowerCase() === id.toLowerCase(),
-              )
+              const idLower = id.toLowerCase()
+              const member = members.find((item) => memberMatchesId(item, idLower))
               const historicalAssignee = taskAssignees.find(
                 (item) => item.id.toLowerCase() === id.toLowerCase(),
               )
@@ -241,7 +255,7 @@ export const TaskAssigneesSection: React.FC<TaskAssigneesSectionProps> = ({
                 </div>
               ) : (
                 filteredMembers.map((member) => {
-                  const isChecked = selectedSet.has(member.id.toLowerCase())
+                  const isChecked = isMemberSelected(member)
                   const lockUncheck = isChecked && !canRemoveAssigneeId(member.id)
                   const initial = (member.name || 'U').trim().charAt(0).toUpperCase()
                   return (
@@ -250,7 +264,7 @@ export const TaskAssigneesSection: React.FC<TaskAssigneesSectionProps> = ({
                       className={`d-flex align-items-center justify-content-between py-1 px-1 rounded ${
                         lockUncheck ? 'opacity-75' : 'hover-bg-light cursor-pointer'
                       }`}
-                      onClick={() => !lockUncheck && toggle(member.id, !isChecked)}
+                      onClick={() => !lockUncheck && toggle(member, !isChecked)}
                       title={
                         lockUncheck
                           ? 'Chỉ Quản lý dự án hoặc người đã phân công mới có quyền gỡ'
@@ -272,9 +286,10 @@ export const TaskAssigneesSection: React.FC<TaskAssigneesSectionProps> = ({
                         id={`assignee-check-${member.id}`}
                         checked={isChecked}
                         disabled={lockUncheck}
+                        onClick={(e) => e.stopPropagation()}
                         onChange={(e) => {
                           e.stopPropagation()
-                          if (!lockUncheck) toggle(member.id, e.target.checked)
+                          if (!lockUncheck) toggle(member, e.target.checked)
                         }}
                         className="m-0 cursor-pointer"
                       />
