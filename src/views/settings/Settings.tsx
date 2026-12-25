@@ -32,6 +32,7 @@ import {
 import toast from 'react-hot-toast'
 
 import axiosClient from '../../api/axiosClient'
+import { webPushService } from '../../services/webPushService'
 import ProfilePage from '../pages/ProfilePage/ProfilePage'
 
 type SettingsTab = 'profile' | 'notifications' | 'appearance'
@@ -40,6 +41,9 @@ type ThemeMode = 'light' | 'dark' | 'auto'
 
 interface NotificationPreferences {
   emailNotificationEnabled: boolean
+  pushNotificationEnabled: boolean
+  hasActivePushSubscription?: boolean
+  webPushConfigured?: boolean
   taskReminderEnabled: boolean
   projectNotificationEnabled: boolean
   mentionNotificationEnabled: boolean
@@ -178,10 +182,14 @@ const Settings: React.FC = () => {
   // ---------- Notification Settings ----------
   const [notiSettings, setNotiSettings] = useState<NotificationPreferences>({
     emailNotificationEnabled: true,
+    pushNotificationEnabled: false,
+    hasActivePushSubscription: false,
+    webPushConfigured: false,
     taskReminderEnabled: true,
     projectNotificationEnabled: true,
     mentionNotificationEnabled: true,
   })
+  const [togglingPush, setTogglingPush] = useState(false)
   const [loadingSettings, setLoadingSettings] = useState(true)
   const [settingsError, setSettingsError] = useState<string | null>(null)
   const [savingSettings, setSavingSettings] = useState(false)
@@ -194,6 +202,11 @@ const Settings: React.FC = () => {
       if (res.data) {
         setNotiSettings({
           emailNotificationEnabled: res.data.emailNotificationEnabled ?? true,
+          pushNotificationEnabled: Boolean(
+            res.data.pushNotificationEnabled && res.data.hasActivePushSubscription,
+          ),
+          hasActivePushSubscription: Boolean(res.data.hasActivePushSubscription),
+          webPushConfigured: Boolean(res.data.webPushConfigured),
           taskReminderEnabled: res.data.taskReminderEnabled ?? true,
           projectNotificationEnabled: res.data.projectNotificationEnabled ?? true,
           mentionNotificationEnabled: res.data.mentionNotificationEnabled ?? true,
@@ -210,22 +223,53 @@ const Settings: React.FC = () => {
     void loadNotificationSettings()
   }, [])
 
+  const handleToggleWebPush = async (checked: boolean) => {
+    setTogglingPush(true)
+    try {
+      if (checked) {
+        await webPushService.registerAndSubscribe()
+        setNotiSettings((prev) => ({
+          ...prev,
+          pushNotificationEnabled: true,
+          hasActivePushSubscription: true,
+        }))
+        toast.success('Đã bật thông báo đẩy trình duyệt (Web Push)!')
+      } else {
+        await webPushService.unsubscribe()
+        setNotiSettings((prev) => ({
+          ...prev,
+          pushNotificationEnabled: false,
+          hasActivePushSubscription: false,
+        }))
+        toast.success('Đã tắt thông báo đẩy trình duyệt trên thiết bị này.')
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Không thể cập nhật trạng thái Web Push.')
+    } finally {
+      setTogglingPush(false)
+    }
+  }
+
   const handleSaveNotificationSettings = async () => {
     setSavingSettings(true)
     try {
       const res = await axiosClient.put<NotificationPreferences>('/api/notifications/settings', {
         emailNotificationEnabled: notiSettings.emailNotificationEnabled,
+        pushNotificationEnabled: notiSettings.pushNotificationEnabled,
         taskReminderEnabled: notiSettings.taskReminderEnabled,
         projectNotificationEnabled: notiSettings.projectNotificationEnabled,
         mentionNotificationEnabled: notiSettings.mentionNotificationEnabled,
       })
-      setNotiSettings({
+      setNotiSettings((prev) => ({
+        ...prev,
         emailNotificationEnabled:
           res.data.emailNotificationEnabled ?? notiSettings.emailNotificationEnabled,
+        pushNotificationEnabled:
+          res.data.pushNotificationEnabled ?? notiSettings.pushNotificationEnabled,
         taskReminderEnabled: res.data.taskReminderEnabled ?? notiSettings.taskReminderEnabled,
         projectNotificationEnabled: res.data.projectNotificationEnabled ?? notiSettings.projectNotificationEnabled,
         mentionNotificationEnabled: res.data.mentionNotificationEnabled ?? notiSettings.mentionNotificationEnabled,
-      })
+      }))
       toast.success(res.data?.message || 'Đã lưu tùy chọn thông báo thành công!')
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Không thể lưu tùy chọn thông báo.')
@@ -301,6 +345,31 @@ const Settings: React.FC = () => {
                   </div>
                 ) : (
                   <CForm>
+                    {/* Thông báo đẩy trình duyệt (Web Push) */}
+                    <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
+                      <div className="flex-grow-1 me-3">
+                        <div className="d-flex align-items-center gap-2">
+                          <span className="fw-medium text-body" style={{ fontSize: '14px' }}>
+                            Thông báo đẩy trình duyệt (Web Push)
+                          </span>
+                          <CBadge color={notiSettings.webPushConfigured ? 'success' : 'secondary'}>
+                            {notiSettings.webPushConfigured ? 'Sẵn sàng' : 'Chưa cấu hình VAPID'}
+                          </CBadge>
+                        </div>
+                        <div className="text-body-secondary mt-1" style={{ fontSize: '12px' }}>
+                          Hiện thông báo ở góc màn hình ngay cả khi đã đóng tab web (tự động ẩn khi bạn đang mở trực tiếp tab ứng dụng và tự tránh gửi trùng Email).
+                        </div>
+                      </div>
+                      <CFormCheck
+                        type="checkbox"
+                        className="form-switch"
+                        id="webPushNoti"
+                        disabled={togglingPush || !notiSettings.webPushConfigured}
+                        checked={notiSettings.pushNotificationEnabled}
+                        onChange={(e) => void handleToggleWebPush(e.target.checked)}
+                      />
+                    </div>
+
                     {/* Thông báo qua Email khi không trực tuyến */}
                     <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
                       <div className="flex-grow-1 me-3">

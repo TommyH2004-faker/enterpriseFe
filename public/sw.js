@@ -33,7 +33,21 @@ self.addEventListener('push', (event) => {
     },
   }
 
-  event.waitUntil(self.registration.showNotification(title, options))
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      // Tránh trùng với Toast SignalR khi người dùng đang mở và nhìn trực tiếp tab ứng dụng
+      const hasFocusedAppTab = clientList.some(
+        (client) =>
+          client.url.startsWith(self.location.origin) &&
+          client.visibilityState === 'visible' &&
+          client.focused,
+      )
+      if (hasFocusedAppTab) {
+        return undefined
+      }
+      return self.registration.showNotification(title, options)
+    }),
+  )
 })
 
 self.addEventListener('notificationclick', (event) => {
