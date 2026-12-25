@@ -236,7 +236,7 @@ export function useTaskDetail({
         employeeIds: validGuids,
       })
       setAssigneeInitialized(true)
-      await loadCoreData()
+      await loadCoreData({ silent: true })
       await notifyChanged()
     })
   }, [loadCoreData, notifyChanged, runAction, state.assigneeIds, taskId])

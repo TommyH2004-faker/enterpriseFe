@@ -8,7 +8,7 @@ export const attachmentService = {
   async getAttachmentContent(taskId: string, fileId: string): Promise<Blob> {
     const response = await axiosClient.get<Blob>(
       `${BASE_URL}/tasks/${taskId}/attachments/${fileId}/content`,
-      { responseType: 'blob' },
+      { responseType: 'blob', timeout: 60000 },
     )
 
     return response.data
@@ -71,9 +71,7 @@ export const attachmentService = {
       `${BASE_URL}/tasks/${taskId}/attachments`,
       formData,
       {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
+        timeout: 60000,
       },
     )
 

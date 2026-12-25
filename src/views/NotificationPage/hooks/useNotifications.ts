@@ -72,8 +72,10 @@ export function useNotifications() {
 
   // Load notification items
   const loadNotifications = useCallback(
-    async (kind: NotificationKind, p = page, size = pageSize) => {
-      setLoading(true)
+    async (kind: NotificationKind, p = page, size = pageSize, silent = false) => {
+      if (!silent) {
+        setLoading(true)
+      }
       setError(null)
       try {
         const data = await notificationService.getList(kind, p, size)
@@ -81,11 +83,15 @@ export function useNotifications() {
         setItems(data.items)
         setTotal(data.total)
       } catch (err: any) {
-        const msg = 'Không thể tải danh sách thông báo. Vui lòng thử lại.'
-        setError(msg)
-        toast.error(msg)
+        if (!silent) {
+          const msg = 'Không thể tải danh sách thông báo. Vui lòng thử lại.'
+          setError(msg)
+          toast.error(msg)
+        }
       } finally {
-        setLoading(false)
+        if (!silent) {
+          setLoading(false)
+        }
       }
     },
     [page, pageSize],
@@ -127,7 +133,7 @@ export function useNotifications() {
 
     const handleResync = () => {
       void loadUnread()
-      void loadNotifications(tab, page, pageSize)
+      void loadNotifications(tab, page, pageSize, true)
     }
 
     const handleStateChanged = (e: Event) => {

@@ -88,8 +88,10 @@ const AppHeaderNotifications = () => {
     }
   }, [])
 
-  const loadList = useCallback(async (kind: NotificationKind, page = 1) => {
-    setLoading(true)
+  const loadList = useCallback(async (kind: NotificationKind, page = 1, silent = false) => {
+    if (!silent) {
+      setLoading(true)
+    }
     setError(null)
     try {
       const data = await notificationService.getList(kind, page, PAGE_SIZE)
@@ -107,9 +109,13 @@ const AppHeaderNotifications = () => {
         }
       })
     } catch {
-      setError('Không thể tải thông báo. Vui lòng thử lại.')
+      if (!silent) {
+        setError('Không thể tải thông báo. Vui lòng thử lại.')
+      }
     } finally {
-      setLoading(false)
+      if (!silent) {
+        setLoading(false)
+      }
     }
   }, [])
 
@@ -121,7 +127,7 @@ const AppHeaderNotifications = () => {
       void loadUnread()
       setLists((prev) => {
         if (prev[tab].loaded) {
-          void loadList(tab, 1)
+          void loadList(tab, 1, true)
         }
         return prev
       })

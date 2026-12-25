@@ -154,6 +154,7 @@ const profileService = {
     const response = await axiosClient.post<{ avatarUrl: string }>(
       AVATAR_ENDPOINT,
       formData,
+      { timeout: 60000 },
     )
 
     return response.data.avatarUrl

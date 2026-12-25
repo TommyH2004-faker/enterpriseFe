@@ -216,13 +216,15 @@ export default function ProfilePage({
       await refreshProfile()
 
       showToast('Đã cập nhật ảnh đại diện.', 'success')
-    } catch (error) {
+    } catch (error: any) {
       console.error('[ProfilePage] Upload avatar failed:', error)
 
-      showToast(
-        profileService.getErrorMessage(error),
-        'danger',
-      )
+      if (!error?._toastShown) {
+        showToast(
+          profileService.getErrorMessage(error),
+          'danger',
+        )
+      }
     } finally {
       setSavingAvatar(false)
     }
