@@ -77,7 +77,7 @@ const VerifyEmail: React.FC = () => {
         toast.error(getErrorMessage(res.errors, res.message || 'Không thể gửi lại email xác thực.'))
         return
       }
-      toast.success(`Đã gửi lại liên kết kích hoạt tới ${target}. Vui lòng kiểm tra hộp thư.`)
+      toast.success(`Đã gửi lại liên kết kích hoạt tới ${target} (hiệu lực 5 phút). Vui lòng kiểm tra hộp thư.`)
       setCountdown(60)
     } catch (error) {
       toast.error(getHttpErrorMessage(error, 'Không thể gửi lại email xác thực.'))
@@ -138,7 +138,7 @@ const VerifyEmail: React.FC = () => {
                     ) : (
                       <>
                         <RefreshCw size={15} />
-                        <span>Gửi lại email xác thực</span>
+                        <span>Gửi lại liên kết kích hoạt (5 phút)</span>
                       </>
                     )}
                   </CButton>

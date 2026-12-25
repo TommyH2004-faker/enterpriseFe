@@ -875,8 +875,8 @@ const Register: React.FC = () => {
                   </h4>
                   <p className="mb-0" style={{ fontSize: '0.92rem', lineHeight: 1.55 }}>
                     Chào mừng <strong>{formData.lastName} {formData.firstName}</strong> đến với
-                    MH Work. Vui lòng kiểm tra hộp thư <strong>{formData.email}</strong> để xác
-                    thực tài khoản.
+                    MH Work. Vui lòng kiểm tra hộp thư <strong>{formData.email}</strong> và bấm
+                    vào liên kết kích hoạt tài khoản (có hiệu lực trong <strong>5 phút</strong>).
                   </p>
                 </div>
 
