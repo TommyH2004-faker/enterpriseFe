@@ -44,6 +44,10 @@ const VerifyEmail = React.lazy(
   () => import('./views/pages/verify-email/VerifyEmail'),
 )
 
+const ResendVerification = React.lazy(
+  () => import('./views/pages/verify-email/ResendVerification'),
+)
+
 const ChangePassword = React.lazy(
   () => import('./views/pages/change-password/ChangePassword'),
 )
@@ -182,6 +186,14 @@ const App = () => {
             <Route
               path="/auth/verify-email"
               element={<VerifyEmail />}
+            />
+            <Route
+              path="/resend-verification"
+              element={<ResendVerification />}
+            />
+            <Route
+              path="/auth/resend-verification"
+              element={<ResendVerification />}
             />
 
             <Route

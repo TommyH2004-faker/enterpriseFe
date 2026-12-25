@@ -41,18 +41,8 @@ const Login: React.FC = () => {
   const [usernameError, setUsernameError] = useState('')
   const [passwordError, setPasswordError] = useState('')
   const [needsEmailVerification, setNeedsEmailVerification] = useState(false)
-  const [resendingVerification, setResendingVerification] = useState(false)
   const [allowSelfRegistration, setAllowSelfRegistration] = useState<boolean | null>(null)
   const [registrationConfigFailed, setRegistrationConfigFailed] = useState(false)
-  const [resendCountdown, setResendCountdown] = useState(0)
-  const [showResendPanel, setShowResendPanel] = useState(false)
-  const [resendTargetInput, setResendTargetInput] = useState('')
-
-  useEffect(() => {
-    if (resendCountdown <= 0) return
-    const timer = window.setTimeout(() => setResendCountdown((c) => c - 1), 1000)
-    return () => window.clearTimeout(timer)
-  }, [resendCountdown])
 
   useEffect(() => {
     let active = true
@@ -73,27 +63,9 @@ const Login: React.FC = () => {
     }
   }, [])
 
-  const handleResendVerification = async (overrideTarget?: string) => {
-    const target = (overrideTarget ?? username).trim()
-    if (!target) {
-      toast.error('Vui lòng nhập tên đăng nhập hoặc email đã đăng ký trước.')
-      return
-    }
-    try {
-      setResendingVerification(true)
-      const res = await authApi.resendVerification(target)
-      if (!res.isSuccess) {
-        toast.error(getErrorMessage(res.errors, res.message || 'Không thể gửi lại email xác thực.'))
-        return
-      }
-      toast.success('Đã gửi lại liên kết kích hoạt tới email đã đăng ký (hiệu lực 5 phút). Vui lòng kiểm tra hộp thư.')
-      setResendCountdown(60)
-    } catch (err) {
-      toast.error(getHttpErrorMessage(err, 'Không thể gửi lại email xác thực.'))
-    } finally {
-      setResendingVerification(false)
-    }
-  }
+  const resendVerificationPath = username.trim().includes('@')
+    ? `/resend-verification?email=${encodeURIComponent(username.trim())}`
+    : '/resend-verification'
 
   const validateUsername = (value: string): string => {
     if (!value.trim()) {
@@ -320,19 +292,16 @@ const Login: React.FC = () => {
 
               {needsEmailVerification && (
                 <div className="alert alert-warning py-2 px-3 small mb-3 d-flex flex-column gap-2">
-                  <span>Tài khoản của bạn chưa xác thực địa chỉ email. Liên kết kích hoạt có hiệu lực trong 5 phút.</span>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-warning text-dark fw-semibold align-self-start"
-                    disabled={resendingVerification || resendCountdown > 0}
-                    onClick={() => void handleResendVerification()}
+                  <span>
+                    Tài khoản của bạn chưa xác thực địa chỉ email. Liên kết kích hoạt có hiệu lực
+                    trong 5 phút.
+                  </span>
+                  <Link
+                    to={resendVerificationPath}
+                    className="btn btn-sm btn-outline-warning text-dark fw-semibold align-self-start text-decoration-none"
                   >
-                    {resendingVerification
-                      ? 'Đang gửi lại liên kết...'
-                      : resendCountdown > 0
-                        ? `Gửi lại sau ${resendCountdown}s`
-                        : 'Gửi lại liên kết kích hoạt'}
-                  </button>
+                    Gửi lại liên kết kích hoạt
+                  </Link>
                 </div>
               )}
 
@@ -377,48 +346,13 @@ const Login: React.FC = () => {
             </div>
 
             <div className="text-center mt-2">
-              <button
-                type="button"
-                className="btn btn-link btn-sm p-0 text-decoration-none auth-link"
-                onClick={() => {
-                  setShowResendPanel((prev) => !prev)
-                  if (!resendTargetInput && username.trim()) {
-                    setResendTargetInput(username.trim())
-                  }
-                }}
+              <Link
+                to={resendVerificationPath}
+                className="auth-link small text-decoration-none"
               >
-                Chưa nhận được liên kết kích hoạt?
-              </button>
+                Chưa nhận được liên kết kích hoạt? Gửi lại ngay
+              </Link>
             </div>
-
-            {showResendPanel && (
-              <div className="mt-3 p-3 rounded border bg-light-subtle text-start">
-                <div className="small fw-semibold mb-1">Gửi lại liên kết kích hoạt (hiệu lực 5 phút)</div>
-                <div className="d-flex gap-2">
-                  <CFormInput
-                    size="sm"
-                    placeholder="Nhập email hoặc tên đăng nhập"
-                    value={resendTargetInput}
-                    disabled={resendingVerification}
-                    onChange={(e) => setResendTargetInput(e.target.value)}
-                  />
-                  <CButton
-                    type="button"
-                    size="sm"
-                    color="primary"
-                    className="text-nowrap"
-                    disabled={resendingVerification || resendCountdown > 0}
-                    onClick={() => void handleResendVerification(resendTargetInput)}
-                  >
-                    {resendingVerification
-                      ? 'Đang gửi...'
-                      : resendCountdown > 0
-                        ? `${resendCountdown}s`
-                        : 'Gửi lại'}
-                  </CButton>
-                </div>
-              </div>
-            )}
           </CCardBody>
         </CCard>
       </main>
