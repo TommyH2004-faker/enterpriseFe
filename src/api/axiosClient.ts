@@ -14,11 +14,12 @@ import {
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
-  timeout: 25000,
+  timeout: 12000,
 })
 
 type RetryableConfig = InternalAxiosRequestConfig & {
   _retry?: boolean
+  _networkRetry?: boolean
   skipAuthRedirect403?: boolean
   skipGlobalToast?: boolean
 }
@@ -171,6 +172,18 @@ axiosClient.interceptors.response.use(
     if (status === 404) {
       saveLastErrorContext(apiErrorInfo)
       return Promise.reject(error)
+    }
+
+    // Tự động thử lại 1 lần cho request GET khi bị timeout hoặc đứt kết nối mạng tạm thời (vd: CG-NAT đổi IP)
+    if (
+      !error.response &&
+      method === 'GET' &&
+      !originalRequest._networkRetry &&
+      !isAuthEndpoint(originalRequest.url)
+    ) {
+      originalRequest._networkRetry = true
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      return axiosClient(originalRequest)
     }
 
     // 500+ hoặc lỗi mạng / timeout: lưu ngữ cảnh và thông báo rõ ràng
