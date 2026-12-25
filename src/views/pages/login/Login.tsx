@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Link, matchPath, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import {
   CButton,
@@ -22,7 +22,7 @@ import {
 
 import { authApi, getErrorMessage, getHttpErrorMessage } from 'src/api/authApi'
 import { authStorage } from 'src/services/authStorage'
-import { routes } from 'src/routes'
+import { clearLastErrorContext } from 'src/utils/errorContext'
 import toast from 'react-hot-toast'
 import ToastAlert from 'src/components/ToastAlert'
 import AuthBrandPanel from './AuthBrandPanel'
@@ -30,7 +30,6 @@ import './Login.scss'
 
 const Login: React.FC = () => {
   const navigate = useNavigate()
-  const location = useLocation()
   const [searchParams] = useSearchParams()
   const activationStatus = searchParams.get('activated')
 
@@ -119,50 +118,10 @@ const Login: React.FC = () => {
         result.data.mustChangePassword,
       )
 
-      const stateFrom = (location.state as { from?: string } | null)?.from
-      const queryRedirect = searchParams.get('redirect')
-      const rawRedirect = (stateFrom || queryRedirect || '').trim()
-      const blockedRedirectPrefixes = [
-        '/login',
-        '/register',
-        '/change-password',
-        '/forgot-password',
-        '/reset-password',
-        '/verify-email',
-        '/resend-verification',
-        '/auth/',
-        '/403',
-        '/404',
-        '/500',
-      ]
-      const isStructurallySafe =
-        rawRedirect.startsWith('/') &&
-        !rawRedirect.startsWith('//') &&
-        !blockedRedirectPrefixes.some((prefix) => rawRedirect.toLowerCase().startsWith(prefix))
-
-      let safePostLoginTarget = '/dashboard'
-      if (isStructurallySafe) {
-        const targetPathname = rawRedirect.split('?')[0].split('#')[0]
-        const matchedRoute = routes.find(
-          (r: any) => r.path && r.path !== '/' && matchPath({ path: r.path, end: true }, targetPathname),
-        ) as
-          | { roles?: string[]; permission?: string; permissions?: string[] }
-          | undefined
-
-        const canAccessTarget =
-          !matchedRoute ||
-          ((!matchedRoute.roles?.length || authStorage.hasAnyRole(matchedRoute.roles)) &&
-            (!matchedRoute.permission || authStorage.hasPermission(matchedRoute.permission)) &&
-            (!matchedRoute.permissions?.length ||
-              authStorage.hasAnyPermission(matchedRoute.permissions)))
-
-        if (canAccessTarget) {
-          safePostLoginTarget = rawRedirect
-        }
-      }
+      clearLastErrorContext()
 
       navigate(
-        result.data.mustChangePassword ? '/change-password' : safePostLoginTarget,
+        result.data.mustChangePassword ? '/change-password' : '/dashboard',
         {
           replace: true,
         },
