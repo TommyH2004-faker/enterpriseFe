@@ -2,6 +2,7 @@ import React from 'react'
 import { CCol, CFormInput, CFormSelect, CRow } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
 import { cilSearch } from '@coreui/icons'
+import { X } from 'lucide-react'
 import { NotificationKind } from 'src/types/notifications'
 
 interface NotificationFiltersProps {
@@ -46,10 +47,11 @@ export const NotificationFilters: React.FC<NotificationFiltersProps> = ({
             {search && (
               <button
                 type="button"
-                className="btn btn-sm btn-light border"
+                className="btn btn-sm btn-light border d-inline-flex align-items-center"
                 onClick={() => onSearchChange('')}
+                aria-label="Xóa tìm kiếm"
               >
-                ✕
+                <X size={14} />
               </button>
             )}
           </div>

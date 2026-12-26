@@ -67,8 +67,13 @@ body { font-size: 14px; font-weight: 400; color: #4F5D73; background-color: #F8F
 /* Inputs & Textareas */
 .form-control, .form-select {
   border: 1px solid #D0D4D9;
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 8px 12px;
+}
+/* Ẩn nút con mắt / nút xóa mặc định của Edge/Chromium trên ô mật khẩu để tránh trùng 2 con mắt */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+  display: none;
 }
 .form-control:focus, .form-select:focus {
   border-color: var(--cui-primary);

@@ -14,6 +14,7 @@ import {
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
 import { cilList, cilCommentSquare, cilCheckCircle, cilLockLocked } from '@coreui/icons'
+import { RefreshCw, Sparkles } from 'lucide-react'
 import toast from 'react-hot-toast'
 import aiAssistantService, { TaskBreakdownDto, TaskSummaryDto } from 'src/services/aiAssistantService'
 import { aiResultCache } from 'src/utils/aiResultCache'
@@ -139,8 +140,8 @@ export const TaskAIAssistantModal: React.FC<TaskAIAssistantModalProps> = ({
     <CModal visible={visible} onClose={onClose} size="lg" alignment="center">
       <CModalHeader>
         <CModalTitle className="d-flex align-items-center gap-2">
-          <span className="p-1 rounded-2 bg-primary bg-opacity-10 text-primary">
-            ✨
+          <span className="p-1 rounded-2 bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center">
+            <Sparkles size={18} />
           </span>
           <span>Trợ lý AI Công việc: <strong>{taskTitle}</strong></span>
         </CModalTitle>
@@ -191,11 +192,12 @@ export const TaskAIAssistantModal: React.FC<TaskAIAssistantModalProps> = ({
                   <CButton
                     color="primary"
                     size="sm"
-                    className="text-nowrap ms-2"
+                    className="text-nowrap ms-2 d-inline-flex align-items-center gap-1"
                     onClick={() => void handleGenerateBreakdown(false)}
                     disabled={loading || isTaskDone}
                   >
-                    {loading ? <CSpinner size="sm" className="me-1" /> : '⚡'} Phân tích lại
+                    {loading ? <CSpinner size="sm" /> : <RefreshCw size={14} />}
+                    <span>Phân tích lại</span>
                   </CButton>
                 </div>
 

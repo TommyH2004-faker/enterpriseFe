@@ -25,6 +25,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  Circle,
   Eye,
   EyeOff,
   Lock,
@@ -753,9 +754,12 @@ const Register: React.FC = () => {
                         ].map((rule) => (
                           <span
                             key={rule.label}
-                            className={rule.ok ? 'text-success fw-semibold' : 'text-body-secondary'}
+                            className={`d-inline-flex align-items-center gap-1 ${
+                              rule.ok ? 'text-success fw-semibold' : 'text-body-secondary'
+                            }`}
                           >
-                            {rule.ok ? '✓' : '○'} {rule.label}
+                            {rule.ok ? <Check size={13} /> : <Circle size={11} />}
+                            {rule.label}
                           </span>
                         ))}
                       </div>

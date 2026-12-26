@@ -29,6 +29,7 @@ import {
   cilSun,
   cilUser,
 } from '@coreui/icons'
+import { Check } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import axiosClient from '../../api/axiosClient'
@@ -580,8 +581,8 @@ const Settings: React.FC = () => {
                                   <CIcon icon={themeOption.icon} size="lg" />
                                 </span>
                                 {isSelected && (
-                                  <CBadge color="primary" shape="rounded-pill">
-                                    ✓
+                                  <CBadge color="primary" shape="rounded-pill" className="d-inline-flex align-items-center">
+                                    <Check size={12} />
                                   </CBadge>
                                 )}
                               </div>

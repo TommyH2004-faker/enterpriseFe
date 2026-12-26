@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { CButton, CDropdown, CDropdownMenu, CDropdownToggle, CFormCheck, CFormInput } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
 import { cilLockLocked, cilUser, cilUserPlus, cilX } from '@coreui/icons'
+import { ChevronDown, Lock } from 'lucide-react'
 import { authStorage } from 'src/services/authStorage'
 import { canAssignMember } from 'src/utils/taskAssigneePermissions'
 import { TaskListAssignee } from 'src/types/task'
@@ -233,7 +234,7 @@ export const TaskAssigneesSection: React.FC<TaskAssigneesSectionProps> = ({
                   ? 'Gán người thực hiện...'
                   : '+ Thêm / Đổi người thực hiện'}
               </span>
-              <span className="small text-muted">▼</span>
+              <ChevronDown size={14} className="text-muted" />
             </CDropdownToggle>
             <CDropdownMenu
               className="p-3 shadow border-0"
@@ -305,8 +306,9 @@ export const TaskAssigneesSection: React.FC<TaskAssigneesSectionProps> = ({
             </CDropdownMenu>
           </CDropdown>
         ) : (
-          <div className="text-muted small fst-italic px-1 py-1 bg-light rounded text-center border border-light" style={{ fontSize: '11px' }}>
-            🔒 Chỉ Người tạo việc, Quản lý dự án, Trưởng phòng hoặc Quản trị viên mới có quyền phân công.
+          <div className="text-muted small fst-italic px-2 py-1 bg-light rounded text-center border border-light d-flex align-items-center justify-content-center gap-1" style={{ fontSize: '11px' }}>
+            <Lock size={12} className="flex-shrink-0" />
+            <span>Chỉ Người tạo việc, Quản lý dự án, Trưởng phòng hoặc Quản trị viên mới có quyền phân công.</span>
           </div>
         )}
       </div>

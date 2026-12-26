@@ -1,5 +1,6 @@
 import React from 'react'
 import { CButton, CSpinner } from '@coreui/react'
+import { AlertTriangle, AtSign, CheckCircle2, Search } from 'lucide-react'
 import { NotificationDto, NotificationKind } from 'src/types/notifications'
 import { NotificationItem } from './NotificationItem'
 
@@ -40,7 +41,9 @@ export const NotificationList: React.FC<NotificationListProps> = ({
   if (error) {
     return (
       <div className="notif-empty-container">
-        <div className="notif-empty-icon">⚠️</div>
+        <div className="notif-empty-icon text-warning">
+          <AlertTriangle size={36} />
+        </div>
         <h5 className="fw-bold text-dark mb-1">Không thể tải thông báo</h5>
         <p className="text-muted small mb-3">{error}</p>
         {onRetry && (
@@ -55,8 +58,14 @@ export const NotificationList: React.FC<NotificationListProps> = ({
   if (items.length === 0) {
     return (
       <div className="notif-empty-container">
-        <div className="notif-empty-icon">
-          {hasActiveFilters ? '🔍' : tab === 'mention' ? '@' : '🎉'}
+        <div className="notif-empty-icon text-primary">
+          {hasActiveFilters ? (
+            <Search size={36} />
+          ) : tab === 'mention' ? (
+            <AtSign size={36} />
+          ) : (
+            <CheckCircle2 size={36} className="text-success" />
+          )}
         </div>
         <h5 className="fw-bold text-dark mb-1">
           {hasActiveFilters
