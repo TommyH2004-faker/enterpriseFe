@@ -175,6 +175,7 @@ export function useNotificationConnection() {
   useEffect(() => {
     let disposed = false
     let retryTimer: number | null = null
+    let hasConnectedOnce = false
 
     const connection = new HubConnectionBuilder()
       .withUrl(CHAT_HUB_URL, {
@@ -283,8 +284,11 @@ export function useNotificationConnection() {
       try {
         await connection.start()
         if (disposed) return
-        window.dispatchEvent(new Event(NOTIFICATION_RESYNC_EVENT))
-        emitChatUnreadChanged()
+        if (hasConnectedOnce) {
+          window.dispatchEvent(new Event(NOTIFICATION_RESYNC_EVENT))
+          emitChatUnreadChanged()
+        }
+        hasConnectedOnce = true
         await rejoinRooms()
       } catch {
         if (!disposed && authStorage.isAuthenticated()) {

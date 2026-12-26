@@ -15,6 +15,17 @@ const CHANGE_PASSWORD_ENDPOINT = 'auth/change-password'
 
 const PROFILE_CHANGED_EVENT = 'profile:changed'
 
+let inFlightProfilePromise: Promise<MyProfile> | null = null
+let cachedProfile: { data: MyProfile; at: number } | null = null
+const PROFILE_CACHE_TTL_MS = 3000
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('auth:logout', () => {
+    inFlightProfilePromise = null
+    cachedProfile = null
+  })
+}
+
 /**
  * Đọc lỗi từ response của ASP.NET Core hoặc Axios.
 /** */
@@ -119,15 +130,32 @@ const getErrorMessage = (error: unknown): string => {
 
 
 const profileService = {
-  async getMyProfile(): Promise<MyProfile> {
-    const response = await axiosClient.get<MyProfile>(PROFILE_ENDPOINT)
-    return response.data
+  async getMyProfile(options?: { force?: boolean }): Promise<MyProfile> {
+    if (!options?.force && cachedProfile && Date.now() - cachedProfile.at < PROFILE_CACHE_TTL_MS) {
+      return cachedProfile.data
+    }
+    if (!options?.force && inFlightProfilePromise) {
+      return inFlightProfilePromise
+    }
+
+    inFlightProfilePromise = axiosClient
+      .get<MyProfile>(PROFILE_ENDPOINT)
+      .then((response) => {
+        cachedProfile = { data: response.data, at: Date.now() }
+        return response.data
+      })
+      .finally(() => {
+        inFlightProfilePromise = null
+      })
+
+    return inFlightProfilePromise
   },
 
   async updateMyProfile(
     data: UpdateMyProfileRequest,
   ): Promise<MyProfile> {
     try {
+      cachedProfile = null
       const response = await axiosClient.put<MyProfile>(
         PROFILE_ENDPOINT,
         data,
@@ -148,6 +176,7 @@ const profileService = {
   },
 
   async uploadAvatar(file: File): Promise<string> {
+    cachedProfile = null
     const formData = new FormData()
     formData.append('file', file)
 
