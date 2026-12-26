@@ -18,19 +18,24 @@ const WebPushPromptBanner: React.FC = () => {
     const checkEligibility = async () => {
       if (!authStorage.isAuthenticated()) return
       if (webPushService.getEnvironmentState() !== 'ready') return
-      if (typeof Notification === 'undefined' || Notification.permission !== 'default') return
+      if (typeof Notification === 'undefined' || Notification.permission === 'denied') return
 
       const userId = authStorage.getCurrentUserId()
       try {
-        if (localStorage.getItem(getDismissKey(userId)) === '1') return
+        if (sessionStorage.getItem(getDismissKey(userId)) === '1') return
       } catch {
         // Bỏ qua nếu trình duyệt chặn storage
       }
 
       try {
-        const status = await webPushService.getStatus()
-        if (!cancelled && status.configured && !status.hasActiveSubscription) {
+        const settings = await webPushService.getNotificationSettings()
+        const isEnabled = Boolean(
+          settings.pushNotificationEnabled && settings.hasActivePushSubscription,
+        )
+        if (!cancelled && settings.webPushConfigured && !isEnabled) {
           setVisible(true)
+        } else if (!cancelled) {
+          setVisible(false)
         }
       } catch {
         // Không hiện banner nếu không kiểm tra được trạng thái
@@ -39,18 +44,24 @@ const WebPushPromptBanner: React.FC = () => {
 
     const timer = window.setTimeout(() => {
       void checkEligibility()
-    }, 1200)
+    }, 800)
+
+    const handleStatusChanged = () => {
+      void checkEligibility()
+    }
+    window.addEventListener('webpush:status-changed', handleStatusChanged)
 
     return () => {
       cancelled = true
       window.clearTimeout(timer)
+      window.removeEventListener('webpush:status-changed', handleStatusChanged)
     }
   }, [])
 
   const markDismissed = () => {
     const userId = authStorage.getCurrentUserId()
     try {
-      localStorage.setItem(getDismissKey(userId), '1')
+      sessionStorage.setItem(getDismissKey(userId), '1')
     } catch {
       // Bỏ qua
     }

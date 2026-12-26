@@ -240,6 +240,7 @@ const Settings: React.FC = () => {
           pushNotificationEnabled: true,
           hasActivePushSubscription: true,
         }))
+        window.dispatchEvent(new Event('webpush:status-changed'))
         toast.success('Đã bật thông báo trên trình duyệt!')
       } else {
         await webPushService.unsubscribe()
@@ -248,6 +249,7 @@ const Settings: React.FC = () => {
           pushNotificationEnabled: false,
           hasActivePushSubscription: false,
         }))
+        window.dispatchEvent(new Event('webpush:status-changed'))
         toast.success('Đã tắt thông báo trên trình duyệt cho thiết bị này.')
       }
     } catch (err: any) {
