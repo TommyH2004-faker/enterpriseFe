@@ -190,6 +190,7 @@ const Settings: React.FC = () => {
     mentionNotificationEnabled: true,
   })
   const [togglingPush, setTogglingPush] = useState(false)
+  const [pushEnvState, setPushEnvState] = useState(() => webPushService.getEnvironmentState())
   const [loadingSettings, setLoadingSettings] = useState(true)
   const [settingsError, setSettingsError] = useState<string | null>(null)
   const [savingSettings, setSavingSettings] = useState(false)
@@ -222,6 +223,7 @@ const Settings: React.FC = () => {
   useEffect(() => {
     void loadNotificationSettings()
     const handleWebPushStatusChanged = () => {
+      setPushEnvState(webPushService.getEnvironmentState())
       void loadNotificationSettings()
     }
     window.addEventListener('webpush:status-changed', handleWebPushStatusChanged)
@@ -253,6 +255,7 @@ const Settings: React.FC = () => {
         toast.success('Đã tắt thông báo trên trình duyệt cho thiết bị này.')
       }
     } catch (err: any) {
+      setPushEnvState(webPushService.getEnvironmentState())
       toast.error(err?.message || 'Không thể cập nhật trạng thái thông báo trên trình duyệt.')
     } finally {
       setTogglingPush(false)
@@ -356,26 +359,49 @@ const Settings: React.FC = () => {
                   </div>
                 ) : (
                   <CForm>
-                    {/* Thông báo đẩy trình duyệt (Web Push) */}
+                    {/* Thông báo trên trình duyệt */}
                     <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
                       <div className="flex-grow-1 me-3">
-                        <div className="d-flex align-items-center gap-2">
+                        <div className="d-flex align-items-center gap-2 flex-wrap">
                           <span className="fw-medium text-body" style={{ fontSize: '14px' }}>
                             Thông báo trên trình duyệt
                           </span>
-                          <CBadge color={notiSettings.webPushConfigured ? 'success' : 'secondary'}>
-                            {notiSettings.webPushConfigured ? 'Sẵn sàng' : 'Chưa kích hoạt'}
-                          </CBadge>
+                          {pushEnvState === 'denied' ? (
+                            <CBadge color="danger">Đang bị chặn trên trình duyệt</CBadge>
+                          ) : (
+                            <CBadge color={notiSettings.webPushConfigured ? 'success' : 'secondary'}>
+                              {notiSettings.webPushConfigured ? 'Sẵn sàng' : 'Chưa kích hoạt'}
+                            </CBadge>
+                          )}
                         </div>
                         <div className="text-body-secondary mt-1" style={{ fontSize: '12px' }}>
                           Hiển thị thông báo trên màn hình ngay cả khi bạn không mở trực tiếp trang làm việc.
                         </div>
+                        {pushEnvState === 'denied' && (
+                          <div className="text-danger mt-2" style={{ fontSize: '12px' }}>
+                            Trình duyệt đang chặn thông báo từ trang này. Hãy bấm vào biểu tượng ổ khóa (hoặc cài đặt trang web) bên trái thanh địa chỉ → chọn <strong>Thông báo</strong> → <strong>Cho phép</strong>, sau đó tải lại trang rồi bật lại nút này.
+                          </div>
+                        )}
+                        {pushEnvState === 'ios_needs_homescreen' && (
+                          <div className="text-warning mt-2" style={{ fontSize: '12px' }}>
+                            Trên iPhone/iPad (Safari), hãy bấm nút Chia sẻ → &ldquo;Thêm vào Màn hình chính&rdquo; rồi mở ứng dụng từ màn hình chính để bật thông báo.
+                          </div>
+                        )}
+                        {pushEnvState === 'unsupported' && (
+                          <div className="text-body-secondary mt-2" style={{ fontSize: '12px' }}>
+                            Trình duyệt hiện tại chưa hỗ trợ tính năng thông báo này.
+                          </div>
+                        )}
                       </div>
                       <CFormCheck
                         type="checkbox"
                         className="form-switch"
                         id="webPushNoti"
-                        disabled={togglingPush || !notiSettings.webPushConfigured}
+                        disabled={
+                          togglingPush ||
+                          !notiSettings.webPushConfigured ||
+                          pushEnvState !== 'ready'
+                        }
                         checked={notiSettings.pushNotificationEnabled}
                         onChange={(e) => void handleToggleWebPush(e.target.checked)}
                       />

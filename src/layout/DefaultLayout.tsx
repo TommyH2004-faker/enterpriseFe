@@ -21,7 +21,7 @@
 
 import React from 'react'
 import { AppContent, AppSidebar, AppFooter, AppHeader } from '../components/index'
-import WebPushPromptBanner from 'src/components/WebPushPromptBanner'
+import { useBrowserNotificationPrompt } from 'src/hooks/useBrowserNotificationPrompt'
 import AIChatPage from 'src/views/pages/AIChat/Aichatpage'
 
 /**
@@ -38,12 +38,13 @@ import AIChatPage from 'src/views/pages/AIChat/Aichatpage'
  * @returns {React.ReactElement} Complete application layout
  */
 const DefaultLayout = () => {
+  useBrowserNotificationPrompt()
+
   return (
     <div className="app-layout-root">
       <AppSidebar />
       <div className="wrapper d-flex flex-column min-vh-100 min-w-0">
         <AppHeader />
-        <WebPushPromptBanner />
         <div className="body flex-grow-1 min-w-0">
           <AppContent />
         </div>
