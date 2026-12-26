@@ -36,6 +36,12 @@ const Messages: React.FC = () => {
   const active = chat.active
   const isDirect = active?.conversationType === ConversationType.Direct
 
+  useEffect(() => {
+    if (!active) {
+      setShowMembersModal(false)
+    }
+  }, [active])
+
   const members = useMemo(
     () => (active?.members ?? []).filter((m) => m.isActive && !!m.fullName),
     [active],

@@ -80,6 +80,14 @@ export const useUserForm = (
 
   const openEditModal = async (user: any) => {
     setEditingUser(user)
+    setForm({
+      username: user.username ?? '',
+      email: user.email ?? '',
+      fullName: user.fullName ?? '',
+      status: user.status ?? 'Active',
+      roleIds: [],
+      rolePermissions: {},
+    })
     setFormError(null)
     setLoadingAccess(true)
     setShowModal(true)

@@ -92,27 +92,35 @@ const ProjectMembers: React.FC = () => {
   const canChangeProjectManager =
     !isProjectClosed && (isCurrentUserAdmin || allowedActionSet.has('change_manager'))
 
-  const loadProjectMembers = async () => {
+  const loadProjectMembers = async (silent = false) => {
     if (!project?.id) {
       setMembers([])
       return
     }
 
     try {
-      setLoading(true)
-      setError('')
+      if (!silent) {
+        setLoading(true)
+        setError('')
+      }
       const result = await projectService.getProjectMembers(project.id)
       setMembers(result)
     } catch (err: any) {
-      setMembers([])
-      setError(getErrorMessage(err, 'Không thể tải danh sách thành viên dự án.'))
+      if (!silent) {
+        setMembers([])
+        setError(getErrorMessage(err, 'Không thể tải danh sách thành viên dự án.'))
+      } else {
+        toast.error(getErrorMessage(err, 'Không thể làm mới danh sách thành viên dự án.'))
+      }
     } finally {
-      setLoading(false)
+      if (!silent) {
+        setLoading(false)
+      }
     }
   }
 
   useEffect(() => {
-    void loadProjectMembers()
+    void loadProjectMembers(false)
   }, [project?.id])
 
   const availableEmployees = useMemo(() => {
@@ -217,7 +225,7 @@ const ProjectMembers: React.FC = () => {
       }
 
       if (successCount > 0) {
-        await loadProjectMembers()
+        await loadProjectMembers(true)
       }
 
       if (successCount > 0 && failedCount === 0) {
@@ -363,7 +371,7 @@ const ProjectMembers: React.FC = () => {
       setSelectedMember(null)
       setRemovalCheck(null)
       await Promise.all([
-        loadProjectMembers(),
+        loadProjectMembers(true),
         Promise.resolve(context?.refetch?.()),
       ])
     } catch (err: any) {
@@ -450,7 +458,7 @@ const ProjectMembers: React.FC = () => {
       toast.success('Đã chuyển giao Quản lý dự án thành công.')
       setShowChangePmModal(false)
       setSelectedNewPmUserId('')
-      await loadProjectMembers()
+      await loadProjectMembers(true)
       await context?.refetch?.()
     } catch (err: any) {
       toast.error(getErrorMessage(err, 'Không thể chuyển giao Quản lý dự án.'))

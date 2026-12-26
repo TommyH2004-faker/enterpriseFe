@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import axiosClient from 'src/api/axiosClient'
 import { User, UserPermissionsResponse } from 'src/types/user'
 
 
 export const useUser = () => {
   const [users, setUsers] = useState<User[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const hasLoadedOnceRef = useRef(false)
 
-  const fetchUsers = useCallback(async () => {
+  const fetchUsers = useCallback(async (silent = false) => {
+    const isSilent = silent || hasLoadedOnceRef.current
     try {
-      setLoading(true)
+      if (!isSilent) {
+        setLoading(true)
+      }
       setError(null)
 
       const response = await axiosClient.get('/users', {
@@ -27,11 +31,14 @@ export const useUser = () => {
         data ??
         []
       )
+      hasLoadedOnceRef.current = true
     } catch (err: any) {
-      setError(
-        err?.response?.data?.message ??
-        'Không thể tải danh sách người dùng'
-      )
+      if (!hasLoadedOnceRef.current) {
+        setError(
+          err?.response?.data?.message ??
+          'Không thể tải danh sách người dùng'
+        )
+      }
     } finally {
       setLoading(false)
     }
@@ -83,7 +90,7 @@ const getRolePermissions = async (roleId: string) => {
       data,
     )
 
-    await fetchUsers()
+    await fetchUsers(true)
 
     return response.data
   }
@@ -97,7 +104,7 @@ const getRolePermissions = async (roleId: string) => {
       data,
     )
 
-    await fetchUsers()
+    await fetchUsers(true)
 
     return response.data
   }

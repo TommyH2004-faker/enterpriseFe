@@ -65,9 +65,9 @@ export const useRoleDelete = (
       // Call callback to handle pagination if needed
       if (onNavigatePreviousPage) {
         onNavigatePreviousPage()
+      } else {
+        await onSuccess()
       }
-
-      await onSuccess()
       return true
     } catch (err: any) {
       console.error('Delete role failed:', err)

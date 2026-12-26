@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getErrorMessage } from '../utils/logHelpers'
 
 
@@ -8,21 +8,38 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[], enabled = tru
   const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
+  const hasLoadedOnceRef = useRef(false)
 
   useEffect(() => {
     if (!enabled) {
       setData(null)
       setLoading(false)
+      hasLoadedOnceRef.current = false
       return
     }
     let cancelled = false
-    setLoading(true)
+    if (!hasLoadedOnceRef.current) {
+      setLoading(true)
+    }
     setError(null)
 
     fn()
-      .then((result) => !cancelled && setData(result))
-      .catch((err) => !cancelled && setError(getErrorMessage(err)))
-      .finally(() => !cancelled && setLoading(false))
+      .then((result) => {
+        if (!cancelled) {
+          setData(result)
+          hasLoadedOnceRef.current = true
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(getErrorMessage(err))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      })
 
     return () => {
       cancelled = true

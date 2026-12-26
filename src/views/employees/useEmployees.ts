@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { authStorage } from '../../services/authStorage'
 import { departmentService } from '../../services/departmentService'
@@ -76,9 +76,11 @@ export const useEmployees = () => {
   const [departmentsLoading, setDepartmentsLoading] = useState(false)
   const [positionsLoading, setPositionsLoading] = useState(false)
   const [positionsError, setPositionsError] = useState('')
-  const [employeesLoading, setEmployeesLoading] = useState(false)
+  const [employeesLoading, setEmployeesLoading] = useState(true)
+  const hasLoadedEmployeesOnceRef = useRef(false)
   const [loading, setLoading] = useState(false)
   const [search, setSearchState] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [departmentId, setDepartmentIdState] = useState('')
   const [positionId, setPositionIdState] = useState('')
   const [includeInactive, setIncludeInactiveState] = useState(false)
@@ -162,13 +164,22 @@ export const useEmployees = () => {
     setPageNumber(1)
   }, [])
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim())
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
   const loadEmployees = useCallback(async () => {
     try {
-      setEmployeesLoading(true)
+      if (!hasLoadedEmployeesOnceRef.current) {
+        setEmployeesLoading(true)
+      }
       const data = await employeeService.getPagedEmployees({
         pageNumber,
         pageSize,
-        search: search || undefined,
+        search: debouncedSearch || undefined,
         departmentId: canManageEmployees ? departmentId || undefined : undefined,
         positionId: positionId || undefined,
         includeInactive: canManageEmployees ? includeInactive : false,
@@ -177,6 +188,7 @@ export const useEmployees = () => {
       setEmployees(loadedItems)
       setTotalCount(data.totalCount ?? 0)
       setTotalPages(Math.max(1, data.totalPages ?? 1))
+      hasLoadedEmployeesOnceRef.current = true
 
       if (!canManageEmployees && loadedItems.length > 0 && loadedItems[0].departmentName) {
         setMyDepartmentName(loadedItems[0].departmentName)
@@ -217,7 +229,7 @@ export const useEmployees = () => {
     pageNumber,
     pageSize,
     positionId,
-    search,
+    debouncedSearch,
   ])
 
   const loadDepartments = useCallback(async () => {

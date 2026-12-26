@@ -207,7 +207,12 @@ const DepartmentsInner: React.FC = () => {
                     color="danger"
                     size="sm"
                     className="text-white"
-                    onClick={() => void api.deleteSelected(selectedIds)}
+                    onClick={async () => {
+                      const ok = await api.deleteSelected(selectedIds)
+                      if (ok) {
+                        setSelectedIds(new Set())
+                      }
+                    }}
                     disabled={api.loading}
                   >
                     <CIcon icon={cilTrash} className="me-1" />

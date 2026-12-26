@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { Suspense, useEffect, useRef, useState } from 'react'
 import {
   CAlert,
   CButton,
@@ -186,7 +186,7 @@ const ProjectDetailInner: React.FC<{
   // Loading
   // =========================================================
 
-  if (loading) {
+  if (loading && !project) {
     return (
       <CCard className="shadow-sm border-0">
         <CCardBody className="text-center py-5">
@@ -646,22 +646,32 @@ const ProjectDetailInner: React.FC<{
           Nested pages
       ===================================================== */}
 
-      <Outlet
-        context={{
-          project,
-          progress,
-          statistics,
-          loading,
-          error,
-          refetch,
-          onEdit: canEditProject ? handleEditOpen : undefined,
-          onChangeManager: () => navigate(`/projects/${project.id}/members`),
-          onLifecycle: canManageStatus ? () => setShowStatusModal(true) : undefined,
-          onDelete: permissions.can(project, 'delete')
-            ? () => setShowDeleteModal(true)
-            : undefined,
-        }}
-      />
+      <Suspense
+        fallback={
+          <CCard className="shadow-sm border-0">
+            <CCardBody className="text-center py-5">
+              <CSpinner color="primary" />
+            </CCardBody>
+          </CCard>
+        }
+      >
+        <Outlet
+          context={{
+            project,
+            progress,
+            statistics,
+            loading,
+            error,
+            refetch,
+            onEdit: canEditProject ? handleEditOpen : undefined,
+            onChangeManager: () => navigate(`/projects/${project.id}/members`),
+            onLifecycle: canManageStatus ? () => setShowStatusModal(true) : undefined,
+            onDelete: permissions.can(project, 'delete')
+              ? () => setShowDeleteModal(true)
+              : undefined,
+          }}
+        />
+      </Suspense>
 
       {/* =====================================================
           Edit Project Drawer

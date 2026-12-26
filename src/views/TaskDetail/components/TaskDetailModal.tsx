@@ -249,7 +249,7 @@ export const TaskDetailModal: React.FC<TaskDetailModalProps> = ({
         })
         if (shouldReload) {
           isDraftDirtyRef.current = false
-          await refresh()
+          await silentRefresh()
         }
         return false
       }

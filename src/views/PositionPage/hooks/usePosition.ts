@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import positionService from 'src/services/positionService'
 import {
   CreatePositionDTO,
@@ -8,22 +8,29 @@ import {
 
 export const usePosition = () => {
   const [positions, setPositions] = useState<Position[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const hasLoadedOnceRef = useRef(false)
 
-  const fetchPositions = async () => {
+  const fetchPositions = async (silent = false) => {
+    const isSilent = silent || hasLoadedOnceRef.current
     try {
-      setLoading(true)
+      if (!isSilent) {
+        setLoading(true)
+      }
       setError(null)
 
       const data = await positionService.getAll()
       setPositions(data)
+      hasLoadedOnceRef.current = true
     } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : 'Không thể tải danh sách chức vụ',
-      )
+      if (!hasLoadedOnceRef.current) {
+        setError(
+          error instanceof Error
+            ? error.message
+            : 'Không thể tải danh sách chức vụ',
+        )
+      }
     } finally {
       setLoading(false)
     }
@@ -51,13 +58,12 @@ export const usePosition = () => {
   // }
  const createPosition = async (data: CreatePositionDTO) => {
   try {
-    setLoading(true)
     setError(null)
 
     await positionService.create(data)
 
     // Backend chỉ trả ID => lấy lại danh sách để có Position đầy đủ
-    await fetchPositions()
+    await fetchPositions(true)
   } catch (error) {
     setError(
       error instanceof Error
@@ -66,8 +72,6 @@ export const usePosition = () => {
     )
 
     throw error
-  } finally {
-    setLoading(false)
   }
 }
     const updatePosition = async (
@@ -75,14 +79,13 @@ export const usePosition = () => {
     data: UpdatePositionDTO,
     ) => {
     try {
-        setLoading(true)
         setError(null)
 
         await positionService.update(id, data)
 
         console.log('Updated position successfully:', id)
 
-        await fetchPositions()
+        await fetchPositions(true)
     } catch (error) {
         setError(
         error instanceof Error
@@ -95,7 +98,6 @@ export const usePosition = () => {
 
   const deletePosition = async (id: string) => {
     try {
-      setLoading(true)
       setError(null)
 
       await positionService.delete(id)
@@ -110,8 +112,6 @@ export const usePosition = () => {
           : 'Không thể xóa chức vụ',
       )
       throw error
-    } finally {
-      setLoading(false)
     }
   }
 

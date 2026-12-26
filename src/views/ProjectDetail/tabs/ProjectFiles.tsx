@@ -111,10 +111,12 @@ const ProjectFiles: React.FC = () => {
   const isProjectReadOnly =
     statusLower === 'onhold' || statusLower === 'completed' || statusLower === 'cancelled'
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (silent = false) => {
     if (!project?.id) return
     try {
-      setLoading(true)
+      if (!silent) {
+        setLoading(true)
+      }
       const [attPage, projectTasks] = await Promise.all([
         attachmentService.getAllAttachments({
           projectId: project.id,
@@ -128,19 +130,23 @@ const ProjectFiles: React.FC = () => {
 
       setFiles(attPage.items ?? [])
       setTasks(projectTasks ?? [])
-      if ((projectTasks ?? []).length > 0 && !selectedTaskId) {
-        setSelectedTaskId(projectTasks[0].id)
+      if ((projectTasks ?? []).length > 0) {
+        setSelectedTaskId((prev) => prev || projectTasks[0].id)
       }
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Không thể tải danh sách tài liệu dự án.')
-      setFiles([])
+      if (!silent) {
+        setFiles([])
+      }
     } finally {
-      setLoading(false)
+      if (!silent) {
+        setLoading(false)
+      }
     }
-  }, [project?.id, selectedTaskId])
+  }, [project?.id])
 
   useEffect(() => {
-    void loadData()
+    void loadData(false)
   }, [loadData])
 
   const taskTitleById = useMemo(() => {
@@ -218,7 +224,7 @@ const ProjectFiles: React.FC = () => {
       setSelectedFile(null)
       if (fileInputRef.current) fileInputRef.current.value = ''
       setShowUploadModal(false)
-      await loadData()
+      await loadData(true)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Không thể tải lên tài liệu.')
     } finally {
@@ -240,7 +246,7 @@ const ProjectFiles: React.FC = () => {
       setDeletingId(file.id)
       await attachmentService.deleteAttachment(file.id)
       toast.success(`Đã xóa tài liệu "${file.originalFileName}".`)
-      await loadData()
+      await loadData(true)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Không thể xóa tài liệu.')
     } finally {

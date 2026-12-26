@@ -315,8 +315,10 @@ const Settings: React.FC = () => {
         </CCardBody>
       </CCard>
 
-      {/* TAB 1: HỒ SƠ & MẬT KHẨU (Dùng trực tiếp ProfilePage) */}
-      {activeTab === 'profile' && <ProfilePage embedded />}
+      {/* TAB 1: HỒ SƠ & MẬT KHẨU (Giữ mounted để chuyển tab không remount mất form/avatar) */}
+      <div className={activeTab === 'profile' ? '' : 'd-none'}>
+        <ProfilePage embedded />
+      </div>
 
       {/* TAB 2: THÔNG BÁO IN-APP */}
       {activeTab === 'notifications' && (

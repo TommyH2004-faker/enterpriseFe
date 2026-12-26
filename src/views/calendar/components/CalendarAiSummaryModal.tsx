@@ -74,7 +74,7 @@ export const CalendarAiSummaryModal: React.FC<CalendarAiSummaryModalProps> = ({
       </CModalHeader>
 
       <CModalBody className="p-4">
-        {loading && (
+        {loading && !data && (
           <div className="text-center py-5">
             <CSpinner color="primary" />
             <div className="fw-semibold text-dark mt-3">
@@ -83,7 +83,7 @@ export const CalendarAiSummaryModal: React.FC<CalendarAiSummaryModalProps> = ({
           </div>
         )}
 
-        {!loading && error && (
+        {!loading && error && !data && (
           <CAlert color="danger" className="d-flex justify-content-between align-items-center">
             <span>{error}</span>
             <CButton color="danger" variant="outline" size="sm" onClick={onRefresh}>
@@ -92,7 +92,7 @@ export const CalendarAiSummaryModal: React.FC<CalendarAiSummaryModalProps> = ({
           </CAlert>
         )}
 
-        {!loading && !error && data && (
+        {data && (
           <div className="d-flex flex-column gap-4">
             {/* 6 chỉ số chuẩn xác 100% từ hệ thống */}
             <CRow className="g-3">

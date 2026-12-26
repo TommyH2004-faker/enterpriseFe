@@ -124,7 +124,6 @@ const GroupMembersModal: React.FC<Props> = ({
       setSelectedEmployees([])
       setModalView(initialView)
       if (initialView === 'add') {
-        void fetchEmployeesAndDepartments()
         service
           .getDepartments()
           .then(setDepartments)

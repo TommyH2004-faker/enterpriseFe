@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CButton,
   CCard,
@@ -20,6 +20,7 @@ type SortBy = 'UploadedAt' | 'OriginalFileName' | 'FileSize'
 const Files: React.FC = () => {
   const [files, setFiles] = useState<TaskAttachmentResponse[]>([])
   const [keyword, setKeyword] = useState('')
+  const [debouncedKeyword, setDebouncedKeyword] = useState('')
   const [contentType, setContentType] = useState('')
   const [sortBy, setSortBy] = useState<SortBy>('UploadedAt')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
@@ -28,14 +29,24 @@ const Files: React.FC = () => {
   const [totalCount, setTotalCount] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [loading, setLoading] = useState(true)
+  const hasLoadedOnceRef = useRef(false)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedKeyword(keyword.trim())
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [keyword])
 
   const loadFiles = useCallback(async () => {
     try {
-      setLoading(true)
+      if (!hasLoadedOnceRef.current) {
+        setLoading(true)
+      }
       const result = await attachmentService.getAllAttachments({
         page,
         pageSize,
-        keyword,
+        keyword: debouncedKeyword,
         contentType,
         sortBy,
         sortDirection,
@@ -43,13 +54,16 @@ const Files: React.FC = () => {
       setFiles(result.items ?? [])
       setTotalCount(result.totalCount ?? 0)
       setTotalPages(Math.max(result.totalPages ?? 1, 1))
+      hasLoadedOnceRef.current = true
     } catch (error: any) {
-      setFiles([])
+      if (!hasLoadedOnceRef.current) {
+        setFiles([])
+      }
       toast.error(error?.response?.data?.message || 'Không thể tải danh sách tệp.')
     } finally {
       setLoading(false)
     }
-  }, [contentType, keyword, page, pageSize, sortBy, sortDirection])
+  }, [contentType, debouncedKeyword, page, pageSize, sortBy, sortDirection])
 
   useEffect(() => {
     void loadFiles()

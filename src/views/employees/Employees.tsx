@@ -494,10 +494,12 @@ const Employees: React.FC = () => {
         </CCard>
       )}
 
-      {(activeTab === 'employees' || !canViewPositionTab) && <EmployeeManagementContent />}
+      <div className={activeTab === 'employees' || !canViewPositionTab ? '' : 'd-none'}>
+        <EmployeeManagementContent />
+      </div>
 
-      {canViewPositionTab && activeTab === 'positions' && (
-        <div className="positions-tab-wrapper">
+      {canViewPositionTab && (
+        <div className={`positions-tab-wrapper${activeTab === 'positions' ? '' : ' d-none'}`}>
           <PositionRoleUser />
         </div>
       )}

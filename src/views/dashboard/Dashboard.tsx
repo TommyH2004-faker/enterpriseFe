@@ -199,11 +199,11 @@ const Dashboard: React.FC = () => {
         </CAlert>
       )}
 
-      {loading && <DashboardLoading />}
+      {loading && !summary && <DashboardLoading />}
 
-      {!loading && error && <DashboardError message={error} onRetry={handleRetry} />}
+      {!loading && !summary && error && <DashboardError message={error} onRetry={handleRetry} />}
 
-      {!loading && !error && summary && (
+      {summary && (
         <>
           {isAdmin && <AdminOnboardingChecklist summary={summary} />}
 

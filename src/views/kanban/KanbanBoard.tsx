@@ -1245,9 +1245,6 @@ const KanbanBoard: React.FC = () => {
       toast.success('Gia hạn dự án thành công!')
       setExtendModalVisible(false)
       await silentSyncProjectBoard(board?.id)
-      if (board?.id) {
-        await loadBoard(board.id, projectId)
-      }
     } catch (err: any) {
       if (!err?._toastShown) {
         toast.error(err?.response?.data?.message || 'Không thể gia hạn dự án.')

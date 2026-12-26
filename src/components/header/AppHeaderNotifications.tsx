@@ -101,11 +101,18 @@ const AppHeaderNotifications = () => {
         const old = prev[kind]
         const merged =
           page === 1
-            ? data.items
+            ? silent && old.loaded && old.page > 1
+              ? [...data.items, ...old.items.filter((x) => !data.items.some((n) => n.id === x.id))]
+              : data.items
             : [...old.items, ...data.items.filter((n) => !old.items.some((x) => x.id === n.id))]
         return {
           ...prev,
-          [kind]: { items: [...merged].sort(byNewest), total: data.total, page, loaded: true },
+          [kind]: {
+            items: [...merged].sort(byNewest),
+            total: data.total,
+            page: page === 1 && silent && old.loaded ? old.page : page,
+            loaded: true,
+          },
         }
       })
     } catch {
@@ -125,12 +132,7 @@ const AppHeaderNotifications = () => {
     const interval = window.setInterval(() => void loadUnread(), POLL_MS)
     const resync = () => {
       void loadUnread()
-      setLists((prev) => {
-        if (prev[tab].loaded) {
-          void loadList(tab, 1, true)
-        }
-        return prev
-      })
+      void loadList(tab, 1, true)
     }
     const handleStateChanged = (e: Event) => {
       const detail = (e as CustomEvent<NotificationStateChangedDetail>).detail

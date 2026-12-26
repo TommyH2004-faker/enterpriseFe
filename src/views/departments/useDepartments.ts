@@ -60,11 +60,7 @@ export const useDepartments = () => {
   )
 
   useEffect(() => {
-    fetchDepartments(1, 10)
-  }, [])
-
-  useEffect(() => {
-    const timer = setTimeout(() => fetchDepartments(1, pagination.pageSize), 300)
+    const timer = setTimeout(() => fetchDepartments(1, pagination.pageSize), searchName ? 300 : 0)
     return () => clearTimeout(timer)
   }, [searchName])
 
@@ -166,8 +162,8 @@ export const useDepartments = () => {
     }
   }
 
-  const deleteSelected = async (selectedIds: Set<string>) => {
-    if (!selectedIds.size) return
+  const deleteSelected = async (selectedIds: Set<string>): Promise<boolean> => {
+    if (!selectedIds.size) return false
     const confirmed = await confirmToast({
       title: `Xóa ${selectedIds.size} phòng ban đã chọn?`,
       description: 'Các phòng ban được chọn sẽ bị xóa nếu không còn ràng buộc dữ liệu.',
@@ -175,7 +171,7 @@ export const useDepartments = () => {
       cancelText: 'Hủy',
       variant: 'danger',
     })
-    if (!confirmed) return
+    if (!confirmed) return false
 
     try {
       setLoading(true)
@@ -183,9 +179,16 @@ export const useDepartments = () => {
         await departmentService.deleteDepartment(id)
       }
       toast.success(`Đã xóa ${selectedIds.size} phòng ban`)
-      await fetchDepartments(1, pagination.pageSize)
+      const remainingOnPage = departments.length - selectedIds.size
+      const targetPage =
+        remainingOnPage <= 0 && pagination.pageNumber > 1
+          ? pagination.pageNumber - 1
+          : pagination.pageNumber
+      await fetchDepartments(targetPage, pagination.pageSize)
+      return true
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Lỗi xóa dữ liệu')
+      return false
     } finally {
       setLoading(false)
     }

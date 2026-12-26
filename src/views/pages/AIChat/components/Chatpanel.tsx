@@ -43,7 +43,7 @@ export default function ChatPanel({ chat, open, view, onViewChange, onClose, onN
         onClose={onClose}
       />
 
-      {inHistory ? (
+      {inHistory && (
         <div className="aicw-body">
           <ChatConversationList
             conversations={chat.conversations}
@@ -56,25 +56,25 @@ export default function ChatPanel({ chat, open, view, onViewChange, onClose, onN
             onDelete={chat.deleteConversation}
           />
         </div>
-      ) : (
-        <>
-          <ChatMessageList
-            messages={chat.messages}
-            scope={chat.scope}
-            loading={chat.loadingMessages}
-            sending={chat.sending}
-            onRetry={chat.retryMessage}
-            onPickSuggestion={chat.sendMessage}
-            onNavigateSource={onNavigateSource}
-          />
-          {chat.error && <ChatError message={chat.error} onDismiss={chat.dismissError} />}
-          <ChatInput
-            active={open}
-            disabled={chat.sending || chat.loadingMessages}
-            onSend={chat.sendMessage}
-          />
-        </>
       )}
+
+      <div className={inHistory ? 'd-none' : 'd-flex flex-column flex-grow-1 min-h-0'}>
+        <ChatMessageList
+          messages={chat.messages}
+          scope={chat.scope}
+          loading={chat.loadingMessages}
+          sending={chat.sending}
+          onRetry={chat.retryMessage}
+          onPickSuggestion={chat.sendMessage}
+          onNavigateSource={onNavigateSource}
+        />
+        {chat.error && <ChatError message={chat.error} onDismiss={chat.dismissError} />}
+        <ChatInput
+          active={open && !inHistory}
+          disabled={chat.sending || chat.loadingMessages}
+          onSend={chat.sendMessage}
+        />
+      </div>
     </section>
   )
 }

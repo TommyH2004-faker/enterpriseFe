@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import {
   CAlert,
@@ -48,7 +48,8 @@ const RecycleBinPageInner: React.FC = () => {
   const [totalPages, setTotalPages] = useState(1)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const hasLoadedOnceRef = useRef(false)
   const [actionLoading, setActionLoading] = useState(false)
   const [hardDeleteTarget, setHardDeleteTarget] = useState<{
     type: 'project' | 'task'
@@ -65,7 +66,9 @@ const RecycleBinPageInner: React.FC = () => {
 
   const loadData = useCallback(async () => {
     try {
-      setLoading(true)
+      if (!hasLoadedOnceRef.current) {
+        setLoading(true)
+      }
       const res = await recycleBinService.getPagedRecycleBin({
         tab: activeTab,
         pageNumber: page,
@@ -86,6 +89,7 @@ const RecycleBinPageInner: React.FC = () => {
         setTotalCount(slice?.totalCount ?? 0)
         setTotalPages(Math.max(1, slice?.totalPages ?? 1))
       }
+      hasLoadedOnceRef.current = true
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Không thể tải thùng rác')
     } finally {

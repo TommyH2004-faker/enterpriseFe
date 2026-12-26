@@ -193,16 +193,20 @@ const DepartmentMembersModal: React.FC<Props> = ({
     }
   }
 
-  const loadMembers = async () => {
+  const loadMembers = async (silent = false) => {
     if (!department) return
-    setLoading(true)
+    if (!silent) {
+      setLoading(true)
+    }
     try {
       const data = await departmentService.getMembers(department.id)
       setMembers(data)
     } catch {
       toast.error('Không thể tải danh sách thành viên phòng ban')
     } finally {
-      setLoading(false)
+      if (!silent) {
+        setLoading(false)
+      }
     }
   }
 
@@ -231,7 +235,7 @@ const DepartmentMembersModal: React.FC<Props> = ({
       })
       toast.success('Thêm thành viên vào phòng ban thành công!')
       setSelectedUserId('')
-      await loadMembers()
+      await loadMembers(true)
       onMembersChanged?.()
     } catch (error: any) {
       const message =
@@ -255,7 +259,7 @@ const DepartmentMembersModal: React.FC<Props> = ({
         role: Number(newRole) as DepartmentMemberRole,
       })
       toast.success('Cập nhật vai trò phòng ban thành công!')
-      await loadMembers()
+      await loadMembers(true)
       onMembersChanged?.()
     } catch (error: any) {
       const message =
@@ -279,7 +283,7 @@ const DepartmentMembersModal: React.FC<Props> = ({
         positionId: newPositionId,
       })
       toast.success('Cập nhật chức danh thành công!')
-      await loadMembers()
+      await loadMembers(true)
       onMembersChanged?.()
     } catch (error: any) {
       const message =

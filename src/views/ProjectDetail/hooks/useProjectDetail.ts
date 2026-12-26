@@ -48,7 +48,7 @@ export const useProjectDetail = (projectId: string) => {
     }
   }, [projectId])
 
-  const refetch = useCallback(() => load(false), [load])
+  const refetch = useCallback(() => load(true), [load])
   const silentRefetch = useCallback(() => load(true), [load])
 
   useEffect(() => {

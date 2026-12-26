@@ -48,6 +48,7 @@ export function useNotifications() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
 
   const seenIds = useRef<Set<string>>(new Set())
+  const hasLoadedOnceRef = useRef(false)
 
   // Unlock audio on interaction
   useEffect(() => {
@@ -73,7 +74,8 @@ export function useNotifications() {
   // Load notification items
   const loadNotifications = useCallback(
     async (kind: NotificationKind, p = page, size = pageSize, silent = false) => {
-      if (!silent) {
+      const isSilent = silent || hasLoadedOnceRef.current
+      if (!isSilent) {
         setLoading(true)
       }
       setError(null)
@@ -82,16 +84,17 @@ export function useNotifications() {
         data.items.forEach((item) => seenIds.current.add(item.id))
         setItems(data.items)
         setTotal(data.total)
+        hasLoadedOnceRef.current = true
       } catch (err: any) {
-        if (!silent) {
+        if (!isSilent) {
           const msg = 'Không thể tải danh sách thông báo. Vui lòng thử lại.'
           setError(msg)
           toast.error(msg)
+        } else {
+          toast.error('Không thể làm mới danh sách thông báo. Vui lòng thử lại.')
         }
       } finally {
-        if (!silent) {
-          setLoading(false)
-        }
+        setLoading(false)
       }
     },
     [page, pageSize],

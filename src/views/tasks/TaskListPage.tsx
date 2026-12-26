@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   CBadge,
   CButton,
@@ -91,6 +91,8 @@ const TaskListPage: React.FC<TaskListPageProps> = ({ projectId: projectIdProp })
   const initialMineFromUrl = searchParams.get('mine') === '1'
 
   const [tasks, setTasks] = useState<EditableTask[]>([])
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
+  const hasLoadedOnceRef = useRef(false)
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [boards, setBoards] = useState<KanbanBoardSummary[]>([])
   const [columns, setColumns] = useState<KanbanColumn[]>([])
@@ -160,11 +162,15 @@ const TaskListPage: React.FC<TaskListPageProps> = ({ projectId: projectIdProp })
       setTasks(data.items ?? [])
       setTotalPages(data.totalPages ?? 1)
       setTotalCount(data.totalCount ?? 0)
+      hasLoadedOnceRef.current = true
+      setHasLoadedOnce(true)
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Không thể tải danh sách công việc.')
-      setTasks([])
-      setTotalPages(1)
-      setTotalCount(0)
+      if (!hasLoadedOnceRef.current) {
+        setTasks([])
+        setTotalPages(1)
+        setTotalCount(0)
+      }
     } finally {
       setLoading(false)
     }
@@ -486,13 +492,14 @@ const TaskListPage: React.FC<TaskListPageProps> = ({ projectId: projectIdProp })
 
       <CCard>
         <CCardBody>
-          {loading ? (
+          {loading && !hasLoadedOnce ? (
             <div className="text-center py-5">
               <CSpinner />
             </div>
           ) : tasks.length === 0 ? (
             <div className="text-center text-body-secondary py-5">Chưa có công việc.</div>
           ) : (
+            <div style={{ opacity: loading ? 0.6 : 1, transition: 'opacity 150ms ease' }}>
             <CTable responsive hover align="middle">
               <CTableHead>
                 <CTableRow>
@@ -656,9 +663,10 @@ const TaskListPage: React.FC<TaskListPageProps> = ({ projectId: projectIdProp })
                 })}
               </CTableBody>
             </CTable>
+            </div>
           )}
 
-          {!loading && tasks.length > 0 && (
+          {hasLoadedOnce && tasks.length > 0 && (
             <AppPagination
               page={page}
               pageSize={pageSize}

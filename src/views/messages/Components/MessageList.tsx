@@ -54,13 +54,20 @@ const MessageList: React.FC<Props> = ({
   onDelete,
 }) => {
   const streamRef = useRef<HTMLElement>(null)
+  const prevCountRef = useRef(0)
   const [pickerId, setPickerId] = useState<string | null>(null)
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages])
 
-  // Chỉ cuộn khung tin nhắn, không cuộn cả trang
+  // Chỉ tự cuộn xuống đáy khi mới mở hội thoại hoặc người dùng đang ở gần đáy (không giật cuộn khi đang đọc tin cũ)
   useEffect(() => {
     const el = streamRef.current
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    if (!el) return
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    const isInitialLoad = prevCountRef.current === 0 && messages.length > 0
+    if (isInitialLoad || distanceFromBottom <= 140) {
+      el.scrollTo({ top: el.scrollHeight, behavior: isInitialLoad ? 'auto' : 'smooth' })
+    }
+    prevCountRef.current = messages.length
   }, [messages.length])
 
   useEffect(() => {

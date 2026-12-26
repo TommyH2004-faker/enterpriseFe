@@ -106,9 +106,6 @@ const SessionManagementPage = () => {
       if (currentId !== requestId.current) return
 
       setError(getErrorMessage(err))
-      setSessions([])
-      setTotalCount(0)
-      setSummary(EMPTY_SUMMARY)
     } finally {
       if (currentId === requestId.current) {
         setLoading(false)

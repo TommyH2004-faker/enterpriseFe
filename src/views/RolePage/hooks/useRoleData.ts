@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import roleService from 'src/services/roleService'
 import type { Role, RoleListResponse } from 'src/types/role'
 import { ROLE_DEFAULTS } from '../contants/RoleConstants'
@@ -43,15 +43,24 @@ export const useRoleData = (): UseRoleDataReturn => {
 
   // ✅ Explicit generic types prevent literal type inference
   const [roles, setRoles] = useState<Role[]>([])
-  const [loading, setLoading] = useState<boolean>(false)
+  const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
   const [pagination, setPagination] = useState<RoleListResponse | null>(null)
+  const hasLoadedOnceRef = useRef<boolean>(false)
 
   const [pageNumber, setPageNumber] = useState<number>(ROLE_DEFAULTS.PAGE_NUMBER)
   const [pageSize, setPageSizeState] = useState<number>(ROLE_DEFAULTS.PAGE_SIZE)
   const [search, setSearch] = useState<string>('')
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('')
   const [sortBy, setSortBy] = useState<string>(ROLE_DEFAULTS.SORT_BY)
   const [sortDescending, setSortDescending] = useState<boolean>(ROLE_DEFAULTS.SORT_DESCENDING)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim())
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [search])
 
   const setPageSize = useCallback((size: number) => {
     setPageSizeState(size)
@@ -64,19 +73,22 @@ export const useRoleData = (): UseRoleDataReturn => {
 
   const loadRoles = useCallback(async () => {
     try {
-      setLoading(true)
+      if (!hasLoadedOnceRef.current) {
+        setLoading(true)
+      }
       setError(null)
 
       const result = await roleService.getAll({
         pageNumber,
         pageSize,
-        search: search.trim() || undefined,
+        search: debouncedSearch || undefined,
         sortBy,
         sortDescending,
       })
 
       setRoles(result.items)
       setPagination(result)
+      hasLoadedOnceRef.current = true
     } catch (err: any) {
       console.error('Failed to load roles:', err)
 
@@ -85,12 +97,14 @@ export const useRoleData = (): UseRoleDataReturn => {
         'Không thể tải danh sách vai trò.'
 
       setError(message)
-      setRoles([])
-      setPagination(null)
+      if (!hasLoadedOnceRef.current) {
+        setRoles([])
+        setPagination(null)
+      }
     } finally {
       setLoading(false)
     }
-  }, [pageNumber, pageSize, search, sortBy, sortDescending])
+  }, [pageNumber, pageSize, debouncedSearch, sortBy, sortDescending])
 
   // =========================================================
   // EFFECTS

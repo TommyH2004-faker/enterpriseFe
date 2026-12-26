@@ -476,6 +476,7 @@ export const useKanban = () => {
       await loadBoard(
         board.id,
         projectId,
+        { silent: true },
       )
     } catch (err: any) {
       console.error(
@@ -492,7 +493,7 @@ export const useKanban = () => {
 
         toast.error(backendMsg)
       }
-      await loadBoard(board.id, projectId)
+      await loadBoard(board.id, projectId, { silent: true })
     }
   }
 
@@ -839,6 +840,7 @@ export const useKanban = () => {
       await loadBoard(
         board.id,
         projectId,
+        { silent: true },
       )
 
       setCreateTaskVisible(false)
