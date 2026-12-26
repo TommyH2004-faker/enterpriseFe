@@ -7,6 +7,7 @@ import { employeeService } from 'src/services/employeeService'
 import { isEligibleManagerPosition } from 'src/utils/departmentManagerHelper'
 import {
   MemberRemovalCheckResponse,
+  ProjectManagerCandidateResponse,
   ProjectMemberResponse,
   projectService,
 } from 'src/services/projectService'
@@ -55,8 +56,12 @@ const ProjectMembers: React.FC = () => {
 
   // Change Project Manager state (Admin / Trưởng phòng chủ quản)
   const [showChangePmModal, setShowChangePmModal] = useState(false)
-  const [pmProjectMemberCandidates, setPmProjectMemberCandidates] = useState<EmployeeResponse[]>([])
-  const [pmDepartmentCandidates, setPmDepartmentCandidates] = useState<EmployeeResponse[]>([])
+  const [pmProjectMemberCandidates, setPmProjectMemberCandidates] = useState<
+    ProjectManagerCandidateResponse[]
+  >([])
+  const [pmDepartmentCandidates, setPmDepartmentCandidates] = useState<
+    ProjectManagerCandidateResponse[]
+  >([])
   const [loadingPmCandidates, setLoadingPmCandidates] = useState(false)
   const [selectedNewPmUserId, setSelectedNewPmUserId] = useState('')
   const [changingPm, setChangingPm] = useState(false)
@@ -394,54 +399,16 @@ const ProjectMembers: React.FC = () => {
     setSelectedNewPmUserId('')
     try {
       setLoadingPmCandidates(true)
-      const list = await employeeService.getEmployees(
-        { includeInactive: false },
-        { skipAuthRedirect403: true },
-      )
-      const currentPmId = (project.managerId || project.manager?.id || '').toLowerCase()
-      const projectDeptId = (project.departmentId || project.department?.id || '').toLowerCase()
-
-      const activeNonViewerProjectMemberIds = new Set<string>()
-      for (const m of members) {
-        const roleStr = String(m.projectRole ?? m.role ?? '').trim().toLowerCase()
-        if (roleStr === 'viewer') continue
-        ;[m.userId, m.id, m.employeeId]
-          .filter(Boolean)
-          .forEach((id) => activeNonViewerProjectMemberIds.add(String(id).toLowerCase()))
-      }
-
-      const inProject: EmployeeResponse[] = []
-      const inSameDepartment: EmployeeResponse[] = []
-
-      for (const emp of list || []) {
-        if (!emp.isActive || !emp.userId) continue
-        const uidLower = emp.userId.toLowerCase()
-        const empIdLower = (emp.id || '').toLowerCase()
-        if (currentPmId && (uidLower === currentPmId || empIdLower === currentPmId)) continue
-
-        const combined = `${emp.positionCode ?? ''} ${emp.positionName ?? ''}`.toLowerCase()
-        if (combined.includes('intern') || combined.includes('thực tập')) continue
-
-        const isProjectMember =
-          activeNonViewerProjectMemberIds.has(uidLower) ||
-          (Boolean(empIdLower) && activeNonViewerProjectMemberIds.has(empIdLower))
-
-        if (isProjectMember) {
-          inProject.push(emp)
-        } else if (projectDeptId && emp.departmentId?.toLowerCase() === projectDeptId) {
-          inSameDepartment.push(emp)
-        }
-      }
-
-      inProject.sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'))
-      inSameDepartment.sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'))
+      const candidates = await projectService.getProjectManagerCandidates(project.id)
+      const inProject = candidates.filter((c) => c.isProjectMember)
+      const inSameDepartment = candidates.filter((c) => !c.isProjectMember)
 
       setPmProjectMemberCandidates(inProject)
       setPmDepartmentCandidates(inSameDepartment)
     } catch (err: any) {
       setPmProjectMemberCandidates([])
       setPmDepartmentCandidates([])
-      toast.error(getErrorMessage(err, 'Không thể tải danh sách nhân viên.'))
+      toast.error(getErrorMessage(err, 'Không thể tải danh sách ứng viên Quản lý dự án.'))
     } finally {
       setLoadingPmCandidates(false)
     }

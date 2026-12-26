@@ -221,6 +221,13 @@ const Settings: React.FC = () => {
 
   useEffect(() => {
     void loadNotificationSettings()
+    const handleWebPushStatusChanged = () => {
+      void loadNotificationSettings()
+    }
+    window.addEventListener('webpush:status-changed', handleWebPushStatusChanged)
+    return () => {
+      window.removeEventListener('webpush:status-changed', handleWebPushStatusChanged)
+    }
   }, [])
 
   const handleToggleWebPush = async (checked: boolean) => {
@@ -233,7 +240,7 @@ const Settings: React.FC = () => {
           pushNotificationEnabled: true,
           hasActivePushSubscription: true,
         }))
-        toast.success('Đã bật thông báo đẩy trình duyệt (Web Push)!')
+        toast.success('Đã bật thông báo trên trình duyệt!')
       } else {
         await webPushService.unsubscribe()
         setNotiSettings((prev) => ({
@@ -241,10 +248,10 @@ const Settings: React.FC = () => {
           pushNotificationEnabled: false,
           hasActivePushSubscription: false,
         }))
-        toast.success('Đã tắt thông báo đẩy trình duyệt trên thiết bị này.')
+        toast.success('Đã tắt thông báo trên trình duyệt cho thiết bị này.')
       }
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể cập nhật trạng thái Web Push.')
+      toast.error(err?.message || 'Không thể cập nhật trạng thái thông báo trên trình duyệt.')
     } finally {
       setTogglingPush(false)
     }
@@ -352,14 +359,14 @@ const Settings: React.FC = () => {
                       <div className="flex-grow-1 me-3">
                         <div className="d-flex align-items-center gap-2">
                           <span className="fw-medium text-body" style={{ fontSize: '14px' }}>
-                            Thông báo đẩy trình duyệt (Web Push)
+                            Thông báo trên trình duyệt
                           </span>
                           <CBadge color={notiSettings.webPushConfigured ? 'success' : 'secondary'}>
-                            {notiSettings.webPushConfigured ? 'Sẵn sàng' : 'Chưa cấu hình VAPID'}
+                            {notiSettings.webPushConfigured ? 'Sẵn sàng' : 'Chưa kích hoạt'}
                           </CBadge>
                         </div>
                         <div className="text-body-secondary mt-1" style={{ fontSize: '12px' }}>
-                          Hiện thông báo ở góc màn hình ngay cả khi đã đóng tab web (tự động ẩn khi bạn đang mở trực tiếp tab ứng dụng và tự tránh gửi trùng Email).
+                          Hiển thị thông báo trên màn hình ngay cả khi bạn không mở trực tiếp trang làm việc.
                         </div>
                       </div>
                       <CFormCheck

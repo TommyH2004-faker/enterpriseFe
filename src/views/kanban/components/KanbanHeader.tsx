@@ -127,7 +127,7 @@ export const KanbanHeader: React.FC<KanbanHeaderProps> = ({
                   display: 'inline-block',
                 }}
               />
-              Realtime
+              Trực tuyến
             </span>
           </div>
           <p className="text-muted mb-0 small">

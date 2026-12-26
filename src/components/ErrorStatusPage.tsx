@@ -202,7 +202,7 @@ const ErrorStatusPage: React.FC<ErrorStatusPageProps> = ({
             onClick={handleGoDashboard}
           >
             <CIcon icon={cilHome} />
-            Quay về trang chủ (Dashboard)
+            Quay về trang chủ
           </CButton>
 
           <CButton

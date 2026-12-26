@@ -143,7 +143,7 @@ export const CalendarRemindTaskModal: React.FC<CalendarRemindTaskModalProps> = (
           {/* Xem trước nội dung thông báo sẽ gửi */}
           <div className="p-3 rounded-3 border border-info-subtle bg-info bg-opacity-10 mb-4">
             <div className="small fw-bold text-dark mb-1">
-              Nội dung thông báo Realtime sẽ gửi đến thành viên:
+              Nội dung nhắc nhở sẽ gửi đến thành viên:
             </div>
            <div className="text-dark" style={{ fontSize: '13.5px' }}>
             Bạn cần thực hiện công việc{' '}
@@ -294,7 +294,7 @@ export const CalendarRemindTaskModal: React.FC<CalendarRemindTaskModalProps> = (
             {sending ? (
               <>
                 <CSpinner size="sm" className="me-2" />
-                Đang gửi realtime...
+                Đang gửi...
               </>
             ) : (
               <>

@@ -21,6 +21,7 @@
 
 import React from 'react'
 import { AppContent, AppSidebar, AppFooter, AppHeader } from '../components/index'
+import WebPushPromptBanner from 'src/components/WebPushPromptBanner'
 import AIChatPage from 'src/views/pages/AIChat/Aichatpage'
 
 /**
@@ -42,6 +43,7 @@ const DefaultLayout = () => {
       <AppSidebar />
       <div className="wrapper d-flex flex-column min-vh-100 min-w-0">
         <AppHeader />
+        <WebPushPromptBanner />
         <div className="body flex-grow-1 min-w-0">
           <AppContent />
         </div>

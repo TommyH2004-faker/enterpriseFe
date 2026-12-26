@@ -128,7 +128,7 @@ export const KanbanColumnView: React.FC<KanbanColumnViewProps> = ({
         <CBadge
           color={isWipFull ? 'danger' : 'secondary'}
           className={`px-2 py-1 border ${isWipFull ? '' : 'bg-white text-secondary'}`}
-          title={wipLimit > 0 ? `Giới hạn WIP: ${tasks.length}/${wipLimit}` : undefined}
+          title={wipLimit > 0 ? `Giới hạn số công việc: ${tasks.length}/${wipLimit}` : undefined}
         >
           {wipLimit > 0 ? `${tasks.length}/${wipLimit}` : tasks.length}
         </CBadge>
@@ -180,7 +180,7 @@ export const KanbanColumnView: React.FC<KanbanColumnViewProps> = ({
                     : isProjectExpired
                       ? 'Dự án đã quá hạn — Quản lý dự án cần gia hạn dự án trước khi thêm công việc mới'
                       : isWipFull
-                        ? `Cột đã đạt giới hạn WIP (${wipLimit})`
+                        ? `Cột đã đạt giới hạn tối đa (${wipLimit} công việc)`
                         : undefined
                 }
                 className="w-100 mt-2 text-secondary bg-white border-0 shadow-none d-flex align-items-center justify-content-center py-2 fw-medium"

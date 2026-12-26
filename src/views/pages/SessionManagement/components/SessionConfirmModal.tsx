@@ -49,8 +49,8 @@ const SessionConfirmModal = ({
       <CModalHeader>
         <CModalTitle>
           {isAll
-            ? 'Đăng xuất tất cả session trên hệ thống?'
-            : 'Đăng xuất session?'}
+            ? 'Đăng xuất tất cả phiên trên hệ thống?'
+            : 'Đăng xuất phiên đăng nhập?'}
         </CModalTitle>
       </CModalHeader>
 
@@ -60,15 +60,15 @@ const SessionConfirmModal = ({
             <p className="mb-2">
               {action.type === 'single' ? (
                 <>
-                  Bạn có chắc chắn muốn thu hồi session của người dùng{' '}
+                  Bạn có chắc chắn muốn thu hồi phiên đăng nhập của người dùng{' '}
                   <strong>{action.username}</strong> không?
                 </>
               ) : (
                 <>
                   Bạn có chắc chắn muốn thu hồi{' '}
                   <strong>
-                    tất cả session đang hoạt động trên toàn hệ thống
-                  </strong>
+                    tất cả phiên đăng nhập đang hoạt động trên toàn hệ thống
+                  </strong>{' '}
                   không?
                 </>
               )}
@@ -76,8 +76,8 @@ const SessionConfirmModal = ({
 
             <p className="text-body-secondary mb-0">
               {action.type === 'single'
-                ? 'Người dùng cần đăng nhập lại trên thiết bị này. Các session khác vẫn giữ nguyên.'
-                : 'Thao tác này ảnh hưởng đến tất cả tài khoản có session đang hoạt động. Người dùng có thể cần đăng nhập lại trên các thiết bị.'}
+                ? 'Người dùng cần đăng nhập lại trên thiết bị này. Các phiên đăng nhập khác vẫn giữ nguyên.'
+                : 'Thao tác này ảnh hưởng đến tất cả tài khoản đang đăng nhập. Người dùng sẽ cần đăng nhập lại trên các thiết bị.'}
             </p>
           </>
         )}

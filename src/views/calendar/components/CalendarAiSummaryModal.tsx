@@ -78,7 +78,7 @@ export const CalendarAiSummaryModal: React.FC<CalendarAiSummaryModalProps> = ({
           <div className="text-center py-5">
             <CSpinner color="primary" />
             <div className="fw-semibold text-dark mt-3">
-              Đang đối chiếu số liệu chuẩn 100% từ cơ sở dữ liệu và tổng hợp báo cáo...
+              Đang tổng hợp dữ liệu và lập báo cáo lịch công việc...
             </div>
           </div>
         )}

@@ -308,7 +308,7 @@ export default function AuditDetailPanel({ logId, onClose }: Props) {
                   size="sm"
                   onClick={() => setShowRawJson((prev) => !prev)}
                 >
-                  {showRawJson ? 'Ẩn dữ liệu kỹ thuật (JSON)' : 'Xem dữ liệu kỹ thuật (JSON)'}
+                  {showRawJson ? 'Ẩn dữ liệu gốc' : 'Xem dữ liệu gốc'}
                 </CButton>
               )}
             </div>
@@ -357,14 +357,14 @@ export default function AuditDetailPanel({ logId, onClose }: Props) {
               <CRow className="g-3 mb-4">
                 <CCol xs={12} md={6}>
                   <ValueBox
-                    title="Dữ liệu cũ (JSON)"
+                    title="Dữ liệu trước khi thay đổi"
                     json={log.oldValues}
                   />
                 </CCol>
 
                 <CCol xs={12} md={6}>
                   <ValueBox
-                    title="Dữ liệu mới (JSON)"
+                    title="Dữ liệu sau khi thay đổi"
                     json={log.newValues}
                   />
                 </CCol>

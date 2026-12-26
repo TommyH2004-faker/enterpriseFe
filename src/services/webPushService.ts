@@ -115,7 +115,7 @@ export const webPushService = {
       )
     }
     if (env === 'unsupported') {
-      throw new Error('Trình duyệt hiện tại không hỗ trợ Web Push Notification.')
+      throw new Error('Trình duyệt hiện tại chưa hỗ trợ thông báo trên trình duyệt.')
     }
     if (env === 'denied') {
       throw new Error(
@@ -131,7 +131,7 @@ export const webPushService = {
     const { publicKey, configured } = await this.getPublicKey()
     if (!configured || !publicKey) {
       throw new Error(
-        'Máy chủ chưa cấu hình khóa VAPID cho Web Push. Vui lòng liên hệ quản trị viên hệ thống.',
+        'Tính năng thông báo trên trình duyệt hiện chưa được kích hoạt. Vui lòng liên hệ quản trị viên.',
       )
     }
 

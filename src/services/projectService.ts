@@ -49,6 +49,18 @@ export interface AddProjectMemberRequest {
   userId: string
 }
 
+export interface ProjectManagerCandidateResponse {
+  userId: string
+  employeeId: string
+  fullName: string
+  email: string
+  departmentName?: string | null
+  positionName?: string | null
+  isProjectMember: boolean
+  projectRole?: string | null
+  isDepartmentHead: boolean
+}
+
 export interface ProjectMemberResponse {
   id: string
   userId?: string
@@ -304,7 +316,18 @@ export const projectService = {
     })
   },
 
-  /** POST /api/v1/projects/{projectId}/change-manager (Admin only) */
+  /** GET /api/v1/projects/{projectId}/manager-candidates */
+  async getProjectManagerCandidates(projectId: string): Promise<ProjectManagerCandidateResponse[]> {
+    const response = await axiosClient.get<Envelope<ProjectManagerCandidateResponse[]>>(
+      `${BASE_URL}/${projectId}/manager-candidates`,
+      {
+        skipAuthRedirect403: true,
+      } as any,
+    )
+    return unwrap<ProjectManagerCandidateResponse[]>(response.data) ?? []
+  },
+
+  /** POST /api/v1/projects/{projectId}/change-manager (Admin hoặc Trưởng phòng chủ quản) */
   async changeProjectManager(projectId: string, newManagerId: string): Promise<void> {
     await axiosClient.post(`${BASE_URL}/${projectId}/change-manager`, { newManagerId })
   },

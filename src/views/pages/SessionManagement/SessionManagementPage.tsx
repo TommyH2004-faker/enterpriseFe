@@ -198,7 +198,7 @@ const SessionManagementPage = () => {
       {/* Tiêu đề và thao tác */}
       <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
         <div>
-          <h4 className="mb-1">Quản lý session</h4>
+          <h4 className="mb-1">Quản lý phiên đăng nhập</h4>
           <p className="text-body-secondary mb-0">
             Xem các phiên đăng nhập và thu hồi khi cần.
           </p>
@@ -222,7 +222,7 @@ const SessionManagementPage = () => {
             }
             onClick={() => setConfirmAction({ type: 'all' })}
           >
-            Đăng xuất tất cả session
+            Đăng xuất tất cả phiên
           </CButton>
         </div>
       </div>

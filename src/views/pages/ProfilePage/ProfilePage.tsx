@@ -110,7 +110,7 @@ export default function ProfilePage({
       const data = await profileService.getMyProfile()
 
       if (!data?.user) {
-        throw new Error('API không trả về thông tin user.')
+        throw new Error('Không thể tải thông tin tài khoản. Vui lòng thử lại.')
       }
 
       applyProfile(data)

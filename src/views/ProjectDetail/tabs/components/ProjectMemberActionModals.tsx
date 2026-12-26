@@ -19,9 +19,9 @@ import {
 } from 'lucide-react'
 import {
   MemberRemovalCheckResponse,
+  ProjectManagerCandidateResponse,
   ProjectMemberResponse,
 } from 'src/services/projectService'
-import { EmployeeResponse } from 'src/types/Employee'
 import {
   getSystemOrMemberRoleLabel,
   getTaskStatusLabel,
@@ -300,8 +300,8 @@ interface ChangeProjectManagerModalProps {
   visible: boolean
   changingPm: boolean
   loadingPmCandidates: boolean
-  projectMemberCandidates: EmployeeResponse[]
-  departmentCandidates: EmployeeResponse[]
+  projectMemberCandidates: ProjectManagerCandidateResponse[]
+  departmentCandidates: ProjectManagerCandidateResponse[]
   selectedNewPmUserId: string
   onChangeSelectedPm: (userId: string) => void
   onClose: () => void
@@ -329,58 +329,52 @@ export const ChangeProjectManagerModal: React.FC<ChangeProjectManagerModalProps>
 
       <CModalBody>
         <div className="small text-body-secondary mb-3">
-          Bạn có thể chuyển giao vai trò Quản lý dự án cho thành viên chính thức đang tham gia dự án
-          (kể cả từ phòng ban khác) hoặc nhân sự chính thức thuộc phòng ban chủ quản. Quản lý hiện
-          tại sẽ được giữ lại làm thành viên thường của dự án.
+          Chọn nhân sự tiếp nhận vai trò Quản lý dự án. Quản lý hiện tại sẽ tiếp tục ở lại dự án
+          với vai trò thành viên.
         </div>
 
         {loadingPmCandidates ? (
           <div className="text-center py-4">
             <CSpinner color="primary" size="sm" className="me-2" />
-            Đang tải danh sách nhân viên...
+            Đang tải danh sách nhân sự...
           </div>
         ) : totalCandidates === 0 ? (
           <div className="alert alert-light border text-muted small mb-0">
-            Không có thành viên dự án hoặc nhân sự chính thức nào khác đủ điều kiện để chuyển giao
-            vai trò Quản lý dự án.
+            Hiện chưa có nhân sự phù hợp khác để chuyển giao vai trò Quản lý dự án.
           </div>
         ) : (
-          <>
-            <select
-              className="form-select"
-              value={selectedNewPmUserId}
-              onChange={(e) => onChangeSelectedPm(e.target.value)}
-              disabled={changingPm}
-            >
-              <option value="">-- Chọn Quản lý dự án mới --</option>
+          <select
+            className="form-select"
+            value={selectedNewPmUserId}
+            onChange={(e) => onChangeSelectedPm(e.target.value)}
+            disabled={changingPm}
+          >
+            <option value="">-- Chọn Quản lý dự án mới --</option>
 
-              {projectMemberCandidates.length > 0 && (
-                <optgroup label={`Thành viên đang tham gia dự án (${projectMemberCandidates.length})`}>
-                  {projectMemberCandidates.map((emp) => (
-                    <option key={emp.userId} value={emp.userId}>
-                      {emp.fullName} ({emp.email})
-                      {emp.departmentName ? ` - ${emp.departmentName}` : ''}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
+            {projectMemberCandidates.length > 0 && (
+              <optgroup label={`Thành viên đang tham gia dự án (${projectMemberCandidates.length})`}>
+                {projectMemberCandidates.map((emp) => (
+                  <option key={emp.userId} value={emp.userId}>
+                    {emp.fullName}
+                    {emp.positionName ? ` — ${emp.positionName}` : ''}
+                    {emp.departmentName ? ` (${emp.departmentName})` : ''}
+                  </option>
+                ))}
+              </optgroup>
+            )}
 
-              {departmentCandidates.length > 0 && (
-                <optgroup label={`Nhân sự khác cùng phòng ban chủ quản (${departmentCandidates.length})`}>
-                  {departmentCandidates.map((emp) => (
-                    <option key={emp.userId} value={emp.userId}>
-                      {emp.fullName} ({emp.email})
-                      {emp.departmentName ? ` - ${emp.departmentName}` : ''}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-            <div className="form-text small text-body-secondary mt-2">
-              Không bao gồm Quản lý dự án hiện tại, Thực tập sinh, thành viên có quyền Chỉ xem và tài
-              khoản đã khóa.
-            </div>
-          </>
+            {departmentCandidates.length > 0 && (
+              <optgroup label={`Nhân sự khác cùng phòng ban (${departmentCandidates.length})`}>
+                {departmentCandidates.map((emp) => (
+                  <option key={emp.userId} value={emp.userId}>
+                    {emp.fullName}
+                    {emp.positionName ? ` — ${emp.positionName}` : ''}
+                    {emp.departmentName ? ` (${emp.departmentName})` : ''}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
         )}
       </CModalBody>
 
