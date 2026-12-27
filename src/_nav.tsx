@@ -119,6 +119,13 @@ const _nav = [
   },
   {
     component: CNavItem,
+    name: 'Giám sát hệ thống',
+    to: '/system-monitor',
+    icon: <CIcon icon={cilSpeedometer} customClassName="nav-icon" />,
+    roles: ['SUPER_ADMIN'],
+  },
+  {
+    component: CNavItem,
     name: 'Hoạt động',
     to: '/activities',
     icon: <CIcon icon={cilHistory} customClassName="nav-icon" />,

@@ -34,6 +34,7 @@ const RoleUser = React.lazy(() => import('./views/RolePage/RolePage.tsx'))
 const UserPage = React.lazy(() => import('./views/UserDetailPage/UserPage.tsx'))
 const PermissionPage = React.lazy(() => import('./views/PermissionPage/PermissionPage.tsx'))
 const SessionManagementPage = React.lazy(() => import('./views/pages/SessionManagement/SessionManagementPage.tsx'))
+const SystemMonitorPage = React.lazy(() => import('./views/systemMonitor/SystemMonitorPage'))
 const CalendarPage = React.lazy(() => import('./views/calendar/CalendarPage'))
 const RecycleBinPage = React.lazy(() => import('./views/recycleBin/RecycleBinPage'))
 
@@ -70,6 +71,12 @@ export const routes = [
     permissions: RECYCLE_BIN_PERMISSIONS,
   },
   { path: '/sessions', name: 'Quản lý phiên', element: SessionManagementPage, roles: ADMIN_ROLES },
+  {
+    path: '/system-monitor',
+    name: 'Giám sát hệ thống',
+    element: SystemMonitorPage,
+    roles: ['SUPER_ADMIN'],
+  },
   {
     path: '/positionuser',
     name: 'Chức vụ',
