@@ -20,6 +20,7 @@ interface ReportsFiltersProps {
   activeTab: ReportTabKey
   filters: ReportFilterParams
   options: ReportFilterOptionsDto
+  canViewDepartmentSummary?: boolean
   onChange: (next: ReportFilterParams) => void
   onReset: () => void
 }
@@ -28,10 +29,13 @@ const ReportsFilters: React.FC<ReportsFiltersProps> = ({
   activeTab,
   filters,
   options,
+  canViewDepartmentSummary = true,
   onChange,
   onReset,
 }) => {
   const showProjectFilter = activeTab !== 'departments'
+  const showDepartmentFilter =
+    canViewDepartmentSummary || options.departments.length > 1
   const hasActiveFilter = Boolean(
     filters.fromDate ||
       filters.toDate ||
@@ -70,31 +74,44 @@ const ReportsFilters: React.FC<ReportsFiltersProps> = ({
             />
           </CCol>
 
-          <CCol md={showProjectFilter ? 3 : 5} sm={6}>
-            <label className="form-label">Phòng ban</label>
-            <CFormSelect
-              value={filters.departmentId || ''}
-              onChange={(e) => {
-                const nextDeptId = e.target.value || undefined
-                onChange({
-                  ...filters,
-                  departmentId: nextDeptId,
-                  projectId: undefined,
-                  employeeId: undefined,
-                })
-              }}
-            >
-              <option value="">Tất cả phòng ban</option>
-              {options.departments.map((dept) => (
-                <option key={dept.id} value={dept.id}>
-                  {dept.name}
-                </option>
-              ))}
-            </CFormSelect>
-          </CCol>
+          {showDepartmentFilter && (
+            <CCol md={showProjectFilter ? 3 : 5} sm={6}>
+              <label className="form-label">Phòng ban</label>
+              <CFormSelect
+                value={filters.departmentId || ''}
+                onChange={(e) => {
+                  const nextDeptId = e.target.value || undefined
+                  onChange({
+                    ...filters,
+                    departmentId: nextDeptId,
+                    projectId: undefined,
+                    employeeId: undefined,
+                  })
+                }}
+              >
+                <option value="">Tất cả phòng ban</option>
+                {options.departments.map((dept) => (
+                  <option key={dept.id} value={dept.id}>
+                    {dept.name}
+                  </option>
+                ))}
+              </CFormSelect>
+            </CCol>
+          )}
 
           {showProjectFilter && (
-            <CCol md={hasActiveFilter ? 2 : 3} sm={6}>
+            <CCol
+              md={
+                showDepartmentFilter
+                  ? hasActiveFilter
+                    ? 2
+                    : 3
+                  : hasActiveFilter
+                    ? 5
+                    : 6
+              }
+              sm={6}
+            >
               <label className="form-label">Dự án</label>
               <CFormSelect
                 value={filters.projectId || ''}

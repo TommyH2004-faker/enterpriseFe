@@ -10,8 +10,12 @@ import {
   DepartmentPerformanceReportItemDto,
   EmployeePerformanceReportItemDto,
   ProjectProgressReportItemDto,
+  ReportChartSnapshot,
+  ReportFilterOptionsDto,
   ReportFilterParams,
   ReportOverviewDto,
+  ReportPrintScope,
+  ReportTabKey,
   TasksOverTimeReportDto,
 } from 'src/types/reports'
 
@@ -462,283 +466,472 @@ export const reportService = {
     }
   },
 
-  async exportExcel(
-    filters?: ReportFilterParams,
-    overviewFallback?: ReportOverviewDto | null,
-  ): Promise<void> {
-    try {
-      const response = await axiosClient.get(`${BASE_URL}/export`, {
-        params: {
-          format: 'excel',
-          ...cleanParams(filters),
-        },
-        responseType: 'blob',
-      })
+  async exportExcel(filters?: ReportFilterParams): Promise<void> {
+    const response = await axiosClient.get(`${BASE_URL}/export`, {
+      params: {
+        format: 'excel',
+        ...cleanParams(filters),
+      },
+      responseType: 'blob',
+    })
 
-      const blob = new Blob([response.data], {
-        type: 'application/vnd.ms-excel; charset=utf-8',
-      })
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      const nowStr = new Date().toISOString().slice(0, 10)
-      link.setAttribute('download', `BaoCao_TongHop_${nowStr}.xls`)
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
-    } catch {
-      if (overviewFallback) {
-        this.downloadClientExcel(overviewFallback)
-      } else {
-        throw new Error('Không thể xuất file Excel. Vui lòng thử lại.')
-      }
-    }
-  },
-
-  downloadClientExcel(overview: ReportOverviewDto): void {
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
- xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
- <Styles>
-  <Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#2563EB" ss:Pattern="Solid"/></Style>
-  <Style ss:ID="Title"><Font ss:Size="13" ss:Bold="1"/></Style>
- </Styles>
- <Worksheet ss:Name="Tien Do Du An">
-  <Table>
-   <Row><Cell ss:StyleID="Title"><Data ss:Type="String">BÁO CÁO TIẾN ĐỘ DỰ ÁN</Data></Cell></Row>
-   <Row>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Mã dự án</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Tên dự án</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Phòng ban</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Quản lý</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Hoàn thành</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Tổng công việc</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Quá hạn</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Tiến độ (%)</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Trạng thái</Data></Cell>
-   </Row>
-   ${overview.projectProgress
-     .map(
-       (p) => `<Row>
-    <Cell><Data ss:Type="String">${escapeXml(p.projectCode)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(p.projectName)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(p.departmentName)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(p.managerName)}</Data></Cell>
-    <Cell><Data ss:Type="Number">${p.completedTasks}</Data></Cell>
-    <Cell><Data ss:Type="Number">${p.totalTasks}</Data></Cell>
-    <Cell><Data ss:Type="Number">${p.overdueTasks}</Data></Cell>
-    <Cell><Data ss:Type="Number">${p.progress}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(p.healthStatus)}</Data></Cell>
-   </Row>`,
-     )
-     .join('\n')}
-  </Table>
- </Worksheet>
- <Worksheet ss:Name="Hieu Suat Nhan Vien">
-  <Table>
-   <Row><Cell ss:StyleID="Title"><Data ss:Type="String">BÁO CÁO HIỆU SUẤT NHÂN VIÊN</Data></Cell></Row>
-   <Row>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Mã NV</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Họ và tên</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Phòng ban</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Được giao</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Hoàn thành</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Quá hạn</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Tỷ lệ (%)</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Đánh giá</Data></Cell>
-   </Row>
-   ${overview.employeePerformance
-     .map(
-       (e) => `<Row>
-    <Cell><Data ss:Type="String">${escapeXml(e.employeeCode)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(e.fullName)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(e.departmentName)}</Data></Cell>
-    <Cell><Data ss:Type="Number">${e.totalAssignedTasks}</Data></Cell>
-    <Cell><Data ss:Type="Number">${e.completedTasks}</Data></Cell>
-    <Cell><Data ss:Type="Number">${e.overdueTasks}</Data></Cell>
-    <Cell><Data ss:Type="Number">${e.completionRate}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(e.evaluation)}</Data></Cell>
-   </Row>`,
-     )
-     .join('\n')}
-  </Table>
- </Worksheet>
- <Worksheet ss:Name="Theo Phong Ban">
-  <Table>
-   <Row><Cell ss:StyleID="Title"><Data ss:Type="String">BÁO CÁO THEO PHÒNG BAN</Data></Cell></Row>
-   <Row>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Mã PB</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Tên phòng ban</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Nhân sự</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Số dự án</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Tổng việc</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Hoàn thành</Data></Cell>
-    <Cell ss:StyleID="Header"><Data ss:Type="String">Tỷ lệ (%)</Data></Cell>
-   </Row>
-   ${overview.departmentPerformance
-     .map(
-       (d) => `<Row>
-    <Cell><Data ss:Type="String">${escapeXml(d.departmentCode)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(d.departmentName)}</Data></Cell>
-    <Cell><Data ss:Type="Number">${d.activeEmployeesCount}</Data></Cell>
-    <Cell><Data ss:Type="Number">${d.totalProjects}</Data></Cell>
-    <Cell><Data ss:Type="Number">${d.totalTasks}</Data></Cell>
-    <Cell><Data ss:Type="Number">${d.completedTasks}</Data></Cell>
-    <Cell><Data ss:Type="Number">${d.completionRate}</Data></Cell>
-   </Row>`,
-     )
-     .join('\n')}
-  </Table>
- </Worksheet>
-</Workbook>`
-
-    const blob = new Blob(['\uFEFF' + xml], {
-      type: 'application/vnd.ms-excel; charset=utf-8',
+    const blob = new Blob([response.data], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     })
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.setAttribute(
-      'download',
-      `BaoCao_TongHop_${new Date().toISOString().slice(0, 10)}.xls`,
-    )
+    const nowStr = new Date().toISOString().slice(0, 10)
+    link.setAttribute('download', `BaoCao_TongHop_${nowStr}.xlsx`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
     window.URL.revokeObjectURL(url)
   },
 
-  exportPdfPrintView(overview: ReportOverviewDto): void {
-    const win = window.open('', '_blank', 'width=1100,height=850')
+  async exportCsv(filters?: ReportFilterParams): Promise<void> {
+    const response = await axiosClient.get(`${BASE_URL}/export`, {
+      params: {
+        format: 'csv',
+        ...cleanParams(filters),
+      },
+      responseType: 'blob',
+    })
+
+    const blob = new Blob([response.data], {
+      type: 'text/csv; charset=utf-8',
+    })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    const nowStr = new Date().toISOString().slice(0, 10)
+    link.setAttribute('download', `BaoCao_TongHop_${nowStr}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+  },
+
+  exportPdfPrintView(
+    overview: ReportOverviewDto,
+    options?: {
+      filters?: ReportFilterParams
+      filterOptions?: ReportFilterOptionsDto
+      activeTab?: ReportTabKey
+      printScope?: ReportPrintScope
+      chartSnapshots?: ReportChartSnapshot[]
+    },
+  ): void {
+    const win = window.open('', '_blank', 'width=1200,height=860')
     if (!win) {
-      window.print()
-      return
+      throw new Error(
+        'Trình duyệt đang chặn cửa sổ bật lên (pop-up). Vui lòng cho phép pop-up để xem trước và in báo cáo PDF.',
+      )
     }
 
-    const generatedTime = new Date(overview.generatedAt).toLocaleString('vi-VN')
+    const formatHealthLabel = (status?: string | null): string => {
+      switch (String(status ?? '').trim().toLowerCase()) {
+        case 'on track':
+        case 'ontrack':
+          return 'Đúng tiến độ'
+        case 'at risk':
+        case 'atrisk':
+          return 'Nguy cơ trễ'
+        case 'behind':
+          return 'Trễ tiến độ'
+        case 'completed':
+          return 'Đã hoàn thành'
+        case 'cancelled':
+          return 'Đã hủy'
+        case 'onhold':
+        case 'on hold':
+          return 'Tạm dừng'
+        case 'planning':
+          return 'Đang lên kế hoạch'
+        default:
+          return status || 'Chưa xác định'
+      }
+    }
+
+    const healthBadgeStyle = (status?: string | null): string => {
+      switch (String(status ?? '').trim().toLowerCase()) {
+        case 'behind':
+          return 'background:#fee2e2;color:#991b1b;'
+        case 'at risk':
+        case 'atrisk':
+          return 'background:#fef3c7;color:#92400e;'
+        case 'on track':
+        case 'ontrack':
+        case 'completed':
+          return 'background:#dcfce7;color:#166534;'
+        default:
+          return 'background:#f1f5f9;color:#475569;'
+      }
+    }
+
+    const filters = options?.filters
+    const filterOpts = options?.filterOptions ?? overview.filterOptions
+    const printScope: ReportPrintScope = options?.printScope ?? 'all'
+    const activeTab: ReportTabKey = options?.activeTab ?? 'overview'
+    const canViewDept = overview.canViewDepartmentSummary !== false
+
+    const filterParts: string[] = []
+    if (filters?.fromDate || filters?.toDate) {
+      filterParts.push(
+        `Thời gian: ${filters?.fromDate || '...'} đến ${filters?.toDate || '...'}`,
+      )
+    } else {
+      filterParts.push('Thời gian: Tất cả')
+    }
+    if (filters?.departmentId) {
+      const dept = filterOpts?.departments?.find((d) => d.id === filters.departmentId)
+      filterParts.push(`Phòng ban: ${dept?.name || filters.departmentId}`)
+    }
+    if (filters?.projectId) {
+      const proj = filterOpts?.projects?.find((p) => p.id === filters.projectId)
+      filterParts.push(`Dự án: ${proj?.name || filters.projectId}`)
+    }
+    if (filters?.employeeId) {
+      const emp = filterOpts?.employees?.find(
+        (e) => e.id === filters.employeeId || e.userId === filters.employeeId,
+      )
+      filterParts.push(`Nhân viên: ${emp?.fullName || filters.employeeId}`)
+    }
+
+    const tabTitles: Record<ReportTabKey, string> = {
+      overview: 'Tổng quan & Xu hướng',
+      projects: 'Tiến độ dự án',
+      employees: 'Hiệu suất nhân viên',
+      departments: 'Tổng hợp phòng ban',
+    }
+
+    const reportHeading =
+      printScope === 'current'
+        ? `BÁO CÁO ${tabTitles[activeTab].toUpperCase()} — MH WORK`
+        : 'BÁO CÁO TỔNG HỢP CÔNG VIỆC — MH WORK'
+
+    const generatedTime = new Date(overview.generatedAt).toLocaleString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    })
+
+    const chartsHtml =
+      options?.chartSnapshots && options.chartSnapshots.length > 0
+        ? `<section class="section">
+            <h2>Biểu đồ trực quan</h2>
+            <div class="charts-grid">
+              ${options.chartSnapshots
+                .map(
+                  (c) => `<div class="chart-box">
+                    <div class="chart-title">${escapeXml(c.title)}</div>
+                    <img src="${c.dataUrl}" alt="${escapeXml(c.title)}" />
+                  </div>`,
+                )
+                .join('')}
+            </div>
+          </section>`
+        : ''
+
+    const showProjects = printScope === 'all' || activeTab === 'projects'
+    const showEmployees = printScope === 'all' || activeTab === 'employees'
+    const showDepartments =
+      canViewDept && (printScope === 'all' || activeTab === 'departments')
+    const showTrend =
+      (printScope === 'all' || activeTab === 'overview') &&
+      (overview.tasksOverTime?.points?.length ?? 0) > 0
+
+    const totalProjDone = overview.projectProgress.reduce((s, p) => s + safeNumber(p.completedTasks), 0)
+    const totalProjTasks = overview.projectProgress.reduce((s, p) => s + safeNumber(p.totalTasks), 0)
+    const totalProjOverdue = overview.projectProgress.reduce((s, p) => s + safeNumber(p.overdueTasks), 0)
+    const avgProjProgress =
+      overview.projectProgress.length > 0
+        ? Math.round(
+            overview.projectProgress.reduce((s, p) => s + safeNumber(p.progress), 0) /
+              overview.projectProgress.length,
+          )
+        : 0
+
+    const totalEmpAssigned = overview.employeePerformance.reduce((s, e) => s + safeNumber(e.totalAssignedTasks), 0)
+    const totalEmpDone = overview.employeePerformance.reduce((s, e) => s + safeNumber(e.completedTasks), 0)
+    const totalEmpInProg = overview.employeePerformance.reduce((s, e) => s + safeNumber(e.inProgressTasks), 0)
+    const totalEmpOverdue = overview.employeePerformance.reduce((s, e) => s + safeNumber(e.overdueTasks), 0)
+    const avgEmpRate = totalEmpAssigned > 0 ? Math.round((totalEmpDone * 100) / totalEmpAssigned) : 0
+
+    const totalDeptStaff = overview.departmentPerformance.reduce((s, d) => s + safeNumber(d.activeEmployeesCount), 0)
+    const totalDeptProjects = overview.departmentPerformance.reduce((s, d) => s + safeNumber(d.totalProjects), 0)
+    const totalDeptTasks = overview.departmentPerformance.reduce((s, d) => s + safeNumber(d.totalTasks), 0)
+    const totalDeptDone = overview.departmentPerformance.reduce((s, d) => s + safeNumber(d.completedTasks), 0)
+    const totalDeptOverdue = overview.departmentPerformance.reduce((s, d) => s + safeNumber(d.overdueTasks), 0)
+    const avgDeptRate = totalDeptTasks > 0 ? Math.round((totalDeptDone * 100) / totalDeptTasks) : 0
+
     const html = `<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <title>Báo cáo tổng hợp - Enterprise Task Management</title>
+  <title>${escapeXml(reportHeading)}</title>
   <style>
-    body { font-family: Arial, sans-serif; color: #1e293b; margin: 28px; font-size: 13px; }
-    h1 { font-size: 22px; margin-bottom: 4px; color: #0f172a; }
-    h2 { font-size: 15px; margin-top: 24px; margin-bottom: 8px; color: #1d4ed8; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; }
-    .meta { color: #64748b; margin-bottom: 18px; font-size: 12px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
-    .kpi-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #f8fafc; }
-    .kpi-label { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: bold; }
-    .kpi-val { font-size: 22px; font-weight: bold; margin-top: 4px; color: #0f172a; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
-    th { background: #f1f5f9; font-weight: bold; color: #334155; }
+    @page { size: A4 landscape; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 20px; font-size: 12px; line-height: 1.45; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1d4ed8; padding-bottom: 10px; margin-bottom: 14px; }
+    .brand { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #1d4ed8; font-weight: bold; }
+    h1 { font-size: 20px; margin: 3px 0 4px; color: #0f172a; }
+    h2 { font-size: 14px; margin: 18px 0 8px; color: #1d4ed8; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; page-break-after: avoid; }
+    .meta { color: #475569; font-size: 11.5px; }
+    .scope-pill { display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: bold; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+    .kpi-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; background: #f8fafc; break-inside: avoid; }
+    .kpi-label { font-size: 10.5px; text-transform: uppercase; color: #64748b; font-weight: bold; }
+    .kpi-val { font-size: 20px; font-weight: bold; margin: 3px 0; color: #0f172a; }
+    .kpi-sub { font-size: 11px; color: #475569; }
+    .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px; }
+    .chart-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; background: #ffffff; break-inside: avoid; text-align: center; }
+    .chart-title { font-weight: bold; font-size: 12px; color: #1e293b; margin-bottom: 6px; text-align: left; }
+    .chart-box img { max-width: 100%; max-height: 230px; object-fit: contain; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11.5px; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+    th { background: #eff6ff; font-weight: bold; color: #1e3a8a; }
+    tfoot td { background: #f1f5f9; font-weight: bold; }
     .text-center { text-align: center; }
-    @media print { body { margin: 12px; } }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: bold; }
+    .text-danger { color: #dc2626; font-weight: bold; }
+    .signatures { display: grid; grid-template-columns: repeat(2, 1fr); gap: 40px; margin-top: 26px; break-inside: avoid; text-align: center; }
+    .sig-role { font-weight: bold; color: #1e293b; margin-bottom: 48px; }
+    .sig-note { color: #64748b; font-size: 11px; font-style: italic; }
+    @media print {
+      body { margin: 0; }
+      .no-print { display: none; }
+    }
   </style>
 </head>
 <body>
-  <h1>BÁO CÁO TỔNG HỢP QUẢN LÝ CÔNG VIỆC</h1>
-  <div class="meta">Thời điểm trích xuất: ${escapeXml(generatedTime)} · Tổng dự án: ${safeNumber(overview.kpiSummary.totalProjects)} · Tổng công việc: ${safeNumber(overview.kpiSummary.totalTasks)}</div>
-
-  <div class="kpi-grid">
-    <div class="kpi-box"><div class="kpi-label">Báo cáo có thể xuất</div><div class="kpi-val">${safeNumber(overview.kpiSummary.exportableReportsCount)}</div></div>
-    <div class="kpi-box"><div class="kpi-label">On track</div><div class="kpi-val" style="color:#16a34a">${safeNumber(overview.kpiSummary.onTrackProjects)}</div></div>
-    <div class="kpi-box"><div class="kpi-label">At risk</div><div class="kpi-val" style="color:#d97706">${safeNumber(overview.kpiSummary.atRiskProjects)}</div></div>
-    <div class="kpi-box"><div class="kpi-label">Behind</div><div class="kpi-val" style="color:#dc2626">${safeNumber(overview.kpiSummary.behindProjects)}</div></div>
+  <div class="header">
+    <div>
+      <div class="brand">MH Work · Hệ thống Quản lý Công việc Doanh nghiệp</div>
+      <h1>${escapeXml(reportHeading)}</h1>
+      <div class="meta">Thời điểm trích xuất: ${escapeXml(generatedTime)} (UTC+7) · Bộ lọc: ${escapeXml(filterParts.join(' | '))}</div>
+    </div>
+    <div>
+      <span class="scope-pill">Phạm vi: ${escapeXml(overview.scopeLabel || 'Toàn công ty')}</span>
+    </div>
   </div>
 
-  <h2>1. Tiến độ Dự án</h2>
+  <div class="kpi-grid">
+    <div class="kpi-box">
+      <div class="kpi-label">Tổng số dự án</div>
+      <div class="kpi-val">${safeNumber(overview.kpiSummary.totalProjects)}</div>
+      <div class="kpi-sub">${safeNumber(overview.kpiSummary.onTrackProjects)} đúng tiến độ · ${safeNumber(overview.kpiSummary.atRiskProjects)} nguy cơ · ${safeNumber(overview.kpiSummary.behindProjects)} trễ</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">Tỷ lệ hoàn thành chung</div>
+      <div class="kpi-val" style="color:#16a34a">${safeNumber(overview.kpiSummary.overallCompletionRate)}%</div>
+      <div class="kpi-sub">${safeNumber(overview.kpiSummary.completedTasks)} / ${safeNumber(overview.kpiSummary.totalTasks)} công việc</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">Đang thực hiện & chờ duyệt</div>
+      <div class="kpi-val" style="color:#2563eb">${safeNumber(overview.kpiSummary.inProgressTasks)}</div>
+      <div class="kpi-sub">Công việc đang xử lý</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">Công việc quá hạn</div>
+      <div class="kpi-val" style="color:${safeNumber(overview.kpiSummary.overdueTasks) > 0 ? '#dc2626' : '#16a34a'}">${safeNumber(overview.kpiSummary.overdueTasks)}</div>
+      <div class="kpi-sub">Tính theo ngày Việt Nam (UTC+7)</div>
+    </div>
+  </div>
+
+  ${chartsHtml}
+
+  ${
+    showProjects
+      ? `<h2>Tiến độ Dự án (${overview.projectProgress.length} dự án)</h2>
   <table>
     <thead>
       <tr>
         <th>Mã dự án</th>
         <th>Tên dự án</th>
         <th>Phòng ban</th>
-        <th>Quản lý</th>
+        <th>Quản lý dự án</th>
         <th class="text-center">Hoàn thành / Tổng</th>
         <th class="text-center">Quá hạn</th>
         <th class="text-center">Tiến độ</th>
-        <th class="text-center">Trạng thái</th>
+        <th class="text-center">Tình trạng</th>
       </tr>
     </thead>
     <tbody>
-      ${overview.projectProgress
-        .map(
-          (p) => `<tr>
+      ${
+        overview.projectProgress.length === 0
+          ? '<tr><td colspan="8" class="text-center">Không có dữ liệu dự án phù hợp.</td></tr>'
+          : overview.projectProgress
+              .map(
+                (p) => `<tr>
         <td>${escapeXml(p.projectCode)}</td>
         <td><strong>${escapeXml(p.projectName)}</strong></td>
         <td>${escapeXml(p.departmentName)}</td>
         <td>${escapeXml(p.managerName)}</td>
         <td class="text-center">${safeNumber(p.completedTasks)} / ${safeNumber(p.totalTasks)}</td>
-        <td class="text-center">${safeNumber(p.overdueTasks)}</td>
+        <td class="text-center ${safeNumber(p.overdueTasks) > 0 ? 'text-danger' : ''}">${safeNumber(p.overdueTasks)}</td>
         <td class="text-center"><strong>${safeNumber(p.progress)}%</strong></td>
-        <td class="text-center">${escapeXml(p.healthStatus)}</td>
+        <td class="text-center"><span class="badge" style="${healthBadgeStyle(p.healthStatus)}">${escapeXml(formatHealthLabel(p.healthStatus))}</span></td>
       </tr>`,
-        )
-        .join('')}
+              )
+              .join('')
+      }
     </tbody>
-  </table>
+    <tfoot>
+      <tr>
+        <td colspan="4">TỔNG CỘNG / TRUNG BÌNH</td>
+        <td class="text-center">${totalProjDone} / ${totalProjTasks}</td>
+        <td class="text-center">${totalProjOverdue}</td>
+        <td class="text-center">${avgProjProgress}%</td>
+        <td class="text-center">${overview.projectProgress.length} dự án</td>
+      </tr>
+    </tfoot>
+  </table>`
+      : ''
+  }
 
-  <h2>2. Hiệu suất Nhân viên</h2>
+  ${
+    showEmployees
+      ? `<h2>Hiệu suất Nhân viên (${overview.employeePerformance.length} nhân sự)</h2>
   <table>
     <thead>
       <tr>
         <th>Mã NV</th>
-        <th>Nhân viên</th>
+        <th>Họ và tên</th>
         <th>Phòng ban</th>
         <th class="text-center">Hoàn thành / Được giao</th>
-        <th class="text-center">Tỷ lệ hoàn thành</th>
+        <th class="text-center">Đang làm</th>
         <th class="text-center">Quá hạn</th>
+        <th class="text-center">Tỷ lệ hoàn thành</th>
         <th class="text-center">Đánh giá</th>
       </tr>
     </thead>
     <tbody>
-      ${overview.employeePerformance
-        .map(
-          (e) => `<tr>
+      ${
+        overview.employeePerformance.length === 0
+          ? '<tr><td colspan="8" class="text-center">Không có dữ liệu nhân viên phù hợp.</td></tr>'
+          : overview.employeePerformance
+              .map(
+                (e) => `<tr>
         <td>${escapeXml(e.employeeCode)}</td>
         <td><strong>${escapeXml(e.fullName)}</strong></td>
         <td>${escapeXml(e.departmentName)}</td>
         <td class="text-center">${safeNumber(e.completedTasks)} / ${safeNumber(e.totalAssignedTasks)}</td>
+        <td class="text-center">${safeNumber(e.inProgressTasks)}</td>
+        <td class="text-center ${safeNumber(e.overdueTasks) > 0 ? 'text-danger' : ''}">${safeNumber(e.overdueTasks)}</td>
         <td class="text-center"><strong>${safeNumber(e.completionRate)}%</strong></td>
-        <td class="text-center">${safeNumber(e.overdueTasks)}</td>
         <td class="text-center">${escapeXml(e.evaluation)}</td>
       </tr>`,
-        )
-        .join('')}
+              )
+              .join('')
+      }
     </tbody>
-  </table>
+    <tfoot>
+      <tr>
+        <td colspan="3">TỔNG CỘNG</td>
+        <td class="text-center">${totalEmpDone} / ${totalEmpAssigned}</td>
+        <td class="text-center">${totalEmpInProg}</td>
+        <td class="text-center">${totalEmpOverdue}</td>
+        <td class="text-center">${avgEmpRate}%</td>
+        <td class="text-center">${overview.employeePerformance.length} nhân sự</td>
+      </tr>
+    </tfoot>
+  </table>`
+      : ''
+  }
 
-  <h2>3. Hiệu suất theo Phòng ban</h2>
+  ${
+    showDepartments
+      ? `<h2>Tổng hợp theo Phòng ban (${overview.departmentPerformance.length} phòng ban)</h2>
   <table>
     <thead>
       <tr>
         <th>Mã PB</th>
-        <th>Phòng ban</th>
+        <th>Tên phòng ban</th>
         <th class="text-center">Nhân sự</th>
         <th class="text-center">Số dự án</th>
         <th class="text-center">Hoàn thành / Tổng việc</th>
+        <th class="text-center">Quá hạn</th>
         <th class="text-center">Tỷ lệ hoàn thành</th>
       </tr>
     </thead>
     <tbody>
-      ${overview.departmentPerformance
-        .map(
-          (d) => `<tr>
+      ${
+        overview.departmentPerformance.length === 0
+          ? '<tr><td colspan="7" class="text-center">Chưa có dữ liệu phòng ban.</td></tr>'
+          : overview.departmentPerformance
+              .map(
+                (d) => `<tr>
         <td>${escapeXml(d.departmentCode)}</td>
         <td><strong>${escapeXml(d.departmentName)}</strong></td>
         <td class="text-center">${safeNumber(d.activeEmployeesCount)}</td>
         <td class="text-center">${safeNumber(d.totalProjects)}</td>
         <td class="text-center">${safeNumber(d.completedTasks)} / ${safeNumber(d.totalTasks)}</td>
+        <td class="text-center ${safeNumber(d.overdueTasks) > 0 ? 'text-danger' : ''}">${safeNumber(d.overdueTasks)}</td>
         <td class="text-center"><strong>${safeNumber(d.completionRate)}%</strong></td>
+      </tr>`,
+              )
+              .join('')
+      }
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="2">TỔNG CỘNG</td>
+        <td class="text-center">${totalDeptStaff}</td>
+        <td class="text-center">${totalDeptProjects}</td>
+        <td class="text-center">${totalDeptDone} / ${totalDeptTasks}</td>
+        <td class="text-center">${totalDeptOverdue}</td>
+        <td class="text-center">${avgDeptRate}%</td>
+      </tr>
+    </tfoot>
+  </table>`
+      : ''
+  }
+
+  ${
+    showTrend
+      ? `<h2>Xu hướng công việc theo thời gian (${escapeXml(overview.tasksOverTime.rangeLabel)})</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Kỳ báo cáo</th>
+        <th class="text-center">Công việc tạo mới</th>
+        <th class="text-center">Công việc hoàn thành</th>
+        <th class="text-center">Công việc quá hạn</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${overview.tasksOverTime.points
+        .map(
+          (pt) => `<tr>
+        <td><strong>${escapeXml(pt.label)}</strong></td>
+        <td class="text-center">${safeNumber(pt.createdCount)}</td>
+        <td class="text-center">${safeNumber(pt.completedCount)}</td>
+        <td class="text-center ${safeNumber(pt.overdueCount) > 0 ? 'text-danger' : ''}">${safeNumber(pt.overdueCount)}</td>
       </tr>`,
         )
         .join('')}
     </tbody>
-  </table>
+  </table>`
+      : ''
+  }
+
+  <div class="signatures">
+    <div>
+      <div class="sig-role">Người lập báo cáo</div>
+      <div class="sig-note">(Ký và ghi rõ họ tên)</div>
+    </div>
+    <div>
+      <div class="sig-role">Quản lý phê duyệt</div>
+      <div class="sig-note">(Ký và ghi rõ họ tên)</div>
+    </div>
+  </div>
 </body>
 </html>`
 
@@ -753,6 +946,6 @@ export const reportService = {
       } catch {
         // Ignore if user closed print window early
       }
-    }, 250)
+    }, 300)
   },
 }

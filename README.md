@@ -15,7 +15,7 @@ Các màn hình và luồng dưới đây đã kết nối và chạy đầy đ�
 - Bảng Kanban 4 cột kéo thả thời gian thực (SignalR), lọc việc cá nhân, cảnh báo quá hạn theo giờ Việt Nam (UTC+7), luồng duyệt `Review → Done` và hộp thoại Chi tiết công việc (Checklist, Nhãn, Bình luận `@mention`, Tệp đính kèm, Worklog, Người theo dõi).
 - Lịch công việc (`/calendar`) với 4 chế độ xem (Tháng, Tuần, Danh sách, Phân bổ tải nhân sự), kéo thả dời hạn và gửi nhắc hạn.
 - Nhắn tin nội bộ thời gian thực (`/messages`: chat 1-1, chat nhóm, đính kèm tệp, thả cảm xúc) và Trung tâm thông báo (`/notifications`, chuông realtime, cài đặt Email & Web Push tại `/settings`).
-- Dashboard tổng quan theo vai trò (`/dashboard`) và Báo cáo tiến độ dự án, hiệu suất nhân viên, phòng ban (`/reports`, hỗ trợ lọc và xuất `.xls`/`.csv`/in PDF).
+- Dashboard tổng quan theo vai trò (`/dashboard`) và Báo cáo biểu đồ + bảng tiến độ dự án, hiệu suất nhân viên, phòng ban (`/reports`, hỗ trợ lọc và xuất `.xlsx`/`.csv`/in PDF A4 ngang).
 - Nhật ký hoạt động (`/activities`), Nhật ký kiểm toán (`/audit`) và Thùng rác khôi phục/xóa vĩnh viễn (`/recycle-bin`).
 - Trợ lý AI tích hợp: hộp thoại hỏi đáp theo phạm vi quyền, tạo công việc nhanh, phân rã checklist, tóm tắt thảo luận, dự báo rủi ro dự án và tổng hợp lịch công việc.
 

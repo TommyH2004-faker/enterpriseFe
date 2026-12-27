@@ -1,7 +1,15 @@
 export type ReportTabKey =
+  | 'overview'
   | 'projects'
   | 'employees'
   | 'departments'
+
+export type ReportPrintScope = 'all' | 'current'
+
+export interface ReportChartSnapshot {
+  title: string
+  dataUrl: string
+}
 
 export type CustomReportGroupBy =
   | 'project'
@@ -146,4 +154,7 @@ export interface ReportOverviewDto {
   departmentPerformance: DepartmentPerformanceReportItemDto[]
   filterOptions: ReportFilterOptionsDto
   generatedAt: string
+  scopeType?: 'company' | 'department' | 'project' | string
+  scopeLabel?: string
+  canViewDepartmentSummary?: boolean
 }

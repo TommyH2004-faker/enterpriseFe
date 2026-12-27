@@ -51,6 +51,11 @@ const EmployeePerformanceCard: React.FC<EmployeePerformanceCardProps> = ({
                       Hoàn thành / Được giao
                     </CTableHeaderCell>
                   )}
+                  {expanded && (
+                    <CTableHeaderCell className="text-center">
+                      Đang thực hiện
+                    </CTableHeaderCell>
+                  )}
                   <CTableHeaderCell className="text-center">
                     Tỷ lệ hoàn thành
                   </CTableHeaderCell>
@@ -81,6 +86,15 @@ const EmployeePerformanceCard: React.FC<EmployeePerformanceCardProps> = ({
                       <CTableDataCell className="text-center">
                         <span className="fw-semibold">{item.completedTasks}</span>{' '}
                         / {item.totalAssignedTasks} việc
+                      </CTableDataCell>
+                    )}
+
+                    {expanded && (
+                      <CTableDataCell className="text-center">
+                        <span className="text-primary fw-semibold">
+                          {item.inProgressTasks}
+                        </span>{' '}
+                        việc
                       </CTableDataCell>
                     )}
 

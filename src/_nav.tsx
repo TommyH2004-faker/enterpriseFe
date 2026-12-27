@@ -26,6 +26,13 @@ const _nav = [
     icon: <CIcon icon={cilSpeedometer} customClassName="nav-icon" />,
   },
   {
+    component: CNavItem,
+    name: 'Báo cáo',
+    to: '/reports',
+    icon: <CIcon icon={cilChartPie} customClassName="nav-icon" />,
+    permission: 'REPORT.VIEW',
+  },
+  {
     component: CNavTitle,
     name: 'Quản lý',
   },
@@ -134,13 +141,6 @@ const _nav = [
     name: 'Thông báo',
     to: '/notifications',
     icon: <CIcon icon={cilBell} customClassName="nav-icon" />,
-  },
-  {
-    component: CNavItem,
-    name: 'Báo cáo',
-    to: '/reports',
-    icon: <CIcon icon={cilChartPie} customClassName="nav-icon" />,
-    permission: 'REPORT.VIEW',
   },
   {
     component: CNavItem,
