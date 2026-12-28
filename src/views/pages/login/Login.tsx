@@ -40,7 +40,6 @@ const Login: React.FC = () => {
   const [loading, setLoading] = useState(false)
   const [usernameError, setUsernameError] = useState('')
   const [passwordError, setPasswordError] = useState('')
-  const [needsEmailVerification, setNeedsEmailVerification] = useState(false)
   const [allowSelfRegistration, setAllowSelfRegistration] = useState<boolean | null>(null)
   const [registrationConfigFailed, setRegistrationConfigFailed] = useState(false)
 
@@ -104,7 +103,6 @@ const Login: React.FC = () => {
         password,
       })
 
-      setNeedsEmailVerification(false)
       if (!result.isSuccess || !result.data) {
         toast.error(getErrorMessage(result.errors, result.message || 'Đăng nhập thất bại.'))
         return
@@ -147,8 +145,8 @@ const Login: React.FC = () => {
         friendlyMessage =
           'Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên để được hỗ trợ mở lại.'
       } else if (errorCode === 'User.Email.NotConfirmed' || errorCode === 'User.Email.Unverified') {
-        setNeedsEmailVerification(true)
-        friendlyMessage = 'Tài khoản chưa xác thực email. Vui lòng kiểm tra hộp thư hoặc gửi lại email xác thực bên dưới.'
+        friendlyMessage =
+          'Tài khoản chưa xác thực email. Vui lòng kiểm tra hộp thư hoặc bấm gửi lại liên kết kích hoạt bên dưới.'
       }
 
       const fallbackMessage =
@@ -159,11 +157,6 @@ const Login: React.FC = () => {
 
       if (!err?._toastShown) {
         toast.error(friendlyMessage || getHttpErrorMessage(err, fallbackMessage))
-      } else if (
-        errorCode === 'User.Email.NotConfirmed' ||
-        errorCode === 'User.Email.Unverified'
-      ) {
-        setNeedsEmailVerification(true)
       }
     } finally {
       setLoading(false)
@@ -283,21 +276,6 @@ const Login: React.FC = () => {
                   <div className="text-danger small mt-1">{passwordError}</div>
                 )}
               </div>
-
-              {needsEmailVerification && (
-                <div className="alert alert-warning py-2 px-3 small mb-3 d-flex flex-column gap-2">
-                  <span>
-                    Tài khoản của bạn chưa xác thực địa chỉ email. Liên kết kích hoạt có hiệu lực
-                    trong 5 phút.
-                  </span>
-                  <Link
-                    to={resendVerificationPath}
-                    className="btn btn-sm btn-outline-warning text-dark fw-semibold align-self-start text-decoration-none"
-                  >
-                    Gửi lại liên kết kích hoạt
-                  </Link>
-                </div>
-              )}
 
               {/* SUBMIT */}
               <CButton
