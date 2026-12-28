@@ -146,7 +146,8 @@ const UserTable: React.FC<UserTableProps> = ({
                   color="danger"
                   variant="ghost"
                   size="sm"
-                  title="Xóa"
+                  disabled={user.status === 5}
+                  title={user.status === 5 ? 'Tài khoản đã bị xóa mềm' : 'Xóa mềm tài khoản'}
                   onClick={() => onDelete(user)}
                 >
                   <CIcon icon={cilTrash} />

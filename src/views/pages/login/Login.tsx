@@ -137,11 +137,15 @@ const Login: React.FC = () => {
       let friendlyMessage: string | undefined
       if (errorCode === 'User.InvalidCredentials') {
         friendlyMessage = 'Tên đăng nhập hoặc mật khẩu không chính xác.'
+      } else if (errorCode === 'User.Deleted') {
+        friendlyMessage =
+          'Tài khoản của bạn đã bị xóa. Vui lòng liên hệ quản trị viên để được hỗ trợ mở lại.'
       } else if (errorCode === 'User.AccountLocked') {
         friendlyMessage =
-          'Tài khoản đang bị khóa hoặc tạm khóa đăng nhập. Vui lòng thử lại sau hoặc liên hệ quản trị viên.'
+          'Tài khoản của bạn đang bị khóa hoặc tạm khóa đăng nhập. Vui lòng thử lại sau hoặc liên hệ quản trị viên để được hỗ trợ mở lại.'
       } else if (errorCode === 'User.Inactive') {
-        friendlyMessage = 'Tài khoản chưa kích hoạt hoặc đã bị vô hiệu hóa.'
+        friendlyMessage =
+          'Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên để được hỗ trợ mở lại.'
       } else if (errorCode === 'User.Email.NotConfirmed' || errorCode === 'User.Email.Unverified') {
         setNeedsEmailVerification(true)
         friendlyMessage = 'Tài khoản chưa xác thực email. Vui lòng kiểm tra hộp thư hoặc gửi lại email xác thực bên dưới.'

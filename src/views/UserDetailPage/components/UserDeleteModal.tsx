@@ -34,14 +34,14 @@ const UserDeleteModal: React.FC<UserDeleteModalProps> = ({
       backdrop="static"
     >
       <CModalHeader>
-        <CModalTitle>Xác nhận xóa người dùng</CModalTitle>
+        <CModalTitle>Xác nhận xóa mềm tài khoản</CModalTitle>
       </CModalHeader>
 
       <CModalBody>
         {selectedUser ? (
           <>
             <p className="mb-2">
-              Bạn có chắc chắn muốn xóa người dùng:
+              Bạn có chắc chắn muốn xóa mềm tài khoản người dùng:
             </p>
 
             <div className="border rounded p-3">
@@ -59,8 +59,9 @@ const UserDeleteModal: React.FC<UserDeleteModalProps> = ({
             </div>
 
             <p className="text-danger small mt-3 mb-0">
-              Hành động này không nên thực hiện nếu người dùng
-              vẫn đang được sử dụng trong hệ thống.
+              Tài khoản sẽ chuyển sang trạng thái <strong>Đã xóa</strong> và toàn bộ phiên đăng nhập
+              hiện tại sẽ bị thu hồi ngay lập tức. Quản trị viên vẫn có thể mở lại tài khoản này sau
+              bằng cách chỉnh sửa trạng thái về <strong>Hoạt động</strong>.
             </p>
           </>
         ) : (
@@ -90,7 +91,7 @@ const UserDeleteModal: React.FC<UserDeleteModalProps> = ({
             />
           )}
 
-          Xóa người dùng
+          Xóa mềm tài khoản
         </CButton>
       </CModalFooter>
     </CModal>

@@ -114,9 +114,7 @@ const getRolePermissions = async (roleId: string) => {
   ) => {
     await axiosClient.delete(`/users/${userId}`)
 
-    setUsers((prev) =>
-      prev.filter((x) => x.id !== userId),
-    )
+    await fetchUsers(true)
   }
 
   return {

@@ -101,7 +101,7 @@ const UserPage = () => {
     try {
       await deleteUser(selectedUser.id)
       closeDeleteModal()
-      toast.success('Xóa người dùng thành công')
+      toast.success('Đã xóa mềm tài khoản người dùng thành công')
     } catch (err: any) {
       if (!err?._toastShown) {
         toast.error(
