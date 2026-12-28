@@ -33,6 +33,13 @@ const _nav = [
     permission: 'REPORT.VIEW',
   },
   {
+    component: CNavItem,
+    name: 'Giám sát hệ thống',
+    to: '/system-monitor',
+    icon: <CIcon icon={cilSpeedometer} customClassName="nav-icon" />,
+    roles: ['SUPER_ADMIN'],
+  },
+  {
     component: CNavTitle,
     name: 'Quản lý',
   },
@@ -116,13 +123,6 @@ const _nav = [
     to: '/sessions',
     icon: <CIcon icon={cilHistory} customClassName="nav-icon" />,
     roles: ['SUPER_ADMIN', 'ORG_ADMIN'],
-  },
-  {
-    component: CNavItem,
-    name: 'Giám sát hệ thống',
-    to: '/system-monitor',
-    icon: <CIcon icon={cilSpeedometer} customClassName="nav-icon" />,
-    roles: ['SUPER_ADMIN'],
   },
   {
     component: CNavItem,
