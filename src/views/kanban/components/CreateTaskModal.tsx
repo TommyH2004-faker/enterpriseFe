@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CAlert,
   CButton,
   CFormInput,
   CFormLabel,
@@ -112,7 +111,6 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   const [dueDate, setDueDate] = useState('')
   const [assigneeIds, setAssigneeIds] = useState<string[]>([])
   const [labelIds, setLabelIds] = useState<string[]>([])
-  const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const safeColumns = Array.isArray(columns) ? columns : []
@@ -144,7 +142,6 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
       setDueDate('')
       setAssigneeIds([])
       setLabelIds([])
-      setError('')
     } else if (!visible && wasVisibleRef.current) {
       wasVisibleRef.current = false
     }
@@ -163,13 +160,11 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   }
 
   const failValidation = (msg: string) => {
-    setError(msg)
     toast.error(msg)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError('')
 
     if (!projectId) return failValidation('Vui lòng chọn dự án.')
     if (!boardId) return failValidation('Vui lòng chọn bảng công việc.')
@@ -214,7 +209,6 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
         err?.response?.data?.message ||
         err?.message ||
         'Không thể tạo công việc. Vui lòng kiểm tra lại thời gian hoặc thông tin đã nhập.'
-      setError(errorMsg)
       if (!err?._toastShown) {
         toast.error(errorMsg, { id: `create-task-err-${errorMsg}` })
       }
@@ -231,12 +225,6 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
 
       <form onSubmit={handleSubmit}>
         <CModalBody className="p-4">
-          {error && (
-            <CAlert color="danger" className="d-flex align-items-center mb-3 py-2 px-3">
-              <div className="fw-semibold small">{error}</div>
-            </CAlert>
-          )}
-
           {allowProjectSwitch && (
             <div className="row g-3 mb-3">
               <div className="col-md-6">

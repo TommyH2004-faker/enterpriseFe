@@ -381,7 +381,6 @@ export const AIQuickCreateTaskModal: React.FC<AIQuickCreateTaskModalProps> = ({
   }
 
   const failValidation = (msg: string) => {
-    setError(msg)
     toast.error(msg)
   }
 
@@ -438,7 +437,6 @@ export const AIQuickCreateTaskModal: React.FC<AIQuickCreateTaskModalProps> = ({
         err?.response?.data?.message ||
         err?.message ||
         'Không thể tạo công việc.'
-      setError(errorMsg)
       if (!err?._toastShown) {
         toast.error(errorMsg)
       }

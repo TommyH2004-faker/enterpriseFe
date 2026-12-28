@@ -5,6 +5,9 @@ import 'core-js'
 
 import App from './App'
 import store from './store'
+import { installToastDedupe } from './utils/toastDedupe'
+
+installToastDedupe()
 
 // Tự động tải lại trang 1 lần khi Vite không tìm thấy file chunk cũ sau khi deploy bản mới
 window.addEventListener('vite:preloadError', (event) => {

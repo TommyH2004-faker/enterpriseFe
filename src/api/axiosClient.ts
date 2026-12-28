@@ -5,7 +5,7 @@ import axios, {
 } from 'axios'
 import { authStorage } from '../services/authStorage'
 import { API_BASE_URL } from '../config/env'
-import toast from 'react-hot-toast'
+import { emitGlobalHttpErrorToast } from '../utils/toastDedupe'
 import {
   extractApiErrorInfo,
   saveLastErrorContext,
@@ -135,7 +135,7 @@ axiosClient.interceptors.response.use(
       return Promise.reject(error)
     }
     if (!originalRequest.skipGlobalToast) {
-      toast.error(apiErrorInfo.message, { id: 'concurrency-conflict' })
+      emitGlobalHttpErrorToast(apiErrorInfo.message, 'concurrency-conflict')
       ;(error as any)._toastShown = true
     }
     window.dispatchEvent(new CustomEvent('app:concurrency-conflict'))
@@ -144,7 +144,7 @@ axiosClient.interceptors.response.use(
 
     // 429 Too Many Requests: Vượt giới hạn Rate Limiting
     if (status === 429) {
-      toast.error(apiErrorInfo.message, { id: 'rate-limit-exceeded' })
+      emitGlobalHttpErrorToast(apiErrorInfo.message, 'rate-limit-exceeded')
       ;(error as any)._toastShown = true
       return Promise.reject(error)
     }
@@ -162,7 +162,10 @@ axiosClient.interceptors.response.use(
           window.location.href = '/403'
         }
       } else {
-        toast.error(apiErrorInfo.message, { id: `http-403-${apiErrorInfo.code || 'forbidden'}` })
+        emitGlobalHttpErrorToast(
+          apiErrorInfo.message,
+          `http-403-${apiErrorInfo.code || 'forbidden'}`,
+        )
         ;(error as any)._toastShown = true
       }
       return Promise.reject(error)
@@ -189,7 +192,7 @@ axiosClient.interceptors.response.use(
     // 500+ hoặc lỗi mạng / timeout: lưu ngữ cảnh và thông báo rõ ràng
     if (!error.response || (status && status >= 500)) {
       saveLastErrorContext(apiErrorInfo)
-      toast.error(apiErrorInfo.message, { id: 'http-server-error' })
+      emitGlobalHttpErrorToast(apiErrorInfo.message, 'http-server-error')
       ;(error as any)._toastShown = true
       return Promise.reject(error)
     }
