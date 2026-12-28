@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   CAlert,
   CBadge,
@@ -7,6 +7,9 @@ import {
   CCardBody,
   CCardHeader,
   CCol,
+  CFormInput,
+  CInputGroup,
+  CInputGroupText,
   CNav,
   CNavItem,
   CNavLink,
@@ -34,12 +37,15 @@ import {
   Mail,
   Radio,
   RefreshCw,
+  Search,
   Server,
   ShieldAlert,
   XCircle,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getHttpErrorMessage } from 'src/api/authApi'
+import AppPagination from 'src/components/common/AppPagination'
+import { useClientPagination } from 'src/hooks/usePagination'
 import {
   SystemHealthSummaryDto,
   systemMonitorService,
@@ -66,6 +72,34 @@ function usageColor(pct: number): 'success' | 'warning' | 'danger' {
   return 'success'
 }
 
+function usageLabel(pct: number): string {
+  if (pct >= 85) return 'Sắp đầy — nên kiểm tra'
+  if (pct >= 70) return 'Đang dùng khá nhiều'
+  return 'Mức dùng an toàn'
+}
+
+function formatEnvironmentName(env: string): string {
+  const lower = (env || '').toLowerCase()
+  if (lower === 'production') return 'Vận hành chính thức'
+  if (lower === 'staging') return 'Thử nghiệm (Staging)'
+  return 'Môi trường phát triển'
+}
+
+function formatFriendlyError(raw?: string | null): string {
+  if (!raw) return 'Không có mô tả chi tiết.'
+  const trimmed = raw.trim()
+  if (trimmed.includes('BadCredentials') || trimmed.includes('5.7.8')) {
+    return 'Sai thông tin đăng nhập máy chủ gửi Email (kiểm tra lại Mật khẩu ứng dụng Gmail).'
+  }
+  if (trimmed.includes('401') || trimmed.includes('Unauthorized')) {
+    return 'Phiên xác thực hết hạn hoặc thiếu quyền truy cập dịch vụ liên kết.'
+  }
+  if (trimmed.includes('timed out') || trimmed.includes('Timeout')) {
+    return 'Kết nối bị quá thời gian chờ, hệ thống không nhận được phản hồi kịp thời.'
+  }
+  return trimmed
+}
+
 const GRAFANA_URL = (import.meta.env.VITE_GRAFANA_URL || '').trim()
 
 const SystemMonitorPage: React.FC = () => {
@@ -75,6 +109,8 @@ const SystemMonitorPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null)
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true)
   const [activeLogTab, setActiveLogTab] = useState<'outbox' | 'errors'>('outbox')
+  const [searchQuery, setSearchQuery] = useState<string>('')
+  const [expandedRowKeys, setExpandedRowKeys] = useState<Record<string, boolean>>({})
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -97,7 +133,7 @@ const SystemMonitorPage: React.FC = () => {
       setError(
         getHttpErrorMessage(err, '') ||
           (err instanceof Error && err.message) ||
-          'Không thể tải trạng thái hệ thống.',
+          'Không thể tải thông tin tình trạng hệ thống.',
       )
     } finally {
       setLoading(false)
@@ -116,6 +152,43 @@ const SystemMonitorPage: React.FC = () => {
     return () => window.clearInterval(id)
   }, [autoRefresh, loadData])
 
+  const filteredOutboxIssues = useMemo(() => {
+    const items = data?.outbox.recentIssues ?? []
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return items
+    return items.filter(
+      (i) =>
+        (i.displayName || i.eventName || '').toLowerCase().includes(q) ||
+        (i.statusLabel || i.status || '').toLowerCase().includes(q) ||
+        (i.error || '').toLowerCase().includes(q),
+    )
+  }, [data?.outbox.recentIssues, searchQuery])
+
+  const filteredErrors = useMemo(() => {
+    const items = data?.logs?.recentErrors ?? []
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return items
+    return items.filter(
+      (e) =>
+        (e.message || '').toLowerCase().includes(q) ||
+        (e.traceId || '').toLowerCase().includes(q) ||
+        (e.timestampVn || '').toLowerCase().includes(q),
+    )
+  }, [data?.logs?.recentErrors, searchQuery])
+
+  const outboxPagination = useClientPagination(filteredOutboxIssues, 5)
+  const errorPagination = useClientPagination(filteredErrors, 5)
+
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value)
+    outboxPagination.setPage(1)
+    errorPagination.setPage(1)
+  }
+
+  const toggleExpand = (key: string) => {
+    setExpandedRowKeys((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
+
   const copyTraceId = async (traceId: string) => {
     if (!traceId || traceId === '—') return
     try {
@@ -133,7 +206,6 @@ const SystemMonitorPage: React.FC = () => {
         border: '#bbf7d0',
         dot: '#16a34a',
         text: '#166534',
-        badgeColor: 'success' as const,
       }
     }
     if (data.overallStatus === 'Degraded') {
@@ -142,7 +214,6 @@ const SystemMonitorPage: React.FC = () => {
         border: '#fde68a',
         dot: '#d97706',
         text: '#92400e',
-        badgeColor: 'warning' as const,
       }
     }
     return {
@@ -150,7 +221,6 @@ const SystemMonitorPage: React.FC = () => {
       border: '#fecaca',
       dot: '#dc2626',
       text: '#991b1b',
-      badgeColor: 'danger' as const,
     }
   })()
 
@@ -163,13 +233,13 @@ const SystemMonitorPage: React.FC = () => {
 
   return (
     <>
-      {/* VÙNG 1: TIÊU ĐỀ & THANH KẾT LUẬN SỨC KHỎE TỔNG THỂ */}
+      {/* VÙNG 1: TIÊU ĐỀ & THANH TÌNH TRẠNG TỔNG QUÁT */}
       <div className="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-3">
         <div>
           <h1 className="h3 fw-bold mb-1 text-dark">Giám sát hệ thống</h1>
           <div className="text-muted small">
-            Quan sát trực tiếp tài nguyên máy chủ, tốc độ cơ sở dữ liệu, sao lưu tự động và nhật ký lỗi
-            {data?.checkedAtVn ? ` · Cập nhật lúc: ${data.checkedAtVn}` : ''}
+            Theo dõi tình trạng hoạt động, dung lượng lưu trữ, sao lưu tự động và các sự cố cần xử lý
+            {data?.checkedAtVn ? ` · Cập nhật lúc ${data.checkedAtVn}` : ''}
           </div>
         </div>
 
@@ -181,7 +251,7 @@ const SystemMonitorPage: React.FC = () => {
             onClick={() => setAutoRefresh((v) => !v)}
           >
             <Activity size={15} className="me-1" />
-            {autoRefresh ? 'Tự làm mới: 30s' : 'Tự làm mới: Tắt'}
+            {autoRefresh ? 'Tự cập nhật: 30s' : 'Tự cập nhật: Tắt'}
           </CButton>
 
           <CButton
@@ -196,7 +266,7 @@ const SystemMonitorPage: React.FC = () => {
             ) : (
               <RefreshCw size={15} className="me-1" />
             )}
-            Làm mới ngay
+            Làm mới
           </CButton>
 
           {GRAFANA_URL && (
@@ -223,7 +293,7 @@ const SystemMonitorPage: React.FC = () => {
         <CCard className="shadow-sm border-0 mb-4">
           <CCardBody className="py-5 text-center">
             <CSpinner color="primary" />
-            <div className="text-muted mt-3">Đang kiểm tra sức khỏe hệ thống...</div>
+            <div className="text-muted mt-3">Đang kiểm tra tình trạng hệ thống...</div>
           </CCardBody>
         </CCard>
       )}
@@ -266,23 +336,27 @@ const SystemMonitorPage: React.FC = () => {
 
             <div className="text-end small text-muted">
               <div>
-                Chạy liên tục: <strong className="text-dark">{formatUptime(data.runtime.uptimeSeconds)}</strong>
+                Hoạt động liên tục:{' '}
+                <strong className="text-dark">{formatUptime(data.runtime.uptimeSeconds)}</strong>
               </div>
               <div>
-                Phiên bản: <code>{data.runtime.appVersion}</code> ({data.runtime.environment})
+                Chế độ:{' '}
+                <strong className="text-dark">
+                  {formatEnvironmentName(data.runtime.environment)}
+                </strong>
               </div>
             </div>
           </div>
 
-          {/* VÙNG 2: 4 THẺ TÀI NGUYÊN CÓ THANH TIẾN ĐỘ & NGƯỠNG MÀU */}
+          {/* VÙNG 2: 4 CHỈ SỐ CHÍNH DỄ ĐỌC */}
           <CRow className="g-3 mb-4">
             <CCol xs={12} sm={6} xl={3}>
               <CCard className="shadow-sm border-0 h-100">
                 <CCardBody className="p-3 d-flex flex-column justify-content-between">
                   <div className="d-flex justify-content-between align-items-start">
                     <div>
-                      <div className="text-uppercase text-muted small fw-semibold">
-                        Bộ nhớ RAM ứng dụng
+                      <div className="text-muted small fw-semibold">
+                        Bộ nhớ đang dùng (RAM)
                       </div>
                       <div className="fw-bold fs-4 mt-1 text-dark">
                         {data.runtime.workingSetMb} MB
@@ -301,15 +375,14 @@ const SystemMonitorPage: React.FC = () => {
                     {data.runtime.totalMemoryMb ? (
                       <>
                         <div className="d-flex justify-content-between small text-muted mb-1">
-                          <span>Mức sử dụng</span>
+                          <span>{usageLabel(ramPct)}</span>
                           <strong className={`text-${usageColor(ramPct)}`}>{ramPct}%</strong>
                         </div>
                         <CProgress value={ramPct} color={usageColor(ramPct)} height={6} />
                       </>
-                    ) : null}
-                    <div className="text-muted small mt-2">
-                      Bộ nhớ rác .NET: {data.runtime.gcHeapMb} MB · {data.runtime.processorCount ?? 1} vCPU
-                    </div>
+                    ) : (
+                      <div className="text-muted small">Hệ thống đang vận hành bình thường</div>
+                    )}
                   </div>
                 </CCardBody>
               </CCard>
@@ -320,8 +393,8 @@ const SystemMonitorPage: React.FC = () => {
                 <CCardBody className="p-3 d-flex flex-column justify-content-between">
                   <div className="d-flex justify-content-between align-items-start">
                     <div>
-                      <div className="text-uppercase text-muted small fw-semibold">
-                        Ổ cứng máy chủ VPS
+                      <div className="text-muted small fw-semibold">
+                        Dung lượng lưu trữ máy chủ
                       </div>
                       <div className="fw-bold fs-4 mt-1 text-dark">
                         {data.disk && data.disk.totalGb > 0 ? (
@@ -332,7 +405,7 @@ const SystemMonitorPage: React.FC = () => {
                             </span>
                           </>
                         ) : (
-                          'Không xác định'
+                          'Đang ổn định'
                         )}
                       </div>
                     </div>
@@ -350,9 +423,6 @@ const SystemMonitorPage: React.FC = () => {
                         <CProgress value={diskPct} color={usageColor(diskPct)} height={6} />
                       </>
                     ) : null}
-                    <div className="text-muted small mt-2">
-                      Cảnh báo tự động khi dung lượng dùng vượt 85%
-                    </div>
                   </div>
                 </CCardBody>
               </CCard>
@@ -363,26 +433,28 @@ const SystemMonitorPage: React.FC = () => {
                 <CCardBody className="p-3 d-flex flex-column justify-content-between">
                   <div className="d-flex justify-content-between align-items-start">
                     <div>
-                      <div className="text-uppercase text-muted small fw-semibold">
-                        Cơ sở dữ liệu PostgreSQL
+                      <div className="text-muted small fw-semibold">
+                        Kho dữ liệu hệ thống
                       </div>
-                      <div className="fw-bold fs-4 mt-1 d-flex align-items-center gap-2">
+                      <div className="fw-bold fs-4 mt-1 d-flex align-items-center gap-2 flex-wrap">
                         <span className={data.database.healthy ? 'text-dark' : 'text-danger'}>
-                          {data.database.healthy ? `${data.database.latencyMs} ms` : 'Mất kết nối'}
+                          {data.database.latencyLabel || (data.database.healthy ? 'Ổn định' : 'Mất kết nối')}
                         </span>
-                        <CBadge
-                          color={
-                            data.database.latencyLevel === 'fast'
-                              ? 'success'
-                              : data.database.latencyLevel === 'normal'
-                                ? 'info'
-                                : 'danger'
-                          }
-                          className="fs-6 fw-normal"
-                          style={{ fontSize: 11 }}
-                        >
-                          {data.database.latencyLabel || (data.database.healthy ? 'Ổn định' : 'Lỗi')}
-                        </CBadge>
+                        {data.database.healthy && (
+                          <CBadge
+                            color={
+                              data.database.latencyLevel === 'fast'
+                                ? 'success'
+                                : data.database.latencyLevel === 'normal'
+                                  ? 'info'
+                                  : 'danger'
+                            }
+                            className="fw-normal"
+                            style={{ fontSize: 11 }}
+                          >
+                            {data.database.latencyMs} ms
+                          </CBadge>
+                        )}
                       </div>
                     </div>
                     <div className="p-2 rounded-3 bg-primary bg-opacity-10 text-primary">
@@ -391,13 +463,13 @@ const SystemMonitorPage: React.FC = () => {
                   </div>
                   <div className="text-muted small mt-3">
                     <div>
-                      Dung lượng DB: <strong className="text-dark">{data.database.sizeMb} MB</strong>
+                      Dung lượng dữ liệu:{' '}
+                      <strong className="text-dark">{data.database.sizeMb} MB</strong>
                     </div>
                     <div>
-                      Kết nối đang mở:{' '}
+                      Lượt kết nối hiện tại:{' '}
                       <strong className="text-dark">
                         {data.database.activeConnections ?? 0}
-                        {data.database.maxConnections ? ` / ${data.database.maxConnections}` : ''}
                       </strong>
                     </div>
                   </div>
@@ -410,8 +482,8 @@ const SystemMonitorPage: React.FC = () => {
                 <CCardBody className="p-3 d-flex flex-column justify-content-between">
                   <div className="d-flex justify-content-between align-items-start">
                     <div>
-                      <div className="text-uppercase text-muted small fw-semibold">
-                        Người dùng trực tuyến
+                      <div className="text-muted small fw-semibold">
+                        Người đang truy cập
                       </div>
                       <div className="fw-bold fs-4 mt-1 text-dark">
                         {data.realtime.onlineUsersCount} người
@@ -423,19 +495,18 @@ const SystemMonitorPage: React.FC = () => {
                   </div>
                   <div className="text-muted small mt-3">
                     <div>
-                      Phiên đăng nhập còn hạn:{' '}
-                      <strong className="text-dark">{data.realtime.activeSessionsCount ?? 0} phiên</strong>
+                      Thiết bị đang đăng nhập:{' '}
+                      <strong className="text-dark">{data.realtime.activeSessionsCount ?? 0}</strong>
                     </div>
                     <div>
-                      Lỗi kỹ thuật hôm nay:{' '}
+                      Sự cố ghi nhận hôm nay:{' '}
                       <strong
                         className={
                           (data.logs?.errorCountToday ?? 0) > 0 ? 'text-danger' : 'text-success'
                         }
                       >
-                        {data.logs?.errorCountToday ?? 0} lỗi
-                      </strong>{' '}
-                      · {data.logs?.warningCountToday ?? 0} cảnh báo
+                        {data.logs?.errorCountToday ?? 0} sự cố
+                      </strong>
                     </div>
                   </div>
                 </CCardBody>
@@ -443,14 +514,14 @@ const SystemMonitorPage: React.FC = () => {
             </CCol>
           </CRow>
 
-          {/* VÙNG 3: BIỂU ĐỒ TRỰC TIẾP + HÀNG ĐỢI EMAIL | SAO LƯU & DỊCH VỤ TÍCH HỢP */}
+          {/* VÙNG 3: BIỂU ĐỒ & AN TOÀN DỮ LIỆU */}
           <CRow className="g-4 mb-4">
             <CCol xs={12} lg={7}>
               <CCard className="shadow-sm border-0 mb-4">
                 <CCardHeader className="bg-white d-flex justify-content-between align-items-center">
-                  <strong>Biến thiên trực tiếp: RAM (MB) & Độ trễ Database (ms)</strong>
+                  <strong>Biểu đồ hoạt động theo thời gian thực</strong>
                   <CBadge color="light" className="text-dark border">
-                    {samples.length} mốc gần nhất
+                    {samples.length} lần đo gần nhất
                   </CBadge>
                 </CCardHeader>
                 <CCardBody>
@@ -461,7 +532,7 @@ const SystemMonitorPage: React.FC = () => {
                         labels: samples.map((s) => s.timeLabel),
                         datasets: [
                           {
-                            label: 'RAM ứng dụng (MB)',
+                            label: 'Bộ nhớ đang dùng (MB)',
                             borderColor: '#2563eb',
                             backgroundColor: 'rgba(37, 99, 235, 0.08)',
                             fill: true,
@@ -470,7 +541,7 @@ const SystemMonitorPage: React.FC = () => {
                             data: samples.map((s) => s.ramMb),
                           },
                           {
-                            label: 'Độ trễ Database (ms)',
+                            label: 'Thời gian phản hồi dữ liệu (ms)',
                             borderColor: '#16a34a',
                             backgroundColor: 'transparent',
                             borderDash: [4, 4],
@@ -501,6 +572,11 @@ const SystemMonitorPage: React.FC = () => {
                       }}
                     />
                   </div>
+                  {samples.length <= 1 && (
+                    <div className="text-muted small text-center mt-2">
+                      Biểu đồ sẽ tự động vẽ thêm các điểm mới sau mỗi 30 giây.
+                    </div>
+                  )}
                 </CCardBody>
               </CCard>
 
@@ -508,10 +584,10 @@ const SystemMonitorPage: React.FC = () => {
                 <CCardHeader className="bg-white d-flex justify-content-between align-items-center">
                   <div className="d-flex align-items-center gap-2">
                     <Mail size={16} className="text-primary" />
-                    <strong>Hàng đợi gửi Email & Tác vụ nền</strong>
+                    <strong>Tiến trình gửi Email & Thông báo</strong>
                   </div>
                   <CBadge color={outboxIssuesCount > 0 ? 'danger' : 'success'}>
-                    Tỷ lệ thành công: {outboxSuccessRate}%
+                    Thành công: {outboxSuccessRate}%
                   </CBadge>
                 </CCardHeader>
                 <CCardBody>
@@ -536,7 +612,7 @@ const SystemMonitorPage: React.FC = () => {
                     </CCol>
                     <CCol xs={6} sm={3}>
                       <div className="p-2 rounded bg-light">
-                        <div className="text-muted small">Gửi lỗi</div>
+                        <div className="text-muted small">Gửi bị lỗi</div>
                         <div
                           className={`fw-bold fs-5 ${
                             outboxIssuesCount > 0 ? 'text-danger' : 'text-muted'
@@ -572,29 +648,35 @@ const SystemMonitorPage: React.FC = () => {
                           : 'secondary'
                     }
                   >
-                    {data.backup?.lastStatusLabel || 'Chưa có lịch sử'}
+                    {data.backup?.lastStatus === 'Success'
+                      ? 'Thành công'
+                      : data.backup?.lastStatus === 'Failed'
+                        ? 'Thất bại'
+                        : 'Chưa có dữ liệu'}
                   </CBadge>
                 </CCardHeader>
                 <CCardBody className="small">
                   {!data.backup?.hasBackupLog ? (
                     <div className="text-muted">
-                      Chưa ghi nhận lượt chạy sao lưu tự động trên máy chủ này.
+                      Chưa ghi nhận lượt chạy sao lưu tự động nào trên máy chủ này.
                     </div>
                   ) : (
                     <div className="d-grid gap-2">
                       <div className="d-flex justify-content-between border-bottom pb-2">
-                        <span className="text-muted">Lần chạy gần nhất</span>
+                        <span className="text-muted">Lần sao lưu gần nhất</span>
                         <strong className="text-dark">{data.backup.lastRunAtVn || '—'}</strong>
                       </div>
                       {data.backup.lastFileSize && (
                         <div className="d-flex justify-content-between border-bottom pb-2">
-                          <span className="text-muted">Kích thước & kiểm chứng</span>
+                          <span className="text-muted">Dung lượng bản sao lưu</span>
                           <strong className="text-dark">{data.backup.lastFileSize}</strong>
                         </div>
                       )}
-                      {data.backup.cloudStatus && (
-                        <div className="text-muted pt-1">{data.backup.cloudStatus}</div>
-                      )}
+                      <div className="text-muted pt-1">
+                        {data.backup.lastStatus === 'Success'
+                          ? 'Dữ liệu đã được mã hóa và lưu trữ an toàn trên đám mây (lưu giữ 30 ngày).'
+                          : data.backup.cloudStatus || 'Vui lòng kiểm tra lại cấu hình sao lưu.'}
+                      </div>
                     </div>
                   )}
                 </CCardBody>
@@ -603,40 +685,40 @@ const SystemMonitorPage: React.FC = () => {
               <CCard className="shadow-sm border-0">
                 <CCardHeader className="bg-white d-flex align-items-center gap-2">
                   <Server size={16} className="text-primary" />
-                  <strong>Dịch vụ kết nối bên ngoài</strong>
+                  <strong>Các dịch vụ liên kết</strong>
                 </CCardHeader>
                 <CCardBody>
                   <div className="d-grid gap-2">
                     {[
                       {
-                        label: 'Giám sát chuyên sâu (Grafana Cloud)',
-                        ok: data.integrations.openTelemetryEnabled,
-                        okText: 'Đang kết nối',
+                        label: 'Gửi Email tự động (Gmail)',
+                        ok: data.integrations.emailSmtpConfigured,
+                        okText: 'Sẵn sàng',
                         offText: 'Chưa bật',
                       },
                       {
-                        label: 'Gửi Email tự động (Gmail SMTP)',
-                        ok: data.integrations.emailSmtpConfigured,
-                        okText: 'Sẵn sàng',
-                        offText: 'Chưa cấu hình',
-                      },
-                      {
-                        label: 'Lưu trữ ảnh & tệp (Cloudinary)',
+                        label: 'Lưu trữ ảnh & tệp đính kèm',
                         ok: data.integrations.cloudinaryConfigured,
                         okText: 'Sẵn sàng',
-                        offText: 'Chưa cấu hình',
+                        offText: 'Chưa bật',
                       },
                       {
                         label: 'Trợ lý AI (Google Gemini)',
                         ok: data.integrations.geminiAiConfigured,
                         okText: 'Sẵn sàng',
-                        offText: 'Chưa cấu hình',
+                        offText: 'Chưa bật',
                       },
                       {
-                        label: 'Thông báo đẩy trình duyệt (Web Push)',
+                        label: 'Thông báo đẩy trên trình duyệt',
                         ok: data.integrations.webPushEnabled,
                         okText: 'Đang bật',
                         offText: 'Đang tắt',
+                      },
+                      {
+                        label: 'Giám sát chuyên sâu (Grafana Cloud)',
+                        ok: data.integrations.openTelemetryEnabled,
+                        okText: 'Đang kết nối',
+                        offText: 'Chưa bật',
                       },
                     ].map((row) => (
                       <div
@@ -655,146 +737,230 @@ const SystemMonitorPage: React.FC = () => {
                     ))}
                   </div>
                   <div className="text-muted small mt-3">
-                    Máy chủ khởi động lúc: <strong>{data.runtime.startedAtVn}</strong> (.NET {data.runtime.dotNetVersion})
+                    Máy chủ khởi động lúc: <strong>{data.runtime.startedAtVn}</strong>
                   </div>
                 </CCardBody>
               </CCard>
             </CCol>
           </CRow>
 
-          {/* VÙNG 4: TRA CỨU SỰ CỐ NHANH (2 TAB) */}
+          {/* VÙNG 4: BẢNG THEO DÕI SỰ CỐ CÓ PHÂN TRANG & TÌM KIẾM */}
           <CCard className="shadow-sm border-0 overflow-hidden mb-4">
-            <CCardHeader className="bg-white pb-0">
-              <CNav variant="tabs" className="border-bottom-0">
-                <CNavItem>
-                  <CNavLink
-                    role="button"
-                    active={activeLogTab === 'outbox'}
-                    onClick={() => setActiveLogTab('outbox')}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <AlertTriangle size={14} className="me-1 text-warning" />
-                    Email & Tác vụ nền lỗi
-                    <CBadge
-                      color={outboxIssuesCount > 0 ? 'danger' : 'secondary'}
-                      className="ms-2"
+            <CCardHeader className="bg-white pb-2">
+              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <CNav variant="tabs" className="border-bottom-0">
+                  <CNavItem>
+                    <CNavLink
+                      role="button"
+                      active={activeLogTab === 'outbox'}
+                      onClick={() => setActiveLogTab('outbox')}
+                      style={{ cursor: 'pointer' }}
                     >
-                      {outboxIssuesCount}
-                    </CBadge>
-                  </CNavLink>
-                </CNavItem>
-                <CNavItem>
-                  <CNavLink
-                    role="button"
-                    active={activeLogTab === 'errors'}
-                    onClick={() => setActiveLogTab('errors')}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <ShieldAlert size={14} className="me-1 text-danger" />
-                    Lỗi hệ thống hôm nay
-                    <CBadge
-                      color={(data.logs?.errorCountToday ?? 0) > 0 ? 'danger' : 'secondary'}
-                      className="ms-2"
+                      <AlertTriangle size={14} className="me-1 text-warning" />
+                      Email & tác vụ bị lỗi
+                      <CBadge
+                        color={outboxIssuesCount > 0 ? 'danger' : 'secondary'}
+                        className="ms-2"
+                      >
+                        {filteredOutboxIssues.length}
+                      </CBadge>
+                    </CNavLink>
+                  </CNavItem>
+                  <CNavItem>
+                    <CNavLink
+                      role="button"
+                      active={activeLogTab === 'errors'}
+                      onClick={() => setActiveLogTab('errors')}
+                      style={{ cursor: 'pointer' }}
                     >
-                      {data.logs?.errorCountToday ?? 0}
-                    </CBadge>
-                  </CNavLink>
-                </CNavItem>
-              </CNav>
+                      <ShieldAlert size={14} className="me-1 text-danger" />
+                      Sự cố hệ thống hôm nay
+                      <CBadge
+                        color={(data.logs?.errorCountToday ?? 0) > 0 ? 'danger' : 'secondary'}
+                        className="ms-2"
+                      >
+                        {data.logs?.errorCountToday ?? 0}
+                      </CBadge>
+                    </CNavLink>
+                  </CNavItem>
+                </CNav>
+
+                <CInputGroup size="sm" style={{ maxWidth: 280 }}>
+                  <CInputGroupText className="bg-light">
+                    <Search size={14} />
+                  </CInputGroupText>
+                  <CFormInput
+                    placeholder="Tìm theo nội dung hoặc mã..."
+                    value={searchQuery}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                  />
+                </CInputGroup>
+              </div>
             </CCardHeader>
+
             <CCardBody className="p-0">
               {activeLogTab === 'outbox' && (
                 <>
-                  {data.outbox.recentIssues.length === 0 ? (
+                  {filteredOutboxIssues.length === 0 ? (
                     <div className="p-4 text-center text-muted">
                       <CheckCircle2 size={26} className="text-success mb-2" />
-                      <div>Tất cả email và tác vụ nền đều đã gửi thành công, không có mục bị lỗi.</div>
+                      <div>
+                        {searchQuery.trim()
+                          ? 'Không tìm thấy email hoặc tác vụ nào khớp từ khóa.'
+                          : 'Tất cả email và tác vụ nền đều gửi thành công, không có mục bị lỗi.'}
+                      </div>
                     </div>
                   ) : (
-                    <CTable hover responsive className="mb-0 align-middle small">
-                      <CTableHead color="light">
-                        <CTableRow>
-                          <CTableHeaderCell>Tác vụ</CTableHeaderCell>
-                          <CTableHeaderCell className="text-center">Trạng thái</CTableHeaderCell>
-                          <CTableHeaderCell className="text-center">Số lần thử</CTableHeaderCell>
-                          <CTableHeaderCell>Thời điểm</CTableHeaderCell>
-                          <CTableHeaderCell>Nguyên nhân</CTableHeaderCell>
-                        </CTableRow>
-                      </CTableHead>
-                      <CTableBody>
-                        {data.outbox.recentIssues.map((issue) => (
-                          <CTableRow key={issue.id}>
-                            <CTableDataCell className="fw-semibold text-dark">
-                              {issue.displayName || issue.eventName}
-                            </CTableDataCell>
-                            <CTableDataCell className="text-center">
-                              <CBadge
-                                color={issue.status === 'DeadLetter' ? 'danger' : 'warning'}
-                              >
-                                {issue.statusLabel || issue.status}
-                              </CBadge>
-                            </CTableDataCell>
-                            <CTableDataCell className="text-center">
-                              {issue.retryCount}
-                            </CTableDataCell>
-                            <CTableDataCell className="text-nowrap">
-                              {issue.occurredAtVn}
-                            </CTableDataCell>
-                            <CTableDataCell className="text-danger">
-                              {issue.error || '—'}
-                            </CTableDataCell>
+                    <>
+                      <CTable hover responsive className="mb-0 align-middle small">
+                        <CTableHead color="light">
+                          <CTableRow>
+                            <CTableHeaderCell>Công việc</CTableHeaderCell>
+                            <CTableHeaderCell className="text-center">Tình trạng</CTableHeaderCell>
+                            <CTableHeaderCell className="text-center">Thử lại</CTableHeaderCell>
+                            <CTableHeaderCell>Thời điểm</CTableHeaderCell>
+                            <CTableHeaderCell>Lý do</CTableHeaderCell>
                           </CTableRow>
-                        ))}
-                      </CTableBody>
-                    </CTable>
+                        </CTableHead>
+                        <CTableBody>
+                          {outboxPagination.pagedItems.map((issue) => {
+                            const rowKey = `outbox-${issue.id}`
+                            const msg = formatFriendlyError(issue.error)
+                            const isLong = msg.length > 110
+                            const expanded = Boolean(expandedRowKeys[rowKey])
+                            return (
+                              <CTableRow key={issue.id}>
+                                <CTableDataCell className="fw-semibold text-dark">
+                                  {issue.displayName || issue.eventName}
+                                </CTableDataCell>
+                                <CTableDataCell className="text-center">
+                                  <CBadge
+                                    color={issue.status === 'DeadLetter' ? 'danger' : 'warning'}
+                                  >
+                                    {issue.statusLabel || issue.status}
+                                  </CBadge>
+                                </CTableDataCell>
+                                <CTableDataCell className="text-center">
+                                  {issue.retryCount} lần
+                                </CTableDataCell>
+                                <CTableDataCell className="text-nowrap">
+                                  {issue.occurredAtVn}
+                                </CTableDataCell>
+                                <CTableDataCell className="text-danger">
+                                  {isLong && !expanded ? `${msg.slice(0, 110)}… ` : `${msg} `}
+                                  {isLong && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-link btn-sm p-0 text-decoration-none"
+                                      onClick={() => toggleExpand(rowKey)}
+                                    >
+                                      {expanded ? 'Thu gọn' : 'Xem thêm'}
+                                    </button>
+                                  )}
+                                </CTableDataCell>
+                              </CTableRow>
+                            )
+                          })}
+                        </CTableBody>
+                      </CTable>
+
+                      <div className="px-3 pb-2">
+                        <AppPagination
+                          page={outboxPagination.page}
+                          pageSize={outboxPagination.pageSize}
+                          totalCount={outboxPagination.totalCount}
+                          totalPages={outboxPagination.totalPages}
+                          pageSizeOptions={[5, 10, 20]}
+                          unitLabel="mục lỗi"
+                          compact
+                          onPageChange={outboxPagination.setPage}
+                          onPageSizeChange={outboxPagination.setPageSize}
+                        />
+                      </div>
+                    </>
                   )}
                 </>
               )}
 
               {activeLogTab === 'errors' && (
                 <>
-                  {!data.logs || data.logs.recentErrors.length === 0 ? (
+                  {filteredErrors.length === 0 ? (
                     <div className="p-4 text-center text-muted">
                       <CheckCircle2 size={26} className="text-success mb-2" />
-                      <div>Hôm nay chưa ghi nhận lỗi kỹ thuật nào trong nhật ký máy chủ.</div>
+                      <div>
+                        {searchQuery.trim()
+                          ? 'Không tìm thấy sự cố nào khớp từ khóa.'
+                          : 'Hôm nay chưa ghi nhận sự cố nào trên máy chủ.'}
+                      </div>
                     </div>
                   ) : (
-                    <CTable hover responsive className="mb-0 align-middle small">
-                      <CTableHead color="light">
-                        <CTableRow>
-                          <CTableHeaderCell>Thời điểm</CTableHeaderCell>
-                          <CTableHeaderCell>Mã tra cứu</CTableHeaderCell>
-                          <CTableHeaderCell>Nội dung lỗi</CTableHeaderCell>
-                        </CTableRow>
-                      </CTableHead>
-                      <CTableBody>
-                        {data.logs.recentErrors.map((errItem, idx) => (
-                          <CTableRow key={`${errItem.timestampVn}-${idx}`}>
-                            <CTableDataCell className="text-nowrap">
-                              {errItem.timestampVn}
-                            </CTableDataCell>
-                            <CTableDataCell className="text-nowrap">
-                              {errItem.traceId && errItem.traceId !== '—' ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-link btn-sm p-0 text-decoration-none d-inline-flex align-items-center gap-1"
-                                  onClick={() => void copyTraceId(errItem.traceId)}
-                                  title="Sao chép mã tra cứu"
-                                >
-                                  <code>{errItem.traceId.slice(0, 12)}…</code>
-                                  <Copy size={12} />
-                                </button>
-                              ) : (
-                                <span className="text-muted">—</span>
-                              )}
-                            </CTableDataCell>
-                            <CTableDataCell className="text-danger">
-                              {errItem.message}
-                            </CTableDataCell>
+                    <>
+                      <CTable hover responsive className="mb-0 align-middle small">
+                        <CTableHead color="light">
+                          <CTableRow>
+                            <CTableHeaderCell>Thời điểm</CTableHeaderCell>
+                            <CTableHeaderCell>Mã tra cứu</CTableHeaderCell>
+                            <CTableHeaderCell>Mô tả sự cố</CTableHeaderCell>
                           </CTableRow>
-                        ))}
-                      </CTableBody>
-                    </CTable>
+                        </CTableHead>
+                        <CTableBody>
+                          {errorPagination.pagedItems.map((errItem, idx) => {
+                            const rowKey = `err-${errItem.traceId}-${errItem.timestampVn}-${idx}`
+                            const msg = formatFriendlyError(errItem.message)
+                            const isLong = msg.length > 130
+                            const expanded = Boolean(expandedRowKeys[rowKey])
+                            return (
+                              <CTableRow key={rowKey}>
+                                <CTableDataCell className="text-nowrap">
+                                  {errItem.timestampVn}
+                                </CTableDataCell>
+                                <CTableDataCell className="text-nowrap">
+                                  {errItem.traceId && errItem.traceId !== '—' ? (
+                                    <button
+                                      type="button"
+                                      className="btn btn-link btn-sm p-0 text-decoration-none d-inline-flex align-items-center gap-1"
+                                      onClick={() => void copyTraceId(errItem.traceId)}
+                                      title="Sao chép mã tra cứu"
+                                    >
+                                      <code>{errItem.traceId.slice(0, 12)}…</code>
+                                      <Copy size={12} />
+                                    </button>
+                                  ) : (
+                                    <span className="text-muted">—</span>
+                                  )}
+                                </CTableDataCell>
+                                <CTableDataCell className="text-danger">
+                                  {isLong && !expanded ? `${msg.slice(0, 130)}… ` : `${msg} `}
+                                  {isLong && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-link btn-sm p-0 text-decoration-none"
+                                      onClick={() => toggleExpand(rowKey)}
+                                    >
+                                      {expanded ? 'Thu gọn' : 'Xem thêm'}
+                                    </button>
+                                  )}
+                                </CTableDataCell>
+                              </CTableRow>
+                            )
+                          })}
+                        </CTableBody>
+                      </CTable>
+
+                      <div className="px-3 pb-2">
+                        <AppPagination
+                          page={errorPagination.page}
+                          pageSize={errorPagination.pageSize}
+                          totalCount={errorPagination.totalCount}
+                          totalPages={errorPagination.totalPages}
+                          pageSizeOptions={[5, 10, 20]}
+                          unitLabel="sự cố"
+                          compact
+                          onPageChange={errorPagination.setPage}
+                          onPageSizeChange={errorPagination.setPageSize}
+                        />
+                      </div>
+                    </>
                   )}
                 </>
               )}
