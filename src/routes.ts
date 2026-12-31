@@ -37,7 +37,6 @@ const SessionManagementPage = React.lazy(() => import('./views/pages/SessionMana
 const SystemMonitorPage = React.lazy(() => import('./views/systemMonitor/SystemMonitorPage'))
 const CalendarPage = React.lazy(() => import('./views/calendar/CalendarPage'))
 const RecycleBinPage = React.lazy(() => import('./views/recycleBin/RecycleBinPage'))
-const AIChatWorkspacePage = React.lazy(() => import('./views/pages/AIChat/AIChatWorkspacePage'))
 
 const ADMIN_ROLES = ['SUPER_ADMIN', 'ORG_ADMIN']
 const RECYCLE_BIN_PERMISSIONS = ['PROJECT.RESTORE', 'PROJECT.DELETE', 'TASK.DELETE']
@@ -63,7 +62,6 @@ export const routes = [
   { path: '/notifications', name: 'Thông báo', element: Notifications },
   { path: '/messages', name: 'Tin nhắn', element: Messages },
   { path: '/reports', name: 'Báo cáo', element: Reports, permission: 'REPORT.VIEW' },
-  { path: '/ai-assistant', name: 'Trợ lý AI', element: AIChatWorkspacePage },
   { path: '/settings', name: 'Cài đặt', element: Settings },
   { path: '/calendar', name: 'Lịch công việc', element: CalendarPage },
   {

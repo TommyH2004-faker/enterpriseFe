@@ -1,5 +1,4 @@
 import React from 'react'
-import { Sparkles } from 'lucide-react'
 import CIcon from '@coreui/icons-react'
 import {
   cilSpeedometer,
@@ -32,12 +31,6 @@ const _nav = [
     to: '/reports',
     icon: <CIcon icon={cilChartPie} customClassName="nav-icon" />,
     permission: 'REPORT.VIEW',
-  },
-  {
-    component: CNavItem,
-    name: 'Trợ lý AI',
-    to: '/ai-assistant',
-    icon: <Sparkles size={18} className="nav-icon" />,
   },
   {
     component: CNavItem,

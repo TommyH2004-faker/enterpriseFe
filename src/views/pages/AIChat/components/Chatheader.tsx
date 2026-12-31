@@ -1,23 +1,25 @@
-import { ArrowLeft, History, Maximize2, Plus, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, History, Maximize2, Minimize2, Plus, Sparkles, X } from 'lucide-react'
 import { ChatView } from 'src/types/Aichat'
 
 interface Props {
   title: string
   view: ChatView
+  expanded?: boolean
   sessionCount: number
   onToggleHistory: () => void
   onNewChat: () => void
-  onExpandFullPage?: () => void
+  onToggleExpand?: () => void
   onClose: () => void
 }
 
 export default function ChatHeader({
   title,
   view,
+  expanded = false,
   sessionCount,
   onToggleHistory,
   onNewChat,
-  onExpandFullPage,
+  onToggleExpand,
   onClose,
 }: Props) {
   const inHistory = view === 'history'
@@ -26,7 +28,9 @@ export default function ChatHeader({
     <header className="aicw-header">
       <button
         type="button"
-        className={`aicw-iconbtn aicw-header__history-btn${inHistory ? ' is-active' : ''}`}
+        className={`aicw-iconbtn aicw-header__history-btn${expanded ? ' d-md-none' : ''}${
+          inHistory ? ' is-active' : ''
+        }`}
         onClick={onToggleHistory}
         aria-label={inHistory ? 'Quay lại hội thoại' : 'Xem lịch sử phiên'}
         title={inHistory ? 'Quay lại hội thoại' : `Lịch sử phiên (${sessionCount})`}
@@ -59,15 +63,15 @@ export default function ChatHeader({
           <Plus size={16} />
         </button>
 
-        {onExpandFullPage && (
+        {onToggleExpand && (
           <button
             type="button"
-            className="aicw-iconbtn"
-            onClick={onExpandFullPage}
-            aria-label="Mở rộng toàn màn hình"
-            title="Mở giao diện toàn màn hình"
+            className="aicw-iconbtn d-none d-md-inline-flex"
+            onClick={onToggleExpand}
+            aria-label={expanded ? 'Thu gọn khung chat' : 'Mở rộng khung chat 2 cột'}
+            title={expanded ? 'Thu nhỏ khung chat' : 'Mở rộng khung chat (hiện cột lịch sử)'}
           >
-            <Maximize2 size={15} />
+            {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
           </button>
         )}
 
@@ -76,7 +80,7 @@ export default function ChatHeader({
           className="aicw-iconbtn"
           onClick={onClose}
           aria-label="Đóng"
-          title="Thu gọn"
+          title="Đóng"
         >
           <X size={16} />
         </button>
