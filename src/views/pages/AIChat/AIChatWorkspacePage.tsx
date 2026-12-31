@@ -9,7 +9,6 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
-import './components/Aichatwidget.css'
 import { useAIChat } from './hooks/useAIChat'
 import ChatConversationList from './components/Chatconversationlist'
 import ChatMessageList from './components/Chatmessagelist'

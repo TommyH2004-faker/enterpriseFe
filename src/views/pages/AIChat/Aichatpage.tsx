@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import './components/Aichatwidget.css'
 import { usePersistentState } from './hooks/Usepersistentstate'
 import { aiChatConfig } from 'src/api/Aichat.config'
 

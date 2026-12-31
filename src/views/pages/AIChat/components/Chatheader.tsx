@@ -26,15 +26,16 @@ export default function ChatHeader({
     <header className="aicw-header">
       <button
         type="button"
-        className={`aicw-history-pill${inHistory ? ' is-active' : ''}`}
+        className={`aicw-iconbtn aicw-header__history-btn${inHistory ? ' is-active' : ''}`}
         onClick={onToggleHistory}
         aria-label={inHistory ? 'Quay lại hội thoại' : 'Xem lịch sử phiên'}
-        title={inHistory ? 'Quay lại hội thoại' : 'Xem lịch sử phiên hội thoại'}
+        title={inHistory ? 'Quay lại hội thoại' : `Lịch sử phiên (${sessionCount})`}
       >
-        {inHistory ? <ArrowLeft size={14} /> : <History size={14} />}
-        <span>{inHistory ? 'Quay lại' : 'Lịch sử'}</span>
+        {inHistory ? <ArrowLeft size={16} /> : <History size={16} />}
         {!inHistory && sessionCount > 0 && (
-          <span className="aicw-history-pill__badge">{sessionCount}</span>
+          <span className="aicw-header__count-dot">
+            {sessionCount > 99 ? '99+' : sessionCount}
+          </span>
         )}
       </button>
 

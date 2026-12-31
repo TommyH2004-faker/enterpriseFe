@@ -14,6 +14,7 @@ import {
 } from '@coreui/react'
 
 import './scss/style.scss'
+import './views/pages/AIChat/components/Aichatwidget.css'
 
 import DefaultLayout from './layout/DefaultLayout'
 import ProtectedRoute from './routes/ProtectedRoute'

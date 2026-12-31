@@ -76,7 +76,7 @@ export default function ChatPanel({
         </div>
       )}
 
-      <div className={inHistory ? 'd-none' : 'd-flex flex-column flex-grow-1 min-h-0'}>
+      <div className={inHistory ? 'd-none' : 'aicw-chat-area'}>
         <ChatMessageList
           messages={chat.messages}
           scope={chat.scope}
