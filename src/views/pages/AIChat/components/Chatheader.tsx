@@ -1,44 +1,85 @@
-import CIcon from '@coreui/icons-react'
-import { cilArrowLeft, cilHistory, cilPlus, cilX } from '@coreui/icons'
+import { ArrowLeft, History, Maximize2, Plus, Sparkles, X } from 'lucide-react'
 import { ChatView } from 'src/types/Aichat'
-
 
 interface Props {
   title: string
   view: ChatView
+  sessionCount: number
   onToggleHistory: () => void
   onNewChat: () => void
+  onExpandFullPage?: () => void
   onClose: () => void
 }
 
-export default function ChatHeader({ title, view, onToggleHistory, onNewChat, onClose }: Props) {
+export default function ChatHeader({
+  title,
+  view,
+  sessionCount,
+  onToggleHistory,
+  onNewChat,
+  onExpandFullPage,
+  onClose,
+}: Props) {
   const inHistory = view === 'history'
+
   return (
     <header className="aicw-header">
       <button
         type="button"
-        className="aicw-iconbtn"
+        className={`aicw-history-pill${inHistory ? ' is-active' : ''}`}
         onClick={onToggleHistory}
-        aria-label={inHistory ? 'Quay lại hội thoại' : 'Xem lịch sử hội thoại'}
-        title={inHistory ? 'Quay lại hội thoại' : 'Lịch sử hội thoại'}
+        aria-label={inHistory ? 'Quay lại hội thoại' : 'Xem lịch sử phiên'}
+        title={inHistory ? 'Quay lại hội thoại' : 'Xem lịch sử phiên hội thoại'}
       >
-        <CIcon icon={inHistory ? cilArrowLeft : cilHistory} />
+        {inHistory ? <ArrowLeft size={14} /> : <History size={14} />}
+        <span>{inHistory ? 'Quay lại' : 'Lịch sử'}</span>
+        {!inHistory && sessionCount > 0 && (
+          <span className="aicw-history-pill__badge">{sessionCount}</span>
+        )}
       </button>
-      <div className="aicw-header__title" title={title}>
-        {title}
+
+      <div className="aicw-header__brand">
+        <span className="aicw-header__dot-icon" aria-hidden="true">
+          <Sparkles size={13} />
+        </span>
+        <span className="aicw-header__title" title={title}>
+          {title}
+        </span>
       </div>
-      <button
-        type="button"
-        className="aicw-iconbtn"
-        onClick={onNewChat}
-        aria-label="Hội thoại mới"
-        title="Hội thoại mới"
-      >
-        <CIcon icon={cilPlus} />
-      </button>
-      <button type="button" className="aicw-iconbtn" onClick={onClose} aria-label="Đóng" title="Đóng">
-        <CIcon icon={cilX} />
-      </button>
+
+      <div className="aicw-header__actions">
+        <button
+          type="button"
+          className="aicw-iconbtn"
+          onClick={onNewChat}
+          aria-label="Cuộc trò chuyện mới"
+          title="Cuộc trò chuyện mới"
+        >
+          <Plus size={16} />
+        </button>
+
+        {onExpandFullPage && (
+          <button
+            type="button"
+            className="aicw-iconbtn"
+            onClick={onExpandFullPage}
+            aria-label="Mở rộng toàn màn hình"
+            title="Mở giao diện toàn màn hình"
+          >
+            <Maximize2 size={15} />
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="aicw-iconbtn"
+          onClick={onClose}
+          aria-label="Đóng"
+          title="Thu gọn"
+        >
+          <X size={16} />
+        </button>
+      </div>
     </header>
   )
 }

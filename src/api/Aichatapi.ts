@@ -8,6 +8,7 @@ import {
   AIChatScope,
   AIChatScopeLevel,
   ChatMessage,
+  ChatRole,
   ChatSource,
   Conversation,
   SendMessageResult,
@@ -137,11 +138,18 @@ export function normalizeMessage(raw: unknown): ChatMessage {
 
 export function normalizeConversation(raw: unknown): Conversation {
   const o = isObj(raw) ? raw : {}
+  const rawRole = str(pick(o, 'lastMessageRole', 'LastMessageRole')).toLowerCase()
+  const lastMessageRole: ChatRole | null =
+    rawRole === 'user' || rawRole === 'assistant' ? rawRole : null
+  const rawCount = pick(o, 'messageCount', 'MessageCount')
   return {
     id: str(pick(o, 'id', 'Id', 'conversationId', 'ConversationId')),
     title: str(pick(o, 'title', 'Title')).trim() || DEFAULT_TITLE,
     lastMessageAt: str(pick(o, 'lastMessageAt', 'LastMessageAt')) || null,
     createdAt: str(pick(o, 'createdAt', 'CreatedAt')) || null,
+    messageCount: typeof rawCount === 'number' ? rawCount : Number(rawCount ?? 0) || 0,
+    lastMessagePreview: str(pick(o, 'lastMessagePreview', 'LastMessagePreview')).trim() || null,
+    lastMessageRole,
   }
 }
 
@@ -177,9 +185,22 @@ export const aiChatApi = {
       await call<unknown>(() => axiosClient.post(`${base}/conversations`, title ? { title } : {})),
     ),
 
-  getConversations: async (): Promise<Conversation[]> =>
-    toList(await call<unknown>(() => axiosClient.get(`${base}/conversations`))).map(
-      normalizeConversation,
+  getConversations: async (search?: string): Promise<Conversation[]> => {
+    const trimmed = search?.trim()
+    return toList(
+      await call<unknown>(() =>
+        axiosClient.get(`${base}/conversations`, {
+          params: trimmed ? { search: trimmed } : undefined,
+        }),
+      ),
+    ).map(normalizeConversation)
+  },
+
+  renameConversation: async (conversationId: string, title: string): Promise<Conversation> =>
+    normalizeConversation(
+      await call<unknown>(() =>
+        axiosClient.patch(`${base}/conversations/${conversationId}`, { title: title.trim() }),
+      ),
     ),
 
   getMessages: async (conversationId: string): Promise<ChatMessage[]> =>
@@ -203,6 +224,7 @@ export const aiChatApi = {
       answerType: str(pick(r, 'answerType', 'AnswerType')) || undefined,
       sources: normalizeSources(pick(r, 'sources', 'Sources')),
       createdAt: str(pick(r, 'createdAt', 'CreatedAt'), new Date().toISOString()),
+      conversationTitle: str(pick(r, 'conversationTitle', 'ConversationTitle')).trim() || undefined,
     }
   },
 

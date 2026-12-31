@@ -1,5 +1,4 @@
-import CIcon from '@coreui/icons-react'
-import { cilCommentSquare, cilX } from '@coreui/icons'
+import { Sparkles, X } from 'lucide-react'
 
 interface Props {
   open: boolean
@@ -15,13 +14,13 @@ export default function ChatLauncher({ open, unread, busy, onClick }: Props) {
   return (
     <button
       type="button"
-      className={`aicw-launcher${busy && !open ? ' is-busy' : ''}`}
+      className={`aicw-launcher${open ? ' is-open' : ''}${busy && !open ? ' is-busy' : ''}`}
       onClick={onClick}
       aria-label={label}
       aria-expanded={open}
       title={label}
     >
-      <CIcon icon={open ? cilX : cilCommentSquare} size="xl" />
+      {open ? <X size={22} /> : <Sparkles size={22} />}
       {unread && !open && <span className="aicw-launcher__dot" aria-hidden="true" />}
     </button>
   )

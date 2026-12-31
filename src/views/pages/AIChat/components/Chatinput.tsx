@@ -1,19 +1,22 @@
-import CIcon from '@coreui/icons-react'
-import { cilSend } from '@coreui/icons'
-import { CButton } from '@coreui/react'
+import { ArrowUp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { aiChatConfig } from 'src/api/Aichat.config'
-
 
 interface Props {
   disabled?: boolean
   /** true khi khung chat đang mở và hiển thị: tự focus vào ô nhập */
   active: boolean
+  placeholder?: string
   onSend: (text: string) => void
 }
 
-export default function ChatInput({ disabled, active, onSend }: Props) {
+export default function ChatInput({
+  disabled,
+  active,
+  placeholder = 'Hỏi Trợ lý AI về dự án, công việc, tiến độ…',
+  onSend,
+}: Props) {
   const [value, setValue] = useState('')
   const ref = useRef<HTMLTextAreaElement>(null)
 
@@ -21,12 +24,12 @@ export default function ChatInput({ disabled, active, onSend }: Props) {
     if (active) ref.current?.focus()
   }, [active])
 
-  // Tự giãn chiều cao theo nội dung (tối đa 120px)
+  // Tự giãn chiều cao theo nội dung (tối đa 140px)
   useEffect(() => {
     const el = ref.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${Math.min(el.scrollHeight, 120)}px`
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`
   }, [value])
 
   const canSend = !disabled && value.trim().length > 0
@@ -47,25 +50,32 @@ export default function ChatInput({ disabled, active, onSend }: Props) {
 
   return (
     <div className="aicw-input">
-      <div className="aicw-input__row">
+      <div className="aicw-input__box">
         <textarea
           ref={ref}
-          className="form-control aicw-input__field"
+          className="aicw-input__field"
           rows={1}
           value={value}
           maxLength={aiChatConfig.maxMessageLength}
-          placeholder="Nhập câu hỏi…"
+          placeholder={placeholder}
           aria-label="Câu hỏi"
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={onKeyDown}
         />
-        <CButton color="primary" disabled={!canSend} onClick={submit} aria-label="Gửi câu hỏi">
-          <CIcon icon={cilSend} />
-        </CButton>
+        <button
+          type="button"
+          className={`aicw-input__send${canSend ? ' is-ready' : ''}`}
+          disabled={!canSend}
+          onClick={submit}
+          aria-label="Gửi câu hỏi"
+          title="Gửi câu hỏi (Enter)"
+        >
+          <ArrowUp size={17} strokeWidth={2.4} />
+        </button>
       </div>
       <div className="aicw-input__hint">
-        <span>Enter để gửi, Shift + Enter xuống dòng</span>
-        {value.length > aiChatConfig.maxMessageLength * 0.8 && (
+        <span>Enter để gửi · Shift + Enter xuống dòng</span>
+        {value.length > aiChatConfig.maxMessageLength * 0.75 && (
           <span>
             {value.length}/{aiChatConfig.maxMessageLength}
           </span>

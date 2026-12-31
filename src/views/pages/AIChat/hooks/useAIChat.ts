@@ -5,29 +5,37 @@ import { AIChatScope, ChatMessage, Conversation } from 'src/types/Aichat'
 import { aiChatApi, DEFAULT_TITLE, toAIChatError } from 'src/api/Aichatapi'
 import { authStorage } from 'src/services/authStorage'
 
+const AICHAT_SYNC_EVENT = 'aichat:sessions-sync'
 
 interface Options {
-  /** Chỉ gọi API sau khi người dùng mở widget lần đầu */
+  /** Chỉ gọi API sau khi người dùng mở widget hoặc trang AI Workspace */
   enabled: boolean
   /** Gọi khi có câu trả lời mới (để báo chấm đỏ nếu widget đang đóng) */
   onAnswer?: () => void
 }
 
-const truncate = (text: string, max: number) =>
-  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
+const truncate = (text: string, max: number) => {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean
+}
+
+const stripMarkdownPreview = (text: string, max = 110) => {
+  const clean = text
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean
+}
 
 /**
- * Toàn bộ logic AI Chat. Không phụ thuộc router nên widget gắn ở layout
- * vẫn giữ nguyên state khi người dùng chuyển trang.
+ * Toàn bộ logic AI Chat dùng chung cho cả Widget nổi và trang Trợ lý AI toàn màn hình (/ai-assistant).
  */
 export function useAIChat({ enabled, onAnswer }: Options) {
+  const instanceIdRef = useRef(crypto.randomUUID())
   const [currentUserId, setCurrentUserId] = useState<string>(() => authStorage.getCurrentUserId())
   const activeConvKey = getAIChatActiveConversationKey(currentUserId)
 
-  const [activeId, setActiveId] = usePersistentState<string | null>(
-    activeConvKey,
-    null,
-  )
+  const [activeId, setActiveId] = usePersistentState<string | null>(activeConvKey, null)
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [scope, setScope] = useState<AIChatScope>(() => getFallbackClientScope())
@@ -41,8 +49,20 @@ export function useAIChat({ enabled, onAnswer }: Options) {
   const onAnswerRef = useRef(onAnswer)
   onAnswerRef.current = onAnswer
   const listLoadedRef = useRef(false)
+  const msgReqSeqRef = useRef(0)
   // Hội thoại vừa tạo trong lúc gửi: không tải lại tin nhắn để khỏi mất tin đang hiển thị
   const skipLoadRef = useRef<string | null>(null)
+
+  const broadcastSync = useCallback((nextActiveId?: string | null) => {
+    window.dispatchEvent(
+      new CustomEvent(AICHAT_SYNC_EVENT, {
+        detail: {
+          source: instanceIdRef.current,
+          activeId: nextActiveId,
+        },
+      }),
+    )
+  }, [])
 
   useEffect(() => {
     const syncAuthIdentity = () => {
@@ -79,8 +99,10 @@ export function useAIChat({ enabled, onAnswer }: Options) {
     }
   }, [setActiveId])
 
-  const loadConversations = useCallback(async () => {
-    setLoadingList(true)
+  const loadConversations = useCallback(async (silent = false) => {
+    if (!silent && !listLoadedRef.current) {
+      setLoadingList(true)
+    }
     try {
       const [convList, serverScope] = await Promise.all([
         aiChatApi.getConversations(),
@@ -88,8 +110,9 @@ export function useAIChat({ enabled, onAnswer }: Options) {
       ])
       setConversations(convList)
       setScope(serverScope)
+      listLoadedRef.current = true
     } catch (e) {
-      setError(toAIChatError(e).message)
+      if (!silent) setError(toAIChatError(e).message)
     } finally {
       setLoadingList(false)
     }
@@ -97,52 +120,79 @@ export function useAIChat({ enabled, onAnswer }: Options) {
 
   useEffect(() => {
     if (enabled && !listLoadedRef.current) {
-      listLoadedRef.current = true
-      void loadConversations()
+      void loadConversations(false)
     }
   }, [enabled, loadConversations])
+
+  // Đồng bộ giữa Widget nổi và trang /ai-assistant khi 1 bên cập nhật session
+  useEffect(() => {
+    if (!enabled) return
+    const handleSync = (event: Event) => {
+      const detail = (event as CustomEvent<{ source?: string; activeId?: string | null }>).detail
+      if (detail?.source === instanceIdRef.current) return
+      void loadConversations(true)
+      if (detail && 'activeId' in detail && detail.activeId !== undefined) {
+        setActiveId(detail.activeId)
+      }
+    }
+    window.addEventListener(AICHAT_SYNC_EVENT, handleSync)
+    return () => window.removeEventListener(AICHAT_SYNC_EVENT, handleSync)
+  }, [enabled, loadConversations, setActiveId])
 
   useEffect(() => {
     if (!enabled) return
     setError(null)
     if (!activeId) {
       setMessages([])
+      setLoadingMessages(false)
       return
     }
     if (skipLoadRef.current === activeId) {
       skipLoadRef.current = null
       return
     }
-    let cancelled = false
-    setMessages([])
+
+    const reqSeq = ++msgReqSeqRef.current
     setLoadingMessages(true)
     aiChatApi
       .getMessages(activeId)
       .then((list) => {
-        if (!cancelled) setMessages(list)
+        if (reqSeq !== msgReqSeqRef.current) return
+        setMessages(list)
       })
       .catch((e) => {
-        if (cancelled) return
-        // Hội thoại đã lưu không còn hợp lệ (bị xóa hoặc thuộc tài khoản khác)
+        if (reqSeq !== msgReqSeqRef.current) return
         const err = toAIChatError(e)
-        if (err.status === 404 || err.status === 403) setActiveId(null)
-        else setError(err.message)
+        if (err.status === 404 || err.status === 403) {
+          setActiveId(null)
+          setMessages([])
+        } else {
+          setError(err.message)
+        }
       })
       .finally(() => {
-        if (!cancelled) setLoadingMessages(false)
+        if (reqSeq === msgReqSeqRef.current) {
+          setLoadingMessages(false)
+        }
       })
-    return () => {
-      cancelled = true
-    }
   }, [enabled, activeId, setActiveId])
 
-  const selectConversation = useCallback((id: string) => setActiveId(id), [setActiveId])
+  const selectConversation = useCallback(
+    (id: string) => {
+      setError(null)
+      setActiveId(id)
+    },
+    [setActiveId],
+  )
 
   const startNewChat = useCallback(() => {
+    msgReqSeqRef.current += 1
     setActiveId(null)
     setMessages([])
+    setLoadingMessages(false)
     setError(null)
-  }, [setActiveId])
+    broadcastSync(null)
+  }, [setActiveId, broadcastSync])
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -171,7 +221,10 @@ export function useAIChat({ enabled, onAnswer }: Options) {
           convId = created.id
           skipLoadRef.current = created.id
           activeRef.current = created.id
-          setConversations((prev) => [created, ...prev])
+          setConversations((prev) => [
+            { ...created, messageCount: 0, lastMessagePreview: null, lastMessageRole: null },
+            ...prev,
+          ])
           setActiveId(created.id)
         }
 
@@ -196,12 +249,22 @@ export function useAIChat({ enabled, onAnswer }: Options) {
         setConversations((prev) => {
           const current = prev.find((c) => c.id === sentId)
           if (!current) return prev
-          const title = current.title === DEFAULT_TITLE ? truncate(content, 48) : current.title
+          const resolvedTitle =
+            result.conversationTitle ||
+            (current.title === DEFAULT_TITLE ? truncate(content, 60) : current.title)
           return [
-            { ...current, title, lastMessageAt: result.createdAt },
+            {
+              ...current,
+              title: resolvedTitle,
+              lastMessageAt: result.createdAt,
+              messageCount: (current.messageCount ?? 0) + 2,
+              lastMessagePreview: stripMarkdownPreview(result.answer, 110),
+              lastMessageRole: 'assistant',
+            },
             ...prev.filter((c) => c.id !== sentId),
           ]
         })
+        broadcastSync(sentId)
         onAnswerRef.current?.()
       } catch (e) {
         setMessages((prev) =>
@@ -212,7 +275,7 @@ export function useAIChat({ enabled, onAnswer }: Options) {
         setSending(false)
       }
     },
-    [sending, setActiveId],
+    [sending, setActiveId, broadcastSync],
   )
 
   const retryMessage = useCallback(
@@ -225,24 +288,49 @@ export function useAIChat({ enabled, onAnswer }: Options) {
     [messages, sendMessage],
   )
 
+  const renameConversation = useCallback(
+    async (id: string, nextTitle: string): Promise<boolean> => {
+      const trimmed = nextTitle.trim()
+      if (!trimmed) return false
+      try {
+        const updated = await aiChatApi.renameConversation(id, trimmed)
+        setConversations((prev) =>
+          prev.map((c) => (c.id === id ? { ...c, title: updated.title } : c)),
+        )
+        broadcastSync()
+        return true
+      } catch (e) {
+        setError(toAIChatError(e).message)
+        return false
+      }
+    },
+    [broadcastSync],
+  )
+
   const deleteConversation = useCallback(
     async (id: string) => {
       try {
         await aiChatApi.deleteConversation(id)
         setConversations((prev) => prev.filter((c) => c.id !== id))
-        if (activeRef.current === id) startNewChat()
+        if (activeRef.current === id) {
+          startNewChat()
+        } else {
+          broadcastSync()
+        }
       } catch (e) {
         setError(toAIChatError(e).message)
       }
     },
-    [startNewChat],
+    [startNewChat, broadcastSync],
   )
 
-  const activeTitle = conversations.find((c) => c.id === activeId)?.title
+  const activeConversation = conversations.find((c) => c.id === activeId) ?? null
+  const activeTitle = activeConversation?.title
 
   return {
     activeId,
     activeTitle,
+    activeConversation,
     conversations,
     messages,
     scope,
@@ -251,10 +339,12 @@ export function useAIChat({ enabled, onAnswer }: Options) {
     sending,
     error,
     dismissError: () => setError(null),
+    refreshConversations: () => loadConversations(true),
     selectConversation,
     startNewChat,
     sendMessage,
     retryMessage,
+    renameConversation,
     deleteConversation,
   }
 }

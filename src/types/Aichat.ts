@@ -41,6 +41,9 @@ export interface Conversation {
   title: string
   lastMessageAt?: string | null
   createdAt?: string | null
+  messageCount?: number
+  lastMessagePreview?: string | null
+  lastMessageRole?: ChatRole | null
 }
 
 export interface SendMessageResult {
@@ -50,6 +53,7 @@ export interface SendMessageResult {
   answerType?: string
   sources: ChatSource[]
   createdAt: string
+  conversationTitle?: string
 }
 
 /** Giống ApiResponse<T> của authApi; khai báo lại để module AI Chat độc lập. */

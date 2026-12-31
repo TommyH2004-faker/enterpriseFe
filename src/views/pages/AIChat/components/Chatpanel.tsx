@@ -8,21 +8,36 @@ import ChatMessageList from './Chatmessagelist'
 import ChatError from './Chaterror'
 import ChatInput from './Chatinput'
 
-
 interface Props {
   chat: AIChatController
   open: boolean
   view: ChatView
   onViewChange: (view: ChatView) => void
+  onExpandFullPage?: () => void
   onClose: () => void
   onNavigateSource?: () => void
 }
 
-export default function ChatPanel({ chat, open, view, onViewChange, onClose, onNavigateSource }: Props) {
+export default function ChatPanel({
+  chat,
+  open,
+  view,
+  onViewChange,
+  onExpandFullPage,
+  onClose,
+  onNavigateSource,
+}: Props) {
   const inHistory = view === 'history'
 
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') onClose()
+  }
+
+  const handleToggleHistory = () => {
+    if (!inHistory) {
+      void chat.refreshConversations()
+    }
+    onViewChange(inHistory ? 'chat' : 'history')
   }
 
   return (
@@ -33,13 +48,15 @@ export default function ChatPanel({ chat, open, view, onViewChange, onClose, onN
       onKeyDown={handleKeyDown}
     >
       <ChatHeader
-        title={inHistory ? 'Lịch sử hội thoại' : chat.activeTitle ?? aiChatConfig.title}
+        title={inHistory ? 'Lịch sử phiên AI' : chat.activeTitle ?? aiChatConfig.title}
         view={view}
-        onToggleHistory={() => onViewChange(inHistory ? 'chat' : 'history')}
+        sessionCount={chat.conversations.length}
+        onToggleHistory={handleToggleHistory}
         onNewChat={() => {
           chat.startNewChat()
           onViewChange('chat')
         }}
+        onExpandFullPage={onExpandFullPage}
         onClose={onClose}
       />
 
@@ -53,6 +70,7 @@ export default function ChatPanel({ chat, open, view, onViewChange, onClose, onN
               chat.selectConversation(id)
               onViewChange('chat')
             }}
+            onRename={chat.renameConversation}
             onDelete={chat.deleteConversation}
           />
         </div>
