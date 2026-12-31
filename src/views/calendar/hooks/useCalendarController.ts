@@ -255,17 +255,6 @@ export const useCalendarController = () => {
         setRelationFilter((prev) => (prev === 'delegatedByMe' ? null : 'delegatedByMe'))
         return
       }
-
-      // target === 'colleague'
-      if (relationFilter === 'colleague') {
-        setRelationFilter(null)
-        return
-      }
-      if (scopeMode === 'mine') {
-        setScopeMode(widerScope)
-        saveStoredCalendarPrefs({ viewMode, scopeMode: widerScope })
-      }
-      setRelationFilter('colleague')
     },
     [meta.canFilterByMember, relationFilter, scopeMode, viewMode],
   )
@@ -371,7 +360,7 @@ export const useCalendarController = () => {
         }
 
         // Luôn nạp trọn tập công việc trong phạm vi dự án được phép của kỳ hiện tại
-        // để chuyển đổi Tôi làm / Tôi giao / Đồng nghiệp / Cả dự án / Trạng thái / Ưu tiên mượt tức thì 0ms, không nháy bảng
+        // để chuyển đổi Tôi làm / Tôi giao / Cả dự án / Trạng thái / Ưu tiên mượt tức thì 0ms, không nháy bảng
         const fetchScope: CalendarScopeMode = meta.canFilterByMember ? 'all' : 'project'
         const tasksRes = await calendarService.getCalendarTasks({
           startDate: startStr,

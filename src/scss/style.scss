@@ -253,6 +253,30 @@ input[type='password']::-ms-clear {
 /* -------------------------------------------------------------------------- */
 /* Table utilities */
 /* -------------------------------------------------------------------------- */
+.row > [class*="col"],
+.card,
+.card-body {
+  min-width: 0;
+}
+
+.card-header.d-flex {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chart-container-responsive,
+.chart-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.chart-container-responsive canvas,
+.chart-wrapper canvas {
+  max-width: 100% !important;
+}
+
 .table-responsive {
   width: 100%;
   max-width: 100%;

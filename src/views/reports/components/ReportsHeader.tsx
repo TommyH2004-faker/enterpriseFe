@@ -58,7 +58,7 @@ const ReportsHeader: React.FC<ReportsHeaderProps> = ({
 
   return (
     <div className="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-3">
-      <div>
+      <div className="flex-grow-1 min-w-0">
         <div className="d-flex align-items-center gap-2 flex-wrap">
           <h1 className="h3 fw-bold mb-0 text-dark">Báo cáo</h1>
           {scopeLabel && (
@@ -77,16 +77,18 @@ const ReportsHeader: React.FC<ReportsHeaderProps> = ({
         </div>
       </div>
 
-      <div className="d-flex gap-2 flex-wrap align-items-center">
+      <div className="d-flex gap-2 flex-wrap align-items-center flex-shrink-0">
         <CButton
           color={showCharts ? 'primary' : 'secondary'}
           variant="outline"
           size="sm"
           onClick={onToggleCharts}
+          className="d-inline-flex align-items-center justify-content-center text-nowrap"
+          style={{ minWidth: '176px' }}
           title={showCharts ? 'Ẩn biểu đồ, chỉ xem bảng' : 'Hiện biểu đồ trực quan'}
         >
-          <BarChart3 size={15} className="me-1" />
-          {showCharts ? 'Đang hiện biểu đồ' : 'Hiện biểu đồ'}
+          <BarChart3 size={15} className="me-1 flex-shrink-0" />
+          <span>{showCharts ? 'Đang hiện biểu đồ' : 'Hiện biểu đồ'}</span>
         </CButton>
 
         <CButton
@@ -95,6 +97,7 @@ const ReportsHeader: React.FC<ReportsHeaderProps> = ({
           size="sm"
           disabled={loading}
           onClick={onRefresh}
+          className="d-inline-flex align-items-center justify-content-center text-nowrap"
           title="Làm mới dữ liệu"
         >
           {loading ? (

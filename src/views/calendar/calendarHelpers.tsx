@@ -168,9 +168,6 @@ export const matchesCalendarRoleScope = (
   if (relationFilter === 'delegatedByMe') {
     return isTaskDelegatedByMe(task)
   }
-  if (relationFilter === 'colleague') {
-    return !isTaskUnassigned(task) && !isTaskAssignedToMe(task)
-  }
   if (scopeMode === 'mine') {
     return includeCreatedByMe
       ? isTaskAssignedToMe(task) || Boolean(task.isCreatedByMe)

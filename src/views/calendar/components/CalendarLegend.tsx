@@ -146,18 +146,6 @@ export const CalendarLegend: React.FC<CalendarLegendProps> = ({
       isActive: relationFilter === 'delegatedByMe',
       onClick: () => onToggleRelation('delegatedByMe'),
     },
-    {
-      key: 'colleague',
-      label: 'Đồng nghiệp',
-      title: 'Ô nền trắng: việc của đồng nghiệp khác trong dự án',
-      dotColor: '#ffffff',
-      dotBorder: '1.5px solid #64748b',
-      activeText: '#334155',
-      activeBorder: '#94a3b8',
-      activeBg: '#ffffff',
-      isActive: relationFilter === 'colleague',
-      onClick: () => onToggleRelation('colleague'),
-    },
   ]
 
   const statusChips: PillChipOption[] = [
@@ -441,7 +429,7 @@ export const CalendarLegend: React.FC<CalendarLegendProps> = ({
                       }}
                     />
                     <span>
-                      <strong>Ô trắng (Đồng nghiệp):</strong> việc của thành viên khác
+                      <strong>Ô trắng:</strong> việc của thành viên khác
                     </span>
                   </div>
                   <div className="d-flex align-items-center gap-2">

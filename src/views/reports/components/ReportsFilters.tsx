@@ -8,8 +8,7 @@ import {
   CFormSelect,
   CRow,
 } from '@coreui/react'
-import CIcon from '@coreui/icons-react'
-import { cilFilterX } from '@coreui/icons'
+import { FilterX } from 'lucide-react'
 import {
   ReportFilterOptionsDto,
   ReportFilterParams,
@@ -52,7 +51,7 @@ const ReportsFilters: React.FC<ReportsFiltersProps> = ({
     <CCard className="mb-4 shadow-sm border-0">
       <CCardBody>
         <CRow className="g-3 align-items-end">
-          <CCol md={3} sm={6}>
+          <CCol xs={12} sm={6} md={3}>
             <CFormInput
               type="date"
               label="Từ ngày"
@@ -63,7 +62,7 @@ const ReportsFilters: React.FC<ReportsFiltersProps> = ({
             />
           </CCol>
 
-          <CCol md={3} sm={6}>
+          <CCol xs={12} sm={6} md={3}>
             <CFormInput
               type="date"
               label="Đến ngày"
@@ -75,7 +74,7 @@ const ReportsFilters: React.FC<ReportsFiltersProps> = ({
           </CCol>
 
           {showDepartmentFilter && (
-            <CCol md={showProjectFilter ? 3 : 5} sm={6}>
+            <CCol xs={12} sm={6} md={showProjectFilter ? 3 : 5}>
               <label className="form-label">Phòng ban</label>
               <CFormSelect
                 value={filters.departmentId || ''}
@@ -101,6 +100,8 @@ const ReportsFilters: React.FC<ReportsFiltersProps> = ({
 
           {showProjectFilter && (
             <CCol
+              xs={12}
+              sm={6}
               md={
                 showDepartmentFilter
                   ? hasActiveFilter
@@ -110,7 +111,6 @@ const ReportsFilters: React.FC<ReportsFiltersProps> = ({
                     ? 5
                     : 6
               }
-              sm={6}
             >
               <label className="form-label">Dự án</label>
               <CFormSelect
@@ -130,15 +130,15 @@ const ReportsFilters: React.FC<ReportsFiltersProps> = ({
           )}
 
           {hasActiveFilter && (
-            <CCol md={1} sm={6}>
+            <CCol xs={12} sm={6} md={1}>
               <CButton
                 color="secondary"
                 variant="outline"
-                className="w-100"
+                className="w-100 d-inline-flex align-items-center justify-content-center"
                 title="Xóa bộ lọc"
                 onClick={onReset}
               >
-                <CIcon icon={cilFilterX} />
+                <FilterX size={16} />
               </CButton>
             </CCol>
           )}

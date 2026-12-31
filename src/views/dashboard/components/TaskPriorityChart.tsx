@@ -35,19 +35,29 @@ const TaskPriorityChart: React.FC<Props> = ({ data }) => {
       </CCardHeader>
       <CCardBody className="p-4">
         {hasAnyData(rows) ? (
-          <CChartPie
-            data={{
-              labels: rows.map((r) => r.label),
-              datasets: [
-                {
-                  backgroundColor: rows.map((r) => PRIORITY_COLORS[r.key] ?? FALLBACK_COLOR),
-                  data: rows.map((r) => r.count),
-                  borderWidth: 0,
-                },
-              ],
-            }}
-            options={{ plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } } }}
-          />
+          <div
+            className="chart-container-responsive"
+            style={{ position: 'relative', width: '100%', height: 260 }}
+          >
+            <CChartPie
+              style={{ width: '100%', height: '100%' }}
+              data={{
+                labels: rows.map((r) => r.label),
+                datasets: [
+                  {
+                    backgroundColor: rows.map((r) => PRIORITY_COLORS[r.key] ?? FALLBACK_COLOR),
+                    data: rows.map((r) => r.count),
+                    borderWidth: 0,
+                  },
+                ],
+              }}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } },
+              }}
+            />
+          </div>
         ) : (
           <ChartEmpty />
         )}

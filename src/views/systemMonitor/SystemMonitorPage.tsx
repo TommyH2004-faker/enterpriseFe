@@ -525,9 +525,12 @@ const SystemMonitorPage: React.FC = () => {
                   </CBadge>
                 </CCardHeader>
                 <CCardBody>
-                  <div style={{ height: 220 }}>
+                  <div
+                    className="chart-container-responsive"
+                    style={{ position: 'relative', width: '100%', height: 220 }}
+                  >
                     <CChartLine
-                      style={{ height: '220px' }}
+                      style={{ width: '100%', height: '100%' }}
                       data={{
                         labels: samples.map((s) => s.timeLabel),
                         datasets: [

@@ -10,7 +10,7 @@ export type CalendarViewMode = 'week' | 'month' | 'agenda' | 'workload'
 
 export type CalendarScopeMode = 'mine' | 'project' | 'all'
 
-export type CalendarRelationFilter = 'assignedToMe' | 'delegatedByMe' | 'colleague' | null
+export type CalendarRelationFilter = 'assignedToMe' | 'delegatedByMe' | null
 
 export type CalendarRemindTargetScope = 'project' | 'task' | 'assignees'
 

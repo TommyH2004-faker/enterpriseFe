@@ -78,11 +78,12 @@ export const OverviewChartsSection: React.FC<{
                 </div>
               ) : (
                 <div
+                  className="chart-container-responsive"
                   data-report-chart-title="Xu hướng công việc theo thời gian"
-                  style={{ height: 320 }}
+                  style={{ position: 'relative', width: '100%', height: 320 }}
                 >
                   <CChartLine
-                    style={{ height: '320px' }}
+                    style={{ width: '100%', height: '100%' }}
                     data={{
                       labels,
                       datasets: [
@@ -149,11 +150,12 @@ export const OverviewChartsSection: React.FC<{
                 </div>
               ) : (
                 <div
+                  className="chart-container-responsive"
                   data-report-chart-title="Phân bố sức khỏe dự án"
-                  style={{ height: 240 }}
+                  style={{ position: 'relative', width: '100%', height: 240 }}
                 >
                   <CChartDoughnut
-                    style={{ height: '240px' }}
+                    style={{ width: '100%', height: '100%' }}
                     data={{
                       labels: ['Đúng tiến độ', 'Nguy cơ trễ', 'Trễ tiến độ'],
                       datasets: [
@@ -293,11 +295,12 @@ export const ProjectChartsSection: React.FC<{
           </CCardHeader>
           <CCardBody>
             <div
+              className="chart-container-responsive"
               data-report-chart-title="So sánh tiến độ dự án (%)"
-              style={{ height: chartHeight }}
+              style={{ position: 'relative', width: '100%', height: chartHeight }}
             >
               <CChartBar
-                style={{ height: `${chartHeight}px` }}
+                style={{ width: '100%', height: '100%' }}
                 data={{
                   labels,
                   datasets: [
@@ -341,11 +344,12 @@ export const ProjectChartsSection: React.FC<{
           </CCardHeader>
           <CCardBody>
             <div
+              className="chart-container-responsive"
               data-report-chart-title="Cơ cấu công việc theo dự án"
-              style={{ height: chartHeight }}
+              style={{ position: 'relative', width: '100%', height: chartHeight }}
             >
               <CChartBar
-                style={{ height: `${chartHeight}px` }}
+                style={{ width: '100%', height: '100%' }}
                 data={{
                   labels,
                   datasets: [
@@ -438,11 +442,12 @@ export const EmployeeChartsSection: React.FC<{
           </CCardHeader>
           <CCardBody>
             <div
+              className="chart-container-responsive"
               data-report-chart-title="Khối lượng công việc theo nhân viên"
-              style={{ height: chartHeight }}
+              style={{ position: 'relative', width: '100%', height: chartHeight }}
             >
               <CChartBar
-                style={{ height: `${chartHeight}px` }}
+                style={{ width: '100%', height: '100%' }}
                 data={{
                   labels,
                   datasets: [
@@ -496,11 +501,12 @@ export const EmployeeChartsSection: React.FC<{
           </CCardHeader>
           <CCardBody className="d-flex flex-column justify-content-center">
             <div
+              className="chart-container-responsive"
               data-report-chart-title="Phân bố xếp loại nhân sự"
-              style={{ height: 260 }}
+              style={{ position: 'relative', width: '100%', height: 260 }}
             >
               <CChartDoughnut
-                style={{ height: '260px' }}
+                style={{ width: '100%', height: '100%' }}
                 data={{
                   labels: ['Xuất sắc', 'Tốt', 'Khá', 'Cần chú ý', 'Chưa giao việc'],
                   datasets: [
@@ -556,11 +562,12 @@ export const DepartmentChartsSection: React.FC<{
       </CCardHeader>
       <CCardBody>
         <div
+          className="chart-container-responsive"
           data-report-chart-title="So sánh hiệu suất giữa các phòng ban"
-          style={{ height: 320 }}
+          style={{ position: 'relative', width: '100%', height: 320 }}
         >
           <CChartBar
-            style={{ height: '320px' }}
+            style={{ width: '100%', height: '100%' }}
             data={{
               labels,
               datasets: [

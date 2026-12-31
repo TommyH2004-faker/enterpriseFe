@@ -37,21 +37,31 @@ const TaskStatusChart: React.FC<Props> = ({ data }) => {
       </CCardHeader>
       <CCardBody className="p-4">
         {hasAnyData(rows) ? (
-          <CChartDoughnut
-            data={{
-              labels: rows.map((r) => r.label),
-              datasets: [
-                {
-                  backgroundColor: rows.map(
-                    (r, i) => STATUS_COLORS[r.key] ?? FALLBACK_COLORS[i % FALLBACK_COLORS.length],
-                  ),
-                  data: rows.map((r) => r.count),
-                  borderWidth: 0,
-                },
-              ],
-            }}
-            options={{ plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } } }}
-          />
+          <div
+            className="chart-container-responsive"
+            style={{ position: 'relative', width: '100%', height: 260 }}
+          >
+            <CChartDoughnut
+              style={{ width: '100%', height: '100%' }}
+              data={{
+                labels: rows.map((r) => r.label),
+                datasets: [
+                  {
+                    backgroundColor: rows.map(
+                      (r, i) => STATUS_COLORS[r.key] ?? FALLBACK_COLORS[i % FALLBACK_COLORS.length],
+                    ),
+                    data: rows.map((r) => r.count),
+                    borderWidth: 0,
+                  },
+                ],
+              }}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } },
+              }}
+            />
+          </div>
         ) : (
           <ChartEmpty />
         )}

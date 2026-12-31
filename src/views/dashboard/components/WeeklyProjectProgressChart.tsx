@@ -452,8 +452,12 @@ const WeeklyProjectProgressChart: React.FC<Props> = ({
           </div>
         ) : chartData ? (
           <>
-            <div style={{ height: 280 }} className="mb-4">
+            <div
+              className="chart-container-responsive mb-4"
+              style={{ position: 'relative', width: '100%', height: 280 }}
+            >
               <CChartBar
+                style={{ width: '100%', height: '100%' }}
                 data={chartData}
                 options={{
                   responsive: true,
